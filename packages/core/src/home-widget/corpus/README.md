@@ -9,6 +9,7 @@ Each JSON file is a standalone case with three keys.
 
 Render each entry in `expected.frames` directly. Each has `at`, `summary`, `background` and
 `tree`. Use the tree's explicit `frameAlign` for the whole canvas as well as each node's frame.
+A root stack or text without `padding` gets 16; a root `zstack` keeps none.
 A missing replacement summary inherits the initial one. The app supplies its own empty state.
 Frame size counts compact UTF-8 JSON, including the summary and timestamp.
 

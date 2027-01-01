@@ -20,6 +20,7 @@ import type {
   MobileSpaceNavigation,
 } from "../../lib/api";
 import {
+  captureApiRequestContext,
   fetchProfileImage,
   groupFromServer,
   loadSessionToken,
@@ -28,21 +29,24 @@ import {
 } from "../../lib/api";
 import { subscribeBotSaved, withSavedAvatar } from "../../lib/bot-page-state";
 import { syncDeviceContext } from "../../lib/device-context";
+import { failureText } from "../../lib/failure-text";
 import { useI18n } from "../../lib/i18n";
 import { startInboxPoll } from "../../lib/inbox-poll";
 import type { InboxSpace } from "../../lib/inbox-spaces";
 import {
   canDeleteInboxSpace,
+  primaryInboxBot,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
   unreadConversationCount,
+  unreadTabDots,
 } from "../../lib/inbox-spaces";
 import { syncAppBadge } from "../../lib/live-notifications";
 import { followOnboarding } from "../../lib/primary-onboarding";
 import { refreshProfilePhoto } from "../../lib/profile-photo";
 import { registerPushToken } from "../../lib/push";
-import { serverMessage } from "../../lib/server-error";
+import { explainedError, serverMessage } from "../../lib/server-error";
 
 /** What Organize shows for a space: its sections, the section of each chat, Direct messages' place. */
 export type OrganizedSpace = {
@@ -70,9 +74,16 @@ function placeIn<T extends { id: string; sectionId?: string | null }>(
   );
 }
 
+function withBotOwners(known: ReadonlyMap<string, boolean>, bots: MobileBot[]) {
+  const next = new Map(known);
+  for (const bot of bots) next.set(bot.id, bot.isOwner);
+  return next;
+}
+
 function useInboxState() {
   const { t } = useI18n();
   const router = useRouter();
+  const [owners, setOwners] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [groups, setGroups] = useState<MobileGroup[]>([]);
   const [botSections, setBotSections] = useState<MobileBotSection[]>([]);
@@ -114,6 +125,7 @@ function useInboxState() {
       setUnreachable(null);
       currentSpaceId.current = navigation.current.id;
       setBots(navigation.current.bots);
+      setOwners((known) => withBotOwners(known, navigation.current.bots));
       setBotSections(navigation.current.botSections);
       setGroups(navigation.current.groups.map(groupFromServer));
       setSpaces(navigation.spaces);
@@ -232,10 +244,10 @@ function useInboxState() {
         spaceActionRef.current.recoveryId === spaceId
           ? await retryInboxSpaceFallback(spaceId, refresh)
           : await selectInboxSpace(spaceId, refresh);
-      if (!selected) throw new Error(t("Could not switch spaces"));
+      if (!selected) throw explainedError(t("Could not switch spaces"));
       return true;
     } catch (err) {
-      const message = serverMessage(err) || t("Could not switch spaces");
+      const message = failureText(err, t("Could not switch spaces"));
       setError(message);
       Alert.alert(message, t("Try again."));
       return false;
@@ -268,10 +280,7 @@ function useInboxState() {
         setUnreachable(null);
       }
     } catch (err) {
-      Alert.alert(
-        t("Could not delete space"),
-        err instanceof Error ? err.message : t("Try again."),
-      );
+      Alert.alert(t("Could not delete space"), failureText(err, t("Try again.")));
     } finally {
       spaceActionRef.current.busy = false;
       setSpaceBusy(false);
@@ -280,12 +289,27 @@ function useInboxState() {
 
   const pending = useMemo(() => yourTurnItems(spaces), [spaces]);
 
+  // Compact rosters omit ownership. Only fetch a full roster when an unread bot could be
+  // either silenced or shared with us. Remember ownership across space switches.
+  useEffect(() => {
+    for (const space of spaces) {
+      if (!space.bots.some((bot) => bot.unread && !bot.notifyOnFinish && !owners.has(bot.id)))
+        continue;
+      void captureApiRequestContext(space.id)
+        .then((requestContext) => rpc<MobileBot[]>("bots/list", {}, { requestContext }))
+        .then((roster) => setOwners((known) => withBotOwners(known, roster)))
+        .catch(() => undefined);
+    }
+  }, [spaces]);
+
   return {
     bots,
     groups,
     botSections,
     spaces,
     pending,
+    unread: unreadTabDots(spaces, pending, me?.primaryBotId, owners),
+    primaryBot: primaryInboxBot(spaces, me?.primaryBotId),
     me,
     error,
     setError,

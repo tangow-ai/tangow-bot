@@ -133,6 +133,19 @@ describe("thread feed forwarding", () => {
     payload: { entries },
   });
 
+  it("keeps the rest of the page and live event readable on clients without widget lines", async () => {
+    const chain = [said(0, "Delete it"), entry(1, "home_widget.deleted", { title: "Trip" })];
+    const prisma = threadDb();
+    const deps = { prisma, sessionLog: pagedLog(chain) };
+    const event = appended(chain);
+    for (const widgetLines of [false, true]) {
+      const expected = widgetLines ? ["entry-0", "entry-1"] : ["entry-0"];
+      expect(ids((await loadEntryPage(deps, thread, { widgetLines })).entries)).toEqual(expected);
+      const live = await forwardedThreadEvent(prisma, event, new Map(), undefined, widgetLines);
+      expect(ids(live?.payload.entries as SessionEntry[])).toEqual(expected);
+    }
+  });
+
   it("forwards an append without a hidden peer run's steps, and drops one with nothing else", async () => {
     const peerRuns = new Map();
     const prisma = threadDb();

@@ -290,9 +290,12 @@ describe("deliverMessagingOutbound", () => {
     );
   });
 
-  it("keeps a member's thread with a shared bot out of the bot's chat", async () => {
+  it.each([
+    ["a member thread", { thread: { memberBotId: "bot-1" } }],
+    ["an external agent's request", { externalAgentRunId: "external" }],
+  ])("keeps %s out of the linked chat", async (_, source) => {
     const deps = createDeps({
-      run: { ...messagingRun, trigger: "bot_message", thread: { memberBotId: "bot-1" } },
+      run: { ...messagingRun, trigger: "bot_message", ...source },
     });
     await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
     expect(deps.rows).toHaveLength(0);

@@ -2,6 +2,7 @@ import type { Bot } from "@tangow/contracts";
 import { choosePrimaryBot } from "@tangow/core";
 import { Alert } from "react-native";
 import { rpc } from "./api";
+import { failureText } from "./failure-text";
 import { t } from "./i18n";
 
 export function confirmDeleteBot(bot: { id: string; name: string }, onDeleted: () => void) {
@@ -10,10 +11,7 @@ export function confirmDeleteBot(bot: { id: string; name: string }, onDeleted: (
       await rpc("bots/remove", { botId: bot.id, deleteMemories });
       onDeleted();
     } catch (error) {
-      Alert.alert(
-        t("Could not delete bot"),
-        error instanceof Error ? error.message : t("Try again."),
-      );
+      Alert.alert(t("Could not delete bot"), failureText(error, t("Try again.")));
     }
   };
 
@@ -52,30 +50,19 @@ export function clearConversation(botId: string, onCleared?: () => void) {
   void rpc("threads/clear", { botId })
     .then(onCleared)
     .catch((error) =>
-      Alert.alert(
-        t("Could not clear conversation"),
-        error instanceof Error ? error.message : t("Try again."),
-      ),
+      Alert.alert(t("Could not clear conversation"), failureText(error, t("Try again."))),
     );
 }
 
 export function archiveBot(botId: string, onArchived: () => void) {
   void rpc("bots/archive", { botId })
     .then(onArchived)
-    .catch((error) =>
-      Alert.alert(
-        t("Could not archive bot"),
-        error instanceof Error ? error.message : t("Try again."),
-      ),
-    );
+    .catch((error) => Alert.alert(t("Could not archive bot"), failureText(error, t("Try again."))));
 }
 
 export function setPrimaryBot(bot: Pick<Bot, "id" | "name" | "isShared">, onSet: () => void) {
   const failed = (error: unknown) =>
-    Alert.alert(
-      t("Could not set the primary bot"),
-      error instanceof Error ? error.message : t("Try again."),
-    );
+    Alert.alert(t("Could not set the primary bot"), failureText(error, t("Try again.")));
   const choose = (stopSharing?: boolean) => rpc("bots/setPrimary", { botId: bot.id, stopSharing });
   void choosePrimaryBot(bot, () => choose()).then((result) => {
     if (result === "chosen") return onSet();

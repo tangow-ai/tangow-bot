@@ -1,4 +1,5 @@
 import { resetBotPage } from "./bot-page-state";
+import { resetHomeWidgets } from "./home-widgets";
 import { stopLiveNotifications } from "./live-notifications";
 import { SESSION_KEY } from "./session-keys";
 import * as SecureStore from "./session-store";
@@ -22,6 +23,7 @@ export async function saveSessionToken(token: string) {
 /** Clears the session. Returns false only when SecureStore could neither delete nor overwrite. */
 export async function clearSessionToken(): Promise<boolean> {
   resetBotPage();
+  resetHomeWidgets();
   await stopLiveNotifications(true).catch(() => undefined);
   try {
     await SecureStore.deleteItemAsync(SESSION_KEY);

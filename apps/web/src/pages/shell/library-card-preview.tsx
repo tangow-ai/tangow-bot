@@ -7,6 +7,7 @@ import {
   libraryPreviewText,
   libraryPreviewTitle,
 } from "@tangow/core";
+import type { HomeCard } from "@tangow/core/home-widget/library";
 import {
   buildWidgetDocument,
   WIDGET_LAYOUT_WIDTH,
@@ -22,7 +23,7 @@ import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
-import { useDocumentTheme } from "./widget-block";
+import { HomeWidgetPreview, useDocumentTheme } from "./widget-block";
 
 export function targetOf(
   object: Pick<LibraryObject, "botId" | "groupId" | "spaceId">,
@@ -261,19 +262,53 @@ export function CardPreview({ object }: { object: LibraryObject }) {
   return (
     // A picture of the page: the card's name and meta below are its label.
     <div ref={ref} aria-hidden className="relative">
-      {object.versions.length > 1 ? (
-        <>
-          <span
-            aria-hidden
-            className="absolute inset-0 -translate-x-px translate-y-0.5 -rotate-2 rounded-card bg-card shadow-paper-edge"
-          />
-          <span
-            aria-hidden
-            className="absolute inset-0 translate-x-px translate-y-px rotate-1.5 rounded-card bg-card shadow-paper-edge"
-          />
-        </>
-      ) : null}
+      <LibraryPile count={object.versions.length} />
       <div className="relative">{preview}</div>
     </div>
+  );
+}
+
+export function HomeCardPreview({
+  card,
+  title,
+  character,
+}: {
+  card: HomeCard;
+  title: string;
+  character?: string | null;
+}) {
+  const [ref, visible] = useWhenVisible<HTMLDivElement>();
+  return (
+    <div ref={ref} aria-hidden className="relative w-full">
+      <LibraryPile count={card.versions.length} home />
+      <HomeWidgetPreview
+        html={visible ? card.html : undefined}
+        title={title}
+        character={character}
+      />
+    </div>
+  );
+}
+
+function LibraryPile({ count, home = false }: { count: number; home?: boolean }) {
+  if (count < 2) return null;
+  const radius = home ? "rounded-mobile-group" : "rounded-card";
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          radius,
+          "absolute inset-0 -translate-x-px translate-y-0.5 -rotate-2 bg-card shadow-paper-edge",
+        )}
+      />
+      <span
+        aria-hidden
+        className={cn(
+          radius,
+          "absolute inset-0 translate-x-px translate-y-px rotate-1.5 bg-card shadow-paper-edge",
+        )}
+      />
+    </>
   );
 }

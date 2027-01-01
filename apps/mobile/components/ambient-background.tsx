@@ -45,8 +45,7 @@ function edgeMask(height: number, solid: number) {
  * The ambient laid back over content passing under the transparent bar: dense under the title, so
  * it stays legible over any bubble, then an eased fade. It repeats the ambient where it sits, so
  * at rest the edge cannot be seen; a flat page tone read as a band, since the ambient's
- * light corner is brighter than it. The native scroll-edge effect does not reach the thread's
- * inverted list.
+ * light corner is brighter than it.
  */
 export function ThreadScrollEdge({
   height,

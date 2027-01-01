@@ -10,6 +10,7 @@ import {
   followOnboarding,
   leaveOnboarding,
 } from "./primary-onboarding";
+import { clearPendingChat, pendingChat } from "./tab-navigation";
 
 vi.mock("./api", () => ({
   rpc: vi.fn(async () => undefined),
@@ -38,7 +39,7 @@ it("opens the model settings once in the personal space, then asks the primary b
   expect(rpc).toHaveBeenCalledExactlyOnceWith("onboarding/promptFocus", { botId: "chief" });
 });
 
-const router = () => ({ replace: vi.fn(), dismissTo: vi.fn(), push: vi.fn() });
+const router = () => ({ replace: vi.fn(), dismissTo: vi.fn() });
 
 /** The server as `rpc` sees it: a primary bot with a thread, and whatever else a test overrides. */
 function serve(procs: Record<string, unknown>) {
@@ -55,11 +56,12 @@ const fresh = {
 };
 
 afterEach(() => {
+  clearPendingChat();
   vi.mocked(rpc).mockReset();
   vi.useRealTimers();
 });
 
-it("starts the primary bot and asks the focus when the steps end, then opens its thread over home", async () => {
+it("starts the primary bot and asks the focus when the steps end, then opens its conversation", async () => {
   serve({});
   const nav = router();
   await followOnboarding(me(true), vi.fn());
@@ -71,8 +73,7 @@ it("starts the primary bot and asks the focus when the steps end, then opens its
     "onboarding/promptFocus",
     "integrationSetup/get",
   ]);
-  expect(nav.dismissTo).toHaveBeenCalledExactlyOnceWith("/");
-  expect(nav.push).toHaveBeenCalledExactlyOnceWith({
+  expect(pendingChat()?.to).toEqual({
     pathname: "/thread",
     params: { botId: "chief", name: "Chief" },
   });
@@ -91,7 +92,7 @@ it("opens the server's integrations before the thread when they are due", async 
   const nav = router();
   await finishOnboarding("chief", nav, "Chief");
   expect(nav.dismissTo).toHaveBeenCalledExactlyOnceWith("/integration-setup");
-  expect(nav.push).not.toHaveBeenCalled();
+  expect(pendingChat()).toBeNull();
 });
 
 it("offers the choice only for the untouched bot made at sign-up with an empty thread", async () => {
@@ -114,7 +115,7 @@ it.each([
   await leaveOnboarding("chief", nav);
   expect(nav.replace).not.toHaveBeenCalled();
   expect(rpc).toHaveBeenCalledWith("onboarding/start", { botId: "chief" });
-  expect(nav.push).toHaveBeenCalledOnce();
+  expect(pendingChat()?.to.params.botId).toBe("chief");
 });
 
 it("sends the character's name when the field was emptied, the typed one otherwise", () => {

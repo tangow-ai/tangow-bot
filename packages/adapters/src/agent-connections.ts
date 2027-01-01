@@ -4,15 +4,18 @@ import { messagingDeliverJob, runContinueJob } from "@tangow/adapter-kit";
 import type { SessionId } from "@tangow/contracts";
 import {
   botMessageHopExhausted,
-  buildBotMessageWakePrompt,
   clampBotMessage,
   nextBotMessageHop,
   sanitizeMessagingLabel,
 } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
-import { isPrimaryBot, markThreadsUnread, threadEntryByNonce, threadEventSeq } from "@tangow/db";
+import { isPrimaryBot, threadEntryByNonce, threadEventSeq } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
-import { appendBotMessageInTransaction, resolveRunHop } from "./bot-messages.js";
+import {
+  appendBotMessageInTransaction,
+  queueBotMessageRun,
+  resolveRunHop,
+} from "./bot-messages.js";
 
 export interface AgentConnectionDeps {
   prisma: PrismaClient;
@@ -275,7 +278,6 @@ export async function messageConnectedAgent(
   const targetThreadId = target.thread.id;
   const targetSessionId = target.thread.sessionId;
   const deliveryKey = input.deliveryKey ? `agent-message:${input.deliveryKey}` : undefined;
-  const wakePrompt = buildBotMessageWakePrompt({ from: sender, text: message });
 
   const committed = await deps.prisma.$transaction(async (tx) => {
     for (const threadId of [run.threadId, targetThreadId].sort()) {
@@ -300,7 +302,6 @@ export async function messageConnectedAgent(
       return { ok: false as const, error: "connection is no longer approved" };
     }
 
-    await markThreadsUnread(tx, [run.threadId, targetThreadId]);
     const receivedId = randomUUID();
     await appendBotMessageInTransaction(tx, {
       sender: {
@@ -322,31 +323,19 @@ export async function messageConnectedAgent(
       hop,
       deliveryKey,
     });
-    const task = await tx.task.create({
-      data: {
+    const runId = await queueBotMessageRun(
+      tx,
+      {
         spaceId: targetIdentity.spaceId,
         botId: target.id,
         threadId: targetThreadId,
         userId: targetIdentity.userId,
-        prompt: wakePrompt,
-        status: "queued",
       },
-    });
-    const nextRun = await tx.run.create({
-      data: {
-        spaceId: targetIdentity.spaceId,
-        botId: target.id,
-        threadId: targetThreadId,
-        taskId: task.id,
-        userId: targetIdentity.userId,
-        status: "queued",
-        trigger: "bot_message",
-        sourceMessageId: receivedId,
-      },
-      select: { id: true },
-    });
+      receivedId,
+      { from: sender, text: message },
+    );
     return {
-      runId: nextRun.id,
+      runId,
       targetEventSeq: await threadEventSeq(tx, targetThreadId),
       senderEventSeq: await threadEventSeq(tx, run.threadId),
     };
@@ -366,9 +355,10 @@ export async function messageConnectedAgent(
 
   await deps.events.notify(targetThreadId, committed.targetEventSeq).catch(() => undefined);
   await deps.events.notify(run.threadId, committed.senderEventSeq).catch(() => undefined);
-  await deps.jobs.enqueue(runContinueJob(committed.runId)).catch((error) => {
-    getLogger().error("agent connection message enqueue", error);
-  });
+  if (committed.runId)
+    await deps.jobs.enqueue(runContinueJob(committed.runId)).catch((error) => {
+      getLogger().error("agent connection message enqueue", error);
+    });
   return {
     ok: true,
     botId: target.id,

@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import type { ComputerStatus } from "@tangow/contracts";
 import type { HeldScreenUrl } from "@tangow/core";
 import { computerScreenKey } from "@tangow/core";
@@ -150,7 +151,8 @@ describe("computer screen requests", () => {
       let calls = 0;
       return vi.fn(async () => {
         calls += 1;
-        if (calls > 1) throw new Error("The computer screen is temporarily busy.");
+        if (calls > 1)
+          throw new ORPCError("CONFLICT", { message: "The computer screen is temporarily busy." });
         return { url: "https://screen.example/1" };
       });
     }
@@ -231,12 +233,12 @@ describe("computer screen requests", () => {
       await loadComputerScreen({
         ...request,
         load: async () => {
-          throw new Error("Latest connection failed");
+          throw new ORPCError("CONFLICT", { message: "Latest connection failed" });
         },
         isCurrent: () => current === 2,
       });
       if (outcome === "success") finish({ url: "https://stale.example/vnc.html" });
-      else fail(new Error("Stale connection failed"));
+      else fail(new ORPCError("CONFLICT", { message: "Stale connection failed" }));
       await expect(stale).resolves.toBeNull();
       expect(commit).toHaveBeenCalledExactlyOnceWith(
         { url: null, error: "Latest connection failed" },

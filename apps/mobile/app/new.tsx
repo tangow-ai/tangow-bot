@@ -5,13 +5,14 @@ import {
   BOT_TITLE_MAX_LENGTH,
   normalizeCreateBotProfile,
 } from "@tangow/contracts";
-import { Stack, useNavigation, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { ComputerModePicker } from "../components/computer-mode-picker";
 import { useSheetCancel } from "../components/sheet-cancel";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { openChat } from "../lib/tab-navigation";
@@ -19,9 +20,7 @@ import { openChat } from "../lib/tab-navigation";
 export default function NewBot() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
-  const router = useRouter();
   const cancel = useSheetCancel();
-  const navigation = useNavigation();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -39,7 +38,7 @@ export default function NewBot() {
         notifyOnFinish: true,
         computerMode,
       });
-      openChat(router, navigation.getState(), {
+      openChat({
         pathname: "/thread",
         params: { botId: bot.id, name: bot.name },
       });
@@ -47,7 +46,7 @@ export default function NewBot() {
         .then(() => rpc("onboarding/promptFocus", { botId: bot.id }))
         .catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not create bot"));
+      setError(failureText(err, t("Could not create bot")));
     } finally {
       setPending(false);
     }

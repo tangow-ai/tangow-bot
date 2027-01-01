@@ -175,12 +175,15 @@ describe("finalizeRun", () => {
   });
 
   it("moves the bot's row time only for a run that leaves something to see", async () => {
-    async function finalize(outcome: { markUnread?: boolean; result?: string } | "failed") {
+    async function finalize(
+      outcome: { markUnread?: boolean; result?: string } | "failed",
+      trigger = "user",
+    ) {
       const tx = {
         $queryRaw: vi.fn(async () => []),
         run: {
           findUnique: vi.fn(async () => ({ status: "running" })),
-          findUniqueOrThrow: vi.fn(async () => ({ sourceMessage: null })),
+          findUniqueOrThrow: vi.fn(async () => ({ sourceMessage: null, trigger })),
           findFirst: vi.fn(async () => null),
           findMany: vi.fn(async () => []),
           updateMany: vi.fn(async () => ({ count: 1 })),
@@ -221,11 +224,13 @@ describe("finalizeRun", () => {
       return tx;
     }
 
-    expect((await finalize({ markUnread: false, result: "" })).bot.update).not.toHaveBeenCalled();
     expect(
-      (await finalize({ markUnread: true, result: "Two new emails." })).bot.update,
+      (await finalize({ markUnread: false, result: "" }, "routine")).bot.update,
+    ).not.toHaveBeenCalled();
+    expect(
+      (await finalize({ markUnread: true, result: "Two new emails." }, "routine")).bot.update,
     ).toHaveBeenCalledWith({ where: { id: "bot-1" }, data: { updatedAt: expect.any(Date) } });
-    expect((await finalize({})).bot.update).toHaveBeenCalledOnce();
+    expect((await finalize({ markUnread: false, result: "" })).bot.update).toHaveBeenCalledOnce();
     expect((await finalize("failed")).bot.update).toHaveBeenCalledOnce();
   });
 });

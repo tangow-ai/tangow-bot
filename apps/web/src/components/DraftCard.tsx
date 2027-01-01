@@ -20,6 +20,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { authClient } from "../lib/auth";
 import { draftEdits } from "../lib/draft-edits";
+import { failureText } from "../lib/failure-text";
 import { messageTimeLabel } from "../lib/message-time";
 import { userInitials } from "../lib/user-initials";
 import { AppLogo } from "./AppLogo";
@@ -157,7 +158,7 @@ export function DraftCard({
       await onAnswer("allow", edited ? changes : undefined);
       dropEdit();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not submit this answer`);
+      setError(failureText(err, t`Could not submit this answer`));
     } finally {
       setPending(null);
     }
@@ -170,7 +171,7 @@ export function DraftCard({
       await onAnswer("deny");
       dropEdit();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not submit this answer`);
+      setError(failureText(err, t`Could not submit this answer`));
     } finally {
       setPending(null);
     }

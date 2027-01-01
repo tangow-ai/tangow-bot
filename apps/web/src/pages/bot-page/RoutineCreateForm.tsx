@@ -4,6 +4,7 @@ import type { RoutineDraft } from "@tangow/core";
 import { emptyRoutineDraft, validateRoutineDraft } from "@tangow/core";
 import { Button, Input, Label, SettingRow, Switch, Textarea } from "@tangow/ui-web";
 import { useId, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { localTimezone } from "../../lib/local-timezone";
 import type { RoutineSeed } from "../shell/layout";
 import type { BotPageContext, Confirm } from "./page-kit";
@@ -57,9 +58,7 @@ export function RoutineCreateForm({
       if (needsKey) await webhookKey.read();
       onCreated(await commands.createRoutine(bot.id, checked.payload));
     } catch (failure) {
-      setError(
-        failure instanceof Error && failure.message ? failure.message : t`Could not save routine`,
-      );
+      setError(failureText(failure, t`Could not save routine`));
     } finally {
       setCreating(false);
     }

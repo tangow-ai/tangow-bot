@@ -39,6 +39,7 @@ export function activityPromptSnippet(
   if (input.source?.type === "user.message" && input.source.payload.source === "channel") {
     // A delivery queued behind a busy bot resumes as a follow-up.
     const first = input.source.payload.blocks.find((block) => block.kind === "text");
+    if (input.source.payload.agent && first) return promptSnippet(first.text, max);
     const event = first && webhookEventTitle(first.text);
     if (event) return promptSnippet(event, max);
   }

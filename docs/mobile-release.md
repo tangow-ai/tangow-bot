@@ -1,5 +1,8 @@
 # Mobile builds and store releases
 
+For Tangow releases, follow the [release skill](../.agents/skills/release/SKILL.md).
+The standalone submission shortcuts below omit TestFlight “What to Test” notes.
+
 Tangow's public repository contains no signing credentials, API keys, Apple
 team, or Google Play identifiers. The only store identifier tracked here is the
 iOS App Store Connect app ID in `apps/mobile/eas.json`, which submissions need

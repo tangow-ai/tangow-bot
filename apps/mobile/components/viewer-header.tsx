@@ -21,6 +21,7 @@ const SYMBOLS = {
   close: { ios: "xmark", android: "close", box: 20 },
   versions: { ios: "clock.arrow.circlepath", android: "time-outline", box: 21 },
   conversation: { ios: "bubble.left.and.bubble.right", android: "chatbubbles-outline", box: 23 },
+  delete: { ios: "trash", android: "trash-outline", box: 21 },
   share: { ios: "square.and.arrow.up", android: "share-social-outline", box: 26 },
 } as const;
 
@@ -93,6 +94,7 @@ export function ViewerHeader({
   onClose,
   versions,
   onShowInConversation,
+  onDelete,
   onShare,
   shareLabel,
 }: {
@@ -105,6 +107,7 @@ export function ViewerHeader({
   /** The Library's version menu, for a pile: its trigger's face is a `ViewerHeaderIcon`. */
   versions?: ReactNode;
   onShowInConversation?: () => void;
+  onDelete?: () => void;
   onShare?: () => void;
   shareLabel?: string;
 }) {
@@ -112,7 +115,7 @@ export function ViewerHeader({
   const appearance = useHeaderAppearance(dark);
   const tokens = tokensForAppearance(appearance);
   const edge = { boxShadow: shadowsForAppearance(appearance).composerRest };
-  const hasActions = !!versions || !!onShowInConversation || !!onShare;
+  const hasActions = !!versions || !!onShowInConversation || !!onShare || !!onDelete;
   // As a navigation bar does: the name sits on the screen's centre, not the centre of the room left
   // between the buttons, and moves off it only as far as it must to clear them.
   const [layout, setLayout] = useState({ header: 0, slotX: 0, slotWidth: 0, width: 0 });
@@ -188,6 +191,9 @@ export function ViewerHeader({
                 onShowInConversation();
               }}
             />
+          ) : null}
+          {onDelete ? (
+            <HeaderButton symbol="delete" label={t("Delete")} dark={dark} onPress={onDelete} />
           ) : null}
           {onShare ? (
             <HeaderButton

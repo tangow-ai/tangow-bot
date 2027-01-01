@@ -96,9 +96,7 @@ function deps(
     },
     task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
     user: { findUnique: vi.fn().mockResolvedValue(null) },
-    chatGroupPerson: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     thread: {
-      updateMany: vi.fn().mockResolvedValue({ count: 2 }),
       findUniqueOrThrow: vi.fn().mockResolvedValue({ nextEventSeq: 8 }),
     },
   };
@@ -195,10 +193,6 @@ describe("messaging another bot", () => {
     });
     expect(harness.notify).toHaveBeenCalledWith("thread-target", 7);
     expect(harness.notify).toHaveBeenCalledWith("thread-sender", 7);
-    expect(harness.tx.thread.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["thread-sender", "thread-target"] }, groupId: null },
-      data: { unread: true },
-    });
     expect(harness.enqueue).toHaveBeenCalledTimes(1);
   });
 

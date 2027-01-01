@@ -1,0 +1,42 @@
+appId: ${APP_ID}
+name: First widget suggestions
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Researcher.*"
+    timeout: 30000
+- tapOn: "Library"
+- assertVisible: "Describe what you want to see.*"
+- assertNotVisible: "Spending, Shown · 2 versions"
+- swipe:
+    start: 68%,42%
+    end: 15%,42%
+    duration: 540
+- assertVisible: ".*finds the best time for a run.*"
+- waitForAnimationToEnd
+- takeScreenshot: "04i-widget-run"
+- swipe:
+    start: 74%,42%
+    end: 12%,42%
+    duration: 530
+- assertVisible: ".*shows how much I have left.*"
+- waitForAnimationToEnd
+- takeScreenshot: "04i-widget-budget"
+- swipe:
+    start: 20%,42%
+    end: 91%,42%
+    duration: 520
+- swipe:
+    start: 20%,42%
+    end: 91%,42%
+    duration: 520
+- assertVisible: ".*tells me when to leave.*"
+- waitForAnimationToEnd
+- takeScreenshot: "04i-widget-ideas"
+- tapOn:
+    text: "Try"
+    index: 0
+- assertVisible: "A widget that tells me when to leave.*"
+- assertVisible: "Send"
+- waitForAnimationToEnd
+- takeScreenshot: "04j-widget-draft"

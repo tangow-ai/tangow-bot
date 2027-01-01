@@ -118,10 +118,20 @@ export async function threadEntriesForViewer(
   );
 }
 
+/** Earlier clients reject an event, or fail to project a page, if any entry has an unknown type. */
+export function clientEntries<T extends ThreadEntry>(entries: T[], widgetLines?: boolean): T[] {
+  return widgetLines ? entries : entries.filter((entry) => entry.type !== "home_widget.deleted");
+}
+
 export async function loadEntryPage(
   deps: { prisma: ThreadDb; sessionLog: PageLog },
   { threadId, sessionId, viewerId }: { threadId: string; sessionId: SessionId; viewerId?: string },
-  query: { before?: EntryId; around?: { entryId: EntryId }; includePeerRuns?: boolean },
+  query: {
+    before?: EntryId;
+    around?: { entryId: EntryId };
+    includePeerRuns?: boolean;
+    widgetLines?: boolean;
+  },
 ): Promise<ThreadMessagePage> {
   const around = query.around
     ? await deps.sessionLog.readAround(
@@ -139,7 +149,7 @@ export async function loadEntryPage(
           { before: query.around ? undefined : query.before, limit: THREAD_PAGE_SIZE },
           deps.prisma,
         );
-  const entries = page.map(toThreadEntry);
+  const entries = clientEntries(page, query.widgetLines).map(toThreadEntry);
   return {
     threadId,
     entries: await threadEntriesForViewer(deps.prisma, entries, viewerId, {
@@ -184,10 +194,14 @@ export async function forwardedThreadEvent(
   event: ProductEvent,
   cache: ThreadRunCache,
   viewerId?: string,
+  widgetLines?: boolean,
 ): Promise<ProductEvent | null> {
   if (event.type === "session.entry.appended") {
     const appended = appendedEntries(event);
-    const entries = await threadEntriesForViewer(prisma, appended, viewerId, { cache });
+    const entries = clientEntries(
+      await threadEntriesForViewer(prisma, appended, viewerId, { cache }),
+      widgetLines,
+    );
     if (viewerId === undefined && entries.length === appended.length) return event;
     return entries.length ? { ...event, payload: { entries } } : null;
   }

@@ -19,7 +19,7 @@ export function canSpeakMessage(message: MessageItem, voiceReady: boolean): bool
 
 /** Edit and resend is a person's own message only. */
 export function canEditAndResendMessage(message: MessageItem): boolean {
-  return message.role === "user";
+  return message.role === "user" && !message.agent;
 }
 
 /** Copies a message's plain text, silently doing nothing when there is none

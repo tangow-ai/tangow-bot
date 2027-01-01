@@ -3,13 +3,14 @@ import {
   GROUP_MEMBER_MAX,
   GROUP_MEMBER_MIN,
 } from "@tangow/contracts";
-import { Stack, useNavigation, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot-member-picker";
 import { useSheetCancel } from "../components/sheet-cancel";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { openChat } from "../lib/tab-navigation";
@@ -17,9 +18,7 @@ import { openChat } from "../lib/tab-navigation";
 export default function NewGroup() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
-  const router = useRouter();
   const cancel = useSheetCancel();
-  const navigation = useNavigation();
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -52,12 +51,12 @@ export default function NewGroup() {
         botIds: selected,
         ...(userIds.length ? { userIds } : {}),
       });
-      openChat(router, navigation.getState(), {
+      openChat({
         pathname: "/group-thread",
         params: { groupId: group.id, name: group.name },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not create channel"));
+      setError(failureText(err, t("Could not create channel")));
     } finally {
       setPending(false);
     }
