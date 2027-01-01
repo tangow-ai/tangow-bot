@@ -24,11 +24,12 @@ import {
   blocksToAgentHistoryText,
   groupLeadBotId,
   isActive,
+  isSpokenAgreement,
+  isSpokenRefusal,
   resolveGroupTargetBotIds,
   routineResultBlocks,
   runFailureError,
   stripMentionToken,
-  takesVoiceAnswer,
 } from "@tangow/core";
 import type { DraftLeft, Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
@@ -335,15 +336,20 @@ async function replayExistingSend(
     // Subscribers catch up from the durable event cursor after a missed realtime wake.
     getLogger().error("thread send realtime notification", error);
   });
-  return sendResult(message, runs);
+  return sendResult(message, runs, answered.length > 0);
 }
 
-function sendResult(message: { seq: number }, runs: ReadonlyArray<{ id: string; taskId: string }>) {
+function sendResult(
+  message: { seq: number },
+  runs: ReadonlyArray<{ id: string; taskId: string }>,
+  tookCard: boolean,
+) {
   const first = runs[0];
   return {
     taskId: first?.taskId,
     runId: first?.id,
     seq: message.seq,
+    tookCard,
     runIds: runs.map((run) => run.id),
   };
 }
@@ -873,7 +879,7 @@ export async function sendThreadMessage(
   input: {
     text?: string;
     voice?: true;
-    refuseWhileWaiting?: { answering?: string };
+    refuseWhileWaiting?: true;
     artifactIds?: string[];
     mentions?: MentionTargetInput[];
     replyToMessageId?: string;
@@ -942,13 +948,14 @@ export async function sendThreadMessage(
           if (pending) {
             const ask = await latestRunAsk(tx, pending.id);
             const card = ask?.block;
-            if (card?.draft) throw new VoiceInputRequired(pending.id, "draft");
-            if (card?.approvalEffectId) throw new VoiceInputRequired(pending.id, "approval");
+            const text = input.text ?? "";
+            const decides = isSpokenRefusal(text) || isSpokenAgreement(text);
+            if (card?.draft && (decides || activeRuns.length > 1))
+              throw new VoiceInputRequired(pending.id, "draft");
+            if (card?.approvalEffectId && !card.draft)
+              throw new VoiceInputRequired(pending.id, "approval");
             if (card?.input === "secret") throw new VoiceInputRequired(pending.id, "secret");
-            const { answering } = input.refuseWhileWaiting;
-            const answers = ask && ask.entryId === answering && takesVoiceAnswer(ask.block);
-            if (!answers || activeRuns.length > 1)
-              throw new VoiceInputRequired(pending.id, "question");
+            if (!ask || activeRuns.length > 1) throw new VoiceInputRequired(pending.id, "question");
           }
         }
         // A run parked on an ask_user card resolves with this text instead of blocking (spec
@@ -996,6 +1003,7 @@ export async function sendThreadMessage(
             message,
             runs: [{ id: waitingRun.id, taskId: waitingRun.taskId, status: putAway.status }],
             eventSeq: await threadEventSeq(tx, target.threadId),
+            tookCard: true,
           };
         }
         if (waitingRun) {
@@ -1015,6 +1023,7 @@ export async function sendThreadMessage(
             message,
             runs: [{ id: resolution.runId, taskId: waitingRun.taskId, status: "queued" }],
             eventSeq: await threadEventSeq(tx, target.threadId),
+            tookCard: true,
           };
         }
         if (activeRuns.some((run) => !STEERABLE_RUN_STATUSES.has(run.status))) {
@@ -1264,7 +1273,7 @@ export async function sendThreadMessage(
   });
   await enqueueRunsNeedingContinue(deps.jobs, committed.runs);
   await enqueueLinkPreview(deps.jobs, committed.message.id, input.linkPreview);
-  return sendResult(committed.message, committed.runs);
+  return sendResult(committed.message, committed.runs, "tookCard" in committed);
 }
 
 /**

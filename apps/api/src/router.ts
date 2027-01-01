@@ -5761,7 +5761,7 @@ export async function sendVoiceMessage(
     return await sendMessage(deps, actor, {
       ...input,
       voice: true,
-      refuseWhileWaiting: { answering },
+      refuseWhileWaiting: true,
     });
   } catch (error) {
     if (!(error instanceof VoiceInputRequired)) throw error;

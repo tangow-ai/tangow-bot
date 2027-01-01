@@ -80,10 +80,9 @@ it("steers a working run with the spoken message", async () => {
 });
 
 it.each([
-  ["question", false],
   ["secret", false],
   ["approval", false],
-  ["draft", false],
+  ["draft", true],
   ["question", true],
 ] as const)("leaves a waiting %s untouched (another run working: %s)", async (waiting, working) => {
   const { prisma, owner, bot, send } = await setup();
@@ -93,9 +92,8 @@ it.each([
   const runs = await prisma.run.findMany({ orderBy: { id: "asc" } });
   const effects = await prisma.externalEffect.findMany();
   const before = await prisma.sessionEntry.findMany();
-  const announced = waiting === "question" && !working ? "earlier-card" : asked.id;
   const text = waiting === "question" || waiting === "secret" ? "No" : undefined;
-  expect(await send(announced, text)).toEqual({ waiting, runId: run.id });
+  expect(await send(asked.id, text)).toEqual({ waiting, runId: run.id });
   expect(await prisma.sessionEntry.findMany()).toEqual(before);
   expect(await prisma.externalEffect.findMany()).toEqual(effects);
   expect(await prisma.run.findMany({ orderBy: { id: "asc" } })).toEqual(runs);
@@ -509,56 +507,29 @@ it("speaks the result of a run whose card was answered on the screen before the 
   await vi.waitFor(() => expect(answers.slice(1)).toEqual([["list", "Two items."]]));
 });
 
-it("answers a question from before the voice, and never speaks what preceded it", async () => {
-  const data = await conversation();
-  const { owner, bot, request, heard, sent, say, ask, replied, finish, answers } = data;
-  const run = await owner.seedRun(bot, { status: "running" });
-  await say(run.id, "I am preparing it.", { midTurn: true, toPerson: true });
-  await ask(run.id, { kind: "ask", text: "Which day?" });
-  request("list");
-  const card = ["list", "Which day? Answer on the screen."];
-  await vi.waitFor(() => expect(answers).toEqual([card]));
-  replied("The bot asks which day.");
-  heard("day", "Tuesday.");
-  request("day", "Tuesday");
-  await sent();
-  await finish(run.id, []);
-  await vi.waitFor(() => expect(answers).toEqual([card, ["day", "The result is in the thread."]]));
-});
+it.each(["question", "draft"] as const)(
+  "answers a %s from before the voice, and never speaks what preceded it",
+  async (kind) => {
+    const { owner, bot, request, sent, say, finish, answers, prisma } = await conversation();
+    const run = await owner.seedRun(bot, { status: "waiting_input" });
+    await say(run.id, "I am preparing it.", { midTurn: true, toPerson: true });
+    await putCard(prisma, bot, run, kind);
+    request("day", "Tuesday");
+    await sent();
+    await finish(run.id, []);
+    await vi.waitFor(() => expect(answers).toEqual([["day", "The result is in the thread."]]));
+  },
+);
 
 it.each([
   ["before the voice has asked", ({ request }) => request("day", "Tuesday")],
   [
-    "after another sentence",
-    ({ replied, heard, request }) => {
-      replied("Which day?");
-      heard("wait", "Hold on.");
-      replied("Sure.");
-      heard("day", "Tuesday.");
-      request("day", "Tuesday");
-    },
-  ],
-  [
-    "after the voice kept the answer and the card refused a request",
+    "about something else, after another sentence",
     ({ replied, heard, request }) => {
       replied("Which day?");
       heard("kept", "Monday.");
       replied("Monday, noted.");
-      request("mail", "Write a mail to the reader");
-      replied("What is the subject?");
-      request("day", "Test");
-    },
-  ],
-  [
-    "after the voice kept the answer and another request could not be sent",
-    ({ replied, heard, request }) => {
-      replied("Which day?");
-      heard("kept", "Monday.");
-      replied("Monday, noted.");
-      request("unsent", "Write a mail to the reader");
-      request("mail", "Write a mail to the reader");
-      replied("What is the subject?");
-      request("day", "Test");
+      request("day", "Write a mail to the reader");
     },
   ],
   [
@@ -569,23 +540,20 @@ it.each([
     },
   ],
 ] as [string, (data: Conversation) => void][])(
-  "sends nothing for a sentence %s",
+  "closes a waiting question with a request %s, and answers that request",
   async (_, speak) => {
-    const data = await conversation(undefined, async (deps, actor, input) => {
-      if (input.clientNonce.endsWith(":unsent")) throw new Error("Refused");
-      return sendVoiceMessage(deps, actor, input);
-    });
-    const { request, sent, ask, answers, prisma } = data;
+    const data = await conversation();
+    const { request, sent, ask, finish, answers, prisma } = data;
     request("list");
     const run = await sent();
     await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     speak(data);
-    await vi.waitFor(() =>
-      expect(answers.at(-1)).toEqual(["day", "Which day? Answer on the screen."]),
+    await vi.waitFor(async () =>
+      expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "queued" }]),
     );
-    expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
-    expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+    await finish(run.id, [{ kind: "text", text: "Done." }]);
+    await vi.waitFor(() => expect(answers.slice(1)).toEqual([["day", "Done."]]));
   },
 );
 
@@ -625,8 +593,6 @@ it.each([
   const run = await sent();
   await ask(run.id, { kind: "ask", ...card });
   await vi.waitFor(() => expect(answers).toEqual([["list", spoken]]));
-  request("early", "Tuesday");
-  await vi.waitFor(() => expect(answers[1]).toEqual(["early", `${spoken} Answer on the screen.`]));
   replied(spoken);
   request("day", "The second one");
   await sent(2);
@@ -662,8 +628,8 @@ it.each([
   await vi.waitFor(() => expect(answers).toEqual([["day", spoken]]));
 });
 
-it("points a card with several questions to the screen and answers none", async () => {
-  const { request, sent, ask, replied, answers, prisma } = await conversation();
+it("says every question of a card, and takes any words as the answer", async () => {
+  const { request, sent, ask, finish, answers } = await conversation();
   request("list");
   const run = await sent();
   await ask(run.id, {
@@ -675,12 +641,11 @@ it("points a card with several questions to the screen and answers none", async 
       { id: "q2", question: "Which hour?" },
     ],
   });
-  const referral = "Which day? Which hour? Answer on the screen.";
-  await vi.waitFor(() => expect(answers).toEqual([["list", referral]]));
-  replied("Which day and which hour? Answer on the screen.");
-  request("day", "Tuesday");
-  await vi.waitFor(() => expect(answers[1]).toEqual(["day", referral]));
-  expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+  await vi.waitFor(() => expect(answers).toEqual([["list", "Which day? Which hour?"]]));
+  request("day", "Tuesday at nine");
+  await sent(2);
+  await finish(run.id, [{ kind: "text", text: "Done." }]);
+  await vi.waitFor(() => expect(answers[1]).toEqual(["day", "Done."]));
 });
 
 it.each([
@@ -698,6 +663,8 @@ type Conversation = Awaited<ReturnType<typeof conversation>>;
 const approve = "Send Agenda to reader@example.test. Approve on the screen.";
 
 const approval = "Continue? Approve on the screen.";
+
+const notPassedOn = (waiting: string) => `The request was not passed on. ${waiting}`;
 
 const city = {
   kind: "ask",
@@ -764,7 +731,7 @@ it("refuses a card from before the voice, writes no message and never speaks wha
   await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
   await putCard(prisma, bot, run, "approval");
   request("list");
-  await vi.waitFor(() => expect(answers).toEqual([["list", approval]]));
+  await vi.waitFor(() => expect(answers).toEqual([["list", notPassedOn(approval)]]));
   replied(approval);
   heard("no", "No.");
   request("no", "No");
@@ -824,19 +791,45 @@ it("refuses nothing when the card was answered on the screen meanwhile", async (
   await sent(2);
   expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "approved" }]);
   await finish(run.id, [{ kind: "text", text: "Sent." }]);
-  await vi.waitFor(() => expect(answers.slice(1)).toEqual([["no", "Sent."]]));
+  await vi.waitFor(() => expect(answers.slice(1)).toEqual([["mail", "Sent."]]));
 });
 
 it.each([
-  ["stop", announcedThen("Stop.")],
-  ["more words", announcedThen("Non, change la date")],
+  ["a correction", announcedThen("Ok, mets plutôt dix minutes")],
+  ["a no with more words", announcedThen("Non, change la date")],
+  [
+    "another request, before the voice spoke of it",
+    ({ request }) => request("last", "Envoyer un autre mail à Paul"),
+  ],
+] as [string, (data: Conversation) => void][])(
+  "puts a draft away unsent for %s, which hears the next card and the result",
+  async (_, speak) => {
+    const data = await cardWaiting();
+    const { run, ask, sent, finish, answers, prisma } = data;
+    speak(data);
+    await sent(2);
+    expect(await prisma.externalEffect.findMany()).toMatchObject([
+      { status: "denied", draft: { state: "replaced" } },
+    ]);
+    expect(await prisma.steeringMessage.findMany()).toMatchObject([{ runId: run.id }]);
+    expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "queued" }]);
+    await ask(run.id, { kind: "ask", text: "Which hour?" });
+    await vi.waitFor(() => expect(answers.slice(1)).toEqual([["last", "Which hour?"]]));
+    await finish(run.id, [{ kind: "text", text: "Done." }]);
+    await vi.waitFor(() => expect(answers.slice(2)).toEqual([["last", "Done."]]));
+  },
+);
+
+it.each([
+  ["an order to send", announcedThen("Ok, envoie-le")],
   ["a yes", announcedThen("Oui")],
   ["a no before the voice spoke of it", ({ request }) => request("last", "No")],
   [
     "a no as second sentence",
-    ({ replied, request }) => {
+    ({ replied, heard, request }) => {
       replied(approve);
-      request("first", "Hmm");
+      heard("first", "Hmm");
+      replied("Yes?");
       request("last", "No");
     },
   ],
@@ -856,12 +849,12 @@ it.each([
     const { run, enqueue, answers, prisma } = data;
     const effects = await prisma.externalEffect.findMany();
     await speak(data);
-    await vi.waitFor(() => expect(answers.at(-1)).toEqual(["last", approve]));
+    await vi.waitFor(() => expect(answers.at(-1)).toEqual(["last", notPassedOn(approve)]));
     expect(await prisma.externalEffect.findMany()).toEqual(effects);
     expect(await prisma.run.findUnique({ where: { id: run.id } })).toMatchObject({
       status: "waiting_input",
     });
-    expect(await prisma.sessionEntry.count({ where: { type: "user.message" } })).toBe(1);
+    expect(await prisma.steeringMessage.count()).toBe(0);
     expect(enqueue).not.toHaveBeenCalled();
   },
 );
@@ -894,36 +887,35 @@ it("answers a question once with the choice the voice kept, and speaks the resul
   ]);
 });
 
-it("does not answer the next card with more words of the turn that settled the last one", async () => {
-  const { run, replied, heard, request, sent, ask, answers, prisma } = await cardWaiting("city");
+it("passes on the words added to a choice that already answered a card", async () => {
+  const { replied, heard, request, sent, written } = await cardWaiting("city");
   replied("Lisbonne or Porto?");
   heard("city", "Porto.");
   replied("Porto, noted.");
   await sent(2);
-  await ask(run.id, city);
-  await vi.waitFor(() => expect(answers).toHaveLength(2));
-  replied("Lisbonne or Porto?");
   request("late", "Porto and a hotel", "city");
-  const referral = "Which city? Lisbonne or Porto. Answer on the screen.";
-  await vi.waitFor(() => expect(answers.slice(2)).toEqual([["late", referral]]));
-  expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+  await sent(3);
+  expect((await written()).slice(1)).toEqual([
+    ["user.message", "Porto."],
+    ["user.message", "Porto and a hotel"],
+  ]);
 });
 
-it("speaks the result of a kept choice on the request that announced a card from before the voice", async () => {
-  const { owner, bot, request, heard, sent, say, ask, replied, finish, answers } =
+it("speaks the result of a kept no on the request that announced a card from before the voice", async () => {
+  const { owner, bot, request, heard, say, replied, finish, answers, prisma } =
     await conversation();
-  const run = await owner.seedRun(bot, { status: "running" });
+  const run = await owner.seedRun(bot, { status: "waiting_input" });
   await say(run.id, "I am preparing it.", { midTurn: true, toPerson: true });
-  await ask(run.id, city);
+  await putCard(prisma, bot, run, "approval");
   request("list");
   await vi.waitFor(() => expect(answers).toHaveLength(1));
-  replied("Lisbonne or Porto?");
-  heard("city", "Porto.");
-  replied("Porto, noted.");
-  await sent();
+  replied(approval);
+  heard("no", "No.");
+  replied("It will not be done.");
+  await vi.waitFor(() => expect(answers[1]).toEqual(["list", "Continue? You refused it."]));
   await finish(run.id, []);
   await vi.waitFor(() =>
-    expect(answers.slice(1)).toEqual([["list", "The result is in the thread."]]),
+    expect(answers.slice(2)).toEqual([["list", "The result is in the thread."]]),
   );
 });
 
@@ -955,15 +947,6 @@ it.each([
     ({ heard }) => {
       heard("city", "Porto");
       heard("other", "Lisbonne");
-    },
-  ],
-  [
-    "a choice after another reply",
-    "city",
-    ({ heard, replied }) => {
-      heard("wait", "Hold on.");
-      replied("Sure.");
-      heard("city", "Porto");
     },
   ],
   [
@@ -1021,13 +1004,55 @@ it.each([
   },
 );
 
-it("settles nothing with a choice kept before the voice has said the card", async () => {
-  const { heard, replied, written, answers, run, prisma } = await cardWaiting("city");
-  heard("city", "Porto");
+it.each([
+  [
+    "begun before the voice's turn ends",
+    ({ push, replied }) => {
+      push({ type: "speech" });
+      replied("Lisbonne or Porto?");
+      push({ type: "turn", role: "person", turnId: "city", text: "Porto." });
+    },
+  ],
+  ["given before the voice has said the card", ({ heard }) => heard("city", "Porto.")],
+  [
+    "given after another reply",
+    ({ heard, replied }) => {
+      replied("Lisbonne or Porto?");
+      heard("wait", "Hold on.");
+      replied("Sure.");
+      heard("city", "Porto.");
+    },
+  ],
+] as [string, (data: Conversation) => void][])(
+  "answers a question with a choice the voice kept, %s",
+  async (_, speak) => {
+    const data = await cardWaiting("city");
+    speak(data);
+    data.replied("Porto, noted.");
+    await vi.waitFor(async () =>
+      expect(await data.prisma.run.findMany({ include: { task: true } })).toMatchObject([
+        { status: "queued", task: { prompt: expect.stringContaining("Porto.") } },
+      ]),
+    );
+  },
+);
+
+it("settles nothing with a choice said before the question was asked", async () => {
+  const { request, sent, ask, heard, replied, answers, taken, prisma } = await conversation();
+  request("mail");
+  const run = await sent();
+  heard("earlier", "Porto.");
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual(expect.objectContaining({ role: "person", turnId: "earlier" })),
+  );
+  await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+  await ask(run.id, city);
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
   replied("Lisbonne or Porto?");
-  await vi.waitFor(async () => expect(await written()).toHaveLength(3));
-  expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
-  expect(answers).toHaveLength(1);
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual({ type: "turn", role: "voice", text: "Lisbonne or Porto?" }),
+  );
+  expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
 });
 
 it("settles nothing with a no said before the voice spoke of the draft, whose turn ends after", async () => {
@@ -1069,7 +1094,9 @@ it("never writes or repeats a spoken secret while a card waits", async () => {
   await ask(run.id, { kind: "ask", input: "secret", purpose: "password", text: "Password" });
   request("secret", "private input");
   await vi.waitFor(() =>
-    expect(answers).toEqual([["secret", "Password. Enter the password on the screen."]]),
+    expect(answers).toEqual([
+      ["secret", notPassedOn("Password. Enter the password on the screen.")],
+    ]),
   );
   heard("other", "private input");
   replied("You said private input.");
@@ -1372,7 +1399,7 @@ it("carries a sentence after a request was only acknowledged, until the run give
 
 it.each([
   ["a failed send", "The message was not sent."],
-  ["a card that refuses them", "Which day? Answer on the screen."],
+  ["a card that refuses them", notPassedOn("Which day? Answer on the screen.")],
 ])("keeps both sentences once, in order, after %s, and sends neither again", async (_, answer) => {
   const fails = answer === "The message was not sent.";
   const data = await geminiConversation(async (deps, actor, input) => {
@@ -1444,7 +1471,7 @@ it("drops the announced card with a dropped turn, whose request uses up its spee
   await vi.waitFor(() =>
     expect(answers.slice(1)).toEqual([
       ["aloud", "The message was not sent, because it may contain a secret."],
-      ["no", approval],
+      ["no", notPassedOn(approval)],
     ]),
   );
   expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "intended" }]);
@@ -1483,17 +1510,18 @@ it("writes the first half of a sentence before the request that holds the second
 it.each(["before", "after"])(
   "keeps the words of a request refused by a card %s its turn ends, and leaves the card alone",
   async (order) => {
-    const { owner, bot, ask, request, heard, replied, written, prisma } = await conversation();
+    const { owner, bot, request, heard, replied, written, prisma } = await conversation();
     const run = await owner.seedRun(bot, { status: "running" });
-    await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
+    await putCard(prisma, bot, run, "approval");
+    await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
     if (order === "after") heard("day", "Tuesday.");
     request("day", "Tuesday");
     if (order === "before") heard("day", "Tuesday.");
-    replied("Please answer on the screen.");
+    replied("Please approve on the screen.");
     await vi.waitFor(async () =>
       expect(await written()).toEqual([
         ["user.message", "Tuesday."],
-        ["bot.text", "Please answer on the screen."],
+        ["bot.text", "Please approve on the screen."],
       ]),
     );
     expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
@@ -1714,28 +1742,12 @@ it("refuses nothing with a no that follows the message said before the draft", a
   await vi.waitFor(() => expect(answers[1]).toEqual(["weather", approve]));
   replied("It is sunny.");
   request("no", "No");
-  await vi.waitFor(() => expect(answers[2]).toEqual(["no", approve]));
+  await vi.waitFor(() => expect(answers[2]).toEqual(["no", notPassedOn(approve)]));
   expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "intended" }]);
   replied(approve);
   request("again", "No");
   const refused = ["again", "Send Agenda to reader@example.test. You refused it."];
   await vi.waitFor(() => expect(answers[3]).toEqual(refused));
-});
-
-it("settles a question with a kept choice only once the voice has said the question", async () => {
-  const { run, ask, heard, replied, answers, written, prisma } = await answeredEarly();
-  await ask(run.id, city);
-  await vi.waitFor(() => expect(answers[1]).toEqual(["weather", "Which city? Lisbonne or Porto."]));
-  replied("It is sunny.");
-  heard("early", "Lisbonne.");
-  replied("Which city? Lisbonne or Porto.");
-  await vi.waitFor(async () => expect(await written()).toHaveLength(3));
-  const status = async () => (await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status;
-  expect(await status()).toBe("waiting_input");
-  heard("choice", "Porto.");
-  replied("Noted.");
-  await vi.waitFor(async () => expect(await status()).toBe("queued"));
-  expect((await written()).at(-1)).toEqual(["user.message", "Porto."]);
 });
 
 it("keeps the card of another run when it says a message early", async () => {
@@ -2167,22 +2179,15 @@ it("steers a run waiting for a takeover with a spoken sentence, and points to th
   await vi.waitFor(() => expect(answers).toEqual([takeover, ["a", "You have no mail."]]));
 });
 
-it("cleans and bounds a long question without losing the screen instruction", async () => {
+it("cleans and bounds a long approval without losing the screen instruction", async () => {
   const { request, sent, ask, answers } = await conversation();
   request("a");
   const run = await sent();
   const long = `**Which** https://example.test ${"x".repeat(20000)}`;
-  await ask(run.id, {
-    kind: "ask",
-    text: long,
-    questions: [
-      { id: "q1", question: long },
-      { id: "q2", question: "When?" },
-    ],
-  });
+  await ask(run.id, { kind: "ask", text: long, approvalEffectId: "effect" });
   await vi.waitFor(() => expect(answers.length).toBe(1));
   expect(answers[0][1].length).toBeLessThanOrEqual(1500);
-  expect(answers[0][1]).toMatch(/^Which a link .*Answer on the screen\.$/);
+  expect(answers[0][1]).toMatch(/^Which a link .*Approve on the screen\.$/);
 });
 
 it("reports a missing card and then a stop without claiming failure", async () => {
