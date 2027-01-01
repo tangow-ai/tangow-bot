@@ -105,7 +105,15 @@ async function setup(provider = "gemini") {
       if (ready.type !== "ready") throw new Error("Live voice did not open");
       return { stream, relayId: ready.relayId! };
     }
-    return { bot, voice, open };
+    async function signInExpired() {
+      const credential = { type: "oauth", access: "old", refresh: "old", expires: 1 };
+      const expired = await secrets.put(JSON.stringify(credential), context);
+      await prisma.secret.create({ data: { ...expired, userId, spaceId: null, kind: "model" } });
+      await prisma.userModelCredential.create({
+        data: { userId, provider: "openai-codex", label: "", secretId: expired.id },
+      });
+    }
+    return { bot, voice, open, signInExpired };
   }
   return { prisma, logs, person };
 }
@@ -123,6 +131,24 @@ it("passes messages both ways in order, whatever they hold, until the provider b
   for (const message of ["first", "second"])
     expect((await stream.next()).value).toEqual({ type: "relay", message });
   expect((await stream.next()).value).toEqual({ type: "ended", reason: "failure" });
+});
+
+it("tells the app that a sign-in it can no longer renew is refused", async () => {
+  const { prisma, person } = await setup();
+  const { bot, voice, signInExpired } = await person();
+  await signInExpired();
+  const fetched = vi.fn(async () => Response.json({ error: "invalid_grant" }, { status: 400 }));
+  vi.stubGlobal("fetch", fetched);
+  const stream = await voice.live({ botId: bot.id, sdpOffer: audio });
+  expect((await stream.next()).value).toEqual({
+    type: "ended",
+    reason: "failure",
+    cause: "refused",
+  });
+  expect(fetched).toHaveBeenCalledOnce();
+  expect(await prisma.userModelCredential.findFirst()).toMatchObject({
+    authFailedAt: expect.any(Date),
+  });
 });
 
 it("carries a spoken request up to the bot and its answer down to the app, in order", async () => {

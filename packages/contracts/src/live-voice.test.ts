@@ -16,6 +16,7 @@ describe("live voice stream", () => {
       { type: "ready", sdpAnswer: "answer" },
       { type: "heartbeat" },
       { type: "ended", reason: "idle" },
+      { type: "ended", reason: "failure", cause: "refused" },
     ]) {
       expect(LiveVoiceStreamEventSchema.parse(event)).toEqual(event);
     }
@@ -23,6 +24,7 @@ describe("live voice stream", () => {
       { type: "ready" },
       { type: "ended" },
       { type: "ended", reason: "untrusted provider text" },
+      { type: "ended", reason: "failure", cause: "untrusted provider text" },
       { type: "request", text: "private" },
     ]) {
       expect(LiveVoiceStreamEventSchema.safeParse(event).success).toBe(false);

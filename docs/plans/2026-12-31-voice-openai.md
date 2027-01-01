@@ -50,11 +50,11 @@ Add `ws` as a direct dependency and `@types/ws` for development. Both are alread
 
 ### Errors
 
-`ended.reason` becomes `"finished" | "unavailable"` in `adapter-kit`. A failed opening throws `LiveVoiceError`, which carries an HTTP status and nothing else: no provider message and no `cause`.
+`ended.reason` becomes `"finished" | "unavailable"` in `adapter-kit`. A failed opening throws `LiveVoiceError`, which carries an HTTP status and its kind: no provider message and no `cause`.
 
-`voice-live.ts` drops opening errors today. It will log the status. The app's stream keeps `failure`.
+`voice-live.ts` logs the status. The app's stream keeps `failure`, and says why in an optional `cause`: `refused` for a 401, a 403 or a sign-in that cannot be renewed, `quota` for a 429, and `unavailable` for the rest.
 
-An exhausted allowance was measured once: the POST returns 429 with the error type `usage_limit_reached`. A code for it waits for the design of the failure messages.
+An exhausted allowance was measured once: the POST returns 429 with the error type `usage_limit_reached`. A 429 can also be a rate limit.
 
 ## 2. Credential and selection
 

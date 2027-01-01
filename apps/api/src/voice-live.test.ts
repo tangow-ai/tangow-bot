@@ -20,6 +20,7 @@ let actor: Actor;
 let botId: string;
 const sdpOffer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
 const heartbeat = { type: "heartbeat" };
+const voice = { provider: "scripted" };
 
 beforeAll(async () => {
   db = await openPgliteDatabase();
@@ -63,7 +64,7 @@ function fixture() {
   const controller = new AbortController();
   const start = async (isWorking = () => false) =>
     (
-      await sessions.start(actor, { botId, sdpOffer }, controller.signal, quiet(isWorking))
+      await sessions.start(actor, { botId, sdpOffer }, controller.signal, quiet(isWorking), voice)
     ).getReader();
   return { sessions, start, controller, open, push: (event: LiveVoiceEvent) => push(event) };
 }
@@ -75,7 +76,7 @@ it("refuses missing, non-audio and mixed media before opening", async () => {
     { botId, sdpOffer: "m=video 9 RTP/AVP 96" },
     { botId, sdpOffer: `${sdpOffer}m=application 9 UDP/DTLS/SCTP webrtc-datachannel` },
   ])
-    await expect(sessions.start(actor, input, controller.signal, quiet())).rejects.toThrow();
+    await expect(sessions.start(actor, input, controller.signal, quiet(), voice)).rejects.toThrow();
   expect(open).not.toHaveBeenCalled();
 });
 
@@ -105,6 +106,7 @@ it("refuses a shared bot for both its owner and a second account", async () => {
         { botId: shared.id, sdpOffer },
         controller.signal,
         quiet(),
+        voice,
       ),
     ).rejects.toThrow(IsolationError);
   }
@@ -127,7 +129,7 @@ it.each(["other owner", "other space", "archived", "no thread"])(
     if (kind === "no thread") await db.prisma.thread.delete({ where: { id: bot.threadId } });
     const { sessions, controller, open } = fixture();
     await expect(
-      sessions.start(actor, { botId: bot.id, sdpOffer }, controller.signal, quiet()),
+      sessions.start(actor, { botId: bot.id, sdpOffer }, controller.signal, quiet(), voice),
     ).rejects.toThrow(IsolationError);
     expect(open).not.toHaveBeenCalled();
   },
@@ -155,7 +157,11 @@ it("aborts an unanswered open after the signal timeout", async () => {
   expect(open.mock.calls[0][1].signal.aborted).toBe(false);
   await vi.advanceTimersByTimeAsync(1);
   expect(open.mock.calls[0][1].signal.aborted).toBe(true);
-  expect((await reader.read()).value).toEqual({ type: "ended", reason: "failure" });
+  expect((await reader.read()).value).toEqual({
+    type: "ended",
+    reason: "failure",
+    cause: "unavailable",
+  });
 });
 
 it("rejects new sessions during shutdown", async () => {
@@ -273,18 +279,22 @@ function captureLogs() {
 }
 
 it.each([
-  ["the provider's status", new LiveVoiceError(429), { status: 429 }],
-  ["no detail of another error", new Error("private detail"), {}],
-])("logs %s when a session cannot open", async (_, error, fields) => {
+  ["a key it does not accept", new LiveVoiceError(401), 401, "refused"],
+  ["an account it keeps out", new LiveVoiceError(403), 403, "refused"],
+  ["an allowance used up", new LiveVoiceError(429), 429, "quota"],
+  ["a provider that breaks", new LiveVoiceError(503), 503, "unavailable"],
+  ["a provider out of reach", new LiveVoiceError(), undefined, "unavailable"],
+  ["another error, without its words", new Error("private detail"), undefined, "unavailable"],
+])("tells the app and the log why a session cannot open: %s", async (_, error, status, cause) => {
   const logs = captureLogs();
   const { start, open } = fixture();
   open.mockRejectedValueOnce(error);
   const reader = await start();
-  expect((await reader.read()).value).toEqual({ type: "ended", reason: "failure" });
+  expect((await reader.read()).value).toEqual({ type: "ended", reason: "failure", cause });
   expect(logs.events).toEqual([
     expect.objectContaining({ level: "warn", message: "live voice could not open" }),
   ]);
-  expect(logs.events[0]).toMatchObject(fields);
+  expect(logs.events[0]).toMatchObject({ cause, ...(status && { status }) });
   expect(JSON.stringify(logs.events)).not.toContain("private detail");
 });
 

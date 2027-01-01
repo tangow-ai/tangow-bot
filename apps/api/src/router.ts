@@ -311,7 +311,6 @@ import {
   loadVoiceStatus,
   persistVoiceCredential,
   prepareVoice,
-  relaysLiveVoice,
   toVoiceCredential,
   voiceContext,
 } from "./voice.js";
@@ -5175,7 +5174,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             deps.liveVoice.tracked(sendVoiceMessage),
             deps.liveVoice.tracked(writeVoiceExchange),
           ),
-          relaysLiveVoice(voice.provider),
+          voice,
         );
         return stream.values();
       }),

@@ -1376,6 +1376,9 @@ export const VoiceCredentialSchema = z.object({
 });
 export type VoiceCredential = z.infer<typeof VoiceCredentialSchema>;
 
+export const LiveVoiceCauseSchema = z.enum(["refused", "quota", "unavailable"]);
+export type LiveVoiceCause = z.infer<typeof LiveVoiceCauseSchema>;
+
 export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("ready"),
@@ -1385,7 +1388,12 @@ export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("relay"), message: z.string() }),
   z.object({ type: z.literal("heartbeat") }),
-  z.object({ type: z.literal("ended"), reason: z.enum(["idle", "limit", "replaced", "failure"]) }),
+  z.object({
+    type: z.literal("ended"),
+    reason: z.enum(["idle", "limit", "replaced", "failure"]),
+    /** Why the voice could not open. Absent once it opened, or when something else ended it. */
+    cause: LiveVoiceCauseSchema.optional(),
+  }),
 ]);
 export type LiveVoiceStreamEvent = z.infer<typeof LiveVoiceStreamEventSchema>;
 
