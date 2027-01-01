@@ -2,6 +2,7 @@ import type { LiveVoiceStreamEvent } from "@tangow/contracts";
 import { LIVE_VOICE_RELAY_MAX_BYTES } from "@tangow/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLiveVoice } from "./live-voice";
+import type { VoiceTurn } from "./live-voice-turn";
 
 const live = vi.hoisted(() => vi.fn());
 const relay = vi.hoisted(() => vi.fn());
@@ -76,6 +77,8 @@ let peer: FakePeer;
 let meter: { close: ReturnType<typeof vi.fn> };
 /** Each tone the app played. */
 let tones: ReturnType<typeof vi.fn>;
+/** How loud each side is, from 0 to 255. */
+let loud: { microphone: number; voice: number };
 let speaker: { autoplay: boolean; srcObject: FakeStream | null };
 let track: FakeTrack;
 let sound: FakeTrack;
@@ -86,11 +89,13 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 
 function open(relays?: boolean) {
   const onReady = vi.fn();
+  const onTurn = vi.fn<(turn: VoiceTurn) => void>();
   const onEnd = vi.fn();
   return {
     onReady,
+    onTurn,
     onEnd,
-    session: openLiveVoice({ botId: "bot", spaceId: "space", relays, onReady, onEnd }),
+    session: openLiveVoice({ botId: "bot", spaceId: "space", relays, onReady, onTurn, onEnd }),
   };
 }
 
@@ -139,6 +144,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   relay.mockReset().mockResolvedValue({ ok: true });
   tones = vi.fn();
+  loud = { microphone: 255, voice: 0 };
   track = new FakeTrack();
   sound = new FakeTrack();
   getUserMedia = vi.fn(async () => new FakeStream([track]));
@@ -156,11 +162,19 @@ beforeEach(() => {
     "AudioContext",
     class {
       close = vi.fn();
-      createAnalyser = () => ({
-        frequencyBinCount: 32,
-        getByteFrequencyData: (bins: Uint8Array) => bins.fill(255),
+      createAnalyser = () => {
+        const analyser = {
+          frequencyBinCount: 32,
+          source: "microphone" as keyof typeof loud,
+          getByteFrequencyData: (bins: Uint8Array) => bins.fill(loud[analyser.source]),
+        };
+        return analyser;
+      };
+      createMediaStreamSource = (stream: FakeStream) => ({
+        connect: (analyser: { source: keyof typeof loud }) => {
+          analyser.source = stream.getTracks().includes(sound) ? "voice" : "microphone";
+        },
       });
-      createMediaStreamSource = () => ({ connect: () => {} });
       createGain = () => ({
         gain: {
           setValueAtTime() {},
@@ -451,6 +465,152 @@ describe("live voice session", () => {
     expect(track.enabled).toBe(true);
     session.setMicrophone(false);
     expect(track.enabled).toBe(false);
+  });
+});
+
+describe("whose turn it is", () => {
+  const ARC = { speaking: false, arc: true };
+  const VOICE = { speaking: true, arc: false };
+  const REST = { speaking: false, arc: false };
+
+  async function openTurn() {
+    const opened = await openReady();
+    loud.microphone = 0;
+    const began = performance.now();
+    const shown: [at: number, turn: VoiceTurn][] = [];
+    opened.onTurn.mockImplementation((turn) => shown.push([performance.now() - began, turn]));
+    const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+    const turn = () => opened.onTurn.mock.lastCall?.[0] ?? REST;
+    const tell = async (event: LiveVoiceStreamEvent) => {
+      server.enqueue(event);
+      await settle();
+    };
+    /** Talks from `from` to `to`, with the short silences of a sentence. */
+    const talk = (from: number, to: number) => {
+      for (let at = from; at < to; at += 700) {
+        setTimeout(() => (loud.microphone = 200), at);
+        setTimeout(() => (loud.microphone = 0), Math.min(at + 450, to));
+      }
+    };
+    const words = (...times: number[]) => {
+      for (const at of times) setTimeout(() => server.enqueue({ type: "heard" }), at);
+    };
+    return { ...opened, shown, pass, turn, tell, talk, words };
+  }
+
+  it("shows the arc as the person stops, though their words come a second late", async () => {
+    const { shown, pass, talk, words } = await openTurn();
+    const end = 4_200;
+    talk(0, end);
+    words(1_280, 1_700, 2_500, 2_900, 3_800, end + 400, end + 1_020);
+    setTimeout(() => (loud.voice = 200), end + 1_880);
+    await pass(end + 3_000);
+    expect(shown.map(([, turn]) => turn)).toEqual([ARC, VOICE]);
+    const [arcAt, voiceAt] = shown.map(([at]) => at - end);
+    expect(arcAt).toBeGreaterThan(0);
+    expect(arcAt).toBeLessThanOrEqual(400);
+    expect(voiceAt).toBeGreaterThanOrEqual(1_880);
+  });
+
+  it("waits for the words of a sentence shorter than their delay, and for none of a noise", async () => {
+    const { shown, pass, talk, words } = await openTurn();
+    talk(0, 300);
+    await pass(5_000);
+    expect(shown).toEqual([]);
+    talk(0, 300);
+    words(1_280);
+    await pass(1_350);
+    expect(shown).toEqual([[expect.closeTo(6_300, -2), ARC]]);
+  });
+
+  it("leaves as the person talks again, not for a click", async () => {
+    const { shown, pass, turn, talk, words } = await openTurn();
+    talk(0, 2_000);
+    words(1_280, 2_900);
+    await pass(3_000);
+    loud.microphone = 200;
+    await pass(100);
+    loud.microphone = 0;
+    await pass(1_000);
+    expect(shown.map(([, turn]) => turn)).toEqual([ARC]);
+    talk(0, 3_000);
+    await pass(200);
+    expect(turn()).toEqual(REST);
+    words(1_280);
+    await pass(2_800);
+    expect(turn(), "still talking").toEqual(REST);
+    await pass(400);
+    expect(turn()).toEqual(ARC);
+  });
+
+  it("goes by the words alone in a room that is never quiet", async () => {
+    const { shown, pass, words } = await openTurn();
+    loud.microphone = 200;
+    words(6_000, 6_400, 6_800, 8_000);
+    setTimeout(() => (loud.voice = 200), 9_000);
+    await pass(9_100);
+    expect(shown.map(([, turn]) => turn)).toEqual([ARC, VOICE]);
+    expect(shown[0]?.[0]).toBeCloseTo(7_300, -2);
+  });
+
+  it("holds the voice between its words, then rests", async () => {
+    const { shown, pass, tell } = await openTurn();
+    await tell({ type: "heard" });
+    await pass(100);
+    loud.voice = 200;
+    await pass(100);
+    loud.voice = 0;
+    await pass(400);
+    loud.voice = 200;
+    await pass(100);
+    loud.voice = 0;
+    await pass(10_000);
+    expect(shown.map(([, turn]) => turn)).toEqual([ARC, VOICE, REST]);
+  });
+
+  it("stops waiting for an answer that does not come", async () => {
+    const { pass, turn, tell } = await openTurn();
+    await tell({ type: "heard" });
+    await pass(7_900);
+    expect(turn()).toEqual(ARC);
+    await pass(200);
+    expect(turn()).toEqual(REST);
+  });
+
+  it("comes back after the voice says that it looks, until the answer is heard", async () => {
+    const { pass, turn, tell } = await openTurn();
+    await tell({ type: "heard" });
+    await tell({ type: "working", working: true });
+    loud.voice = 200;
+    await pass(1_000);
+    expect(turn()).toEqual(VOICE);
+    loud.voice = 0;
+    await pass(20_000);
+    expect(turn()).toEqual(ARC);
+    await tell({ type: "working", working: false });
+    await pass(2_000);
+    expect(turn(), "the answer is on its way").toEqual(ARC);
+    loud.voice = 200;
+    await pass(100);
+    loud.voice = 0;
+    await pass(1_000);
+    expect(turn()).toEqual(REST);
+  });
+
+  it("measures the voice while it speaks, a closed microphone or not, and nothing once closed", async () => {
+    const { session, pass, onTurn, tell } = await openTurn();
+    loud.microphone = 51;
+    expect(session.levels()).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
+    session.setMicrophone(false);
+    loud.voice = 255;
+    await pass(100);
+    expect(onTurn).toHaveBeenLastCalledWith(VOICE);
+    expect(session.levels()).toEqual([1, 1, 1, 1, 1]);
+    await tell({ type: "working", working: true });
+    session.close();
+    loud.voice = 0;
+    await pass(5_000);
+    expect(onTurn).toHaveBeenCalledOnce();
   });
 });
 

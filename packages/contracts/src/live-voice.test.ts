@@ -15,6 +15,8 @@ describe("live voice stream", () => {
     for (const event of [
       { type: "ready", sdpAnswer: "answer" },
       { type: "heartbeat" },
+      { type: "heard" },
+      { type: "working", working: true },
       { type: "ended", reason: "idle" },
       { type: "ended", reason: "failure", cause: "refused" },
     ]) {
@@ -25,6 +27,7 @@ describe("live voice stream", () => {
       { type: "ended" },
       { type: "ended", reason: "untrusted provider text" },
       { type: "ended", reason: "failure", cause: "untrusted provider text" },
+      { type: "working" },
       { type: "request", text: "private" },
     ]) {
       expect(LiveVoiceStreamEventSchema.safeParse(event).success).toBe(false);

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { AdapterContext, LiveVoiceEvent } from "@tangow/adapter-kit";
 import { LiveVoiceError } from "@tangow/adapter-kit";
 import { ScriptedVoiceProvider } from "@tangow/adapters";
@@ -212,9 +213,15 @@ it.each([
     expect(close).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(close).toHaveBeenCalledOnce();
-    for (let t = LIVE_VOICE_HEARTBEAT_MS; t < endMinute * minute; t += LIVE_VOICE_HEARTBEAT_MS)
-      expect((await reader.read()).value).toEqual(heartbeat);
-    expect((await reader.read()).value).toEqual({ type: "ended", reason: "idle" });
+    const seen: unknown[] = [];
+    for (let next = await reader.read(); !next.done; next = await reader.read())
+      seen.push(next.value);
+    const beats = Math.ceil((endMinute * minute) / LIVE_VOICE_HEARTBEAT_MS) - 1;
+    expect(seen.filter((each) => !isDeepStrictEqual(each, { type: "heard" }))).toEqual([
+      ...Array(beats).fill(heartbeat),
+      { type: "ended", reason: "idle" },
+    ]);
+    expect(seen).toHaveLength(beats + (event === "speech" ? 2 : 1));
   },
 );
 
