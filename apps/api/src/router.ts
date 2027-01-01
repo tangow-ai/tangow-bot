@@ -119,6 +119,7 @@ import {
   CODEX_PROVIDER,
   CODEX_SIGN_IN_REQUIRED,
   claudeCodeChoices,
+  HOME_WIDGET_FORMAT,
   IntegrationProviderIdSchema,
   isUiLocale,
   ModelCategorySchema,
@@ -169,6 +170,7 @@ import {
   GroupCreatorCannotLeaveError,
   getBotSharing,
   groupMembershipFilter,
+  homeWidgetChoices,
   InvalidAnswerError,
   InvalidSpaceNameError,
   IsolationError,
@@ -188,6 +190,7 @@ import {
   parseComputerMode,
   previewSpaceInvitation,
   RESOURCE_NOT_FOUND,
+  readHomeWidget,
   releaseSpaceDeletionClaim,
   removeSpaceMember,
   renewSpaceDeletionClaim,
@@ -5130,6 +5133,72 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           files,
           history,
         };
+      }),
+    },
+    homeWidget: {
+      list: authed.homeWidget.list.handler(async ({ context }) => {
+        const { userId } = context.actor;
+        const [user, widgets] = await Promise.all([
+          deps.prisma.user.findUnique({
+            where: { id: userId },
+            select: { primaryBot: { select: { name: true } } },
+          }),
+          homeWidgetChoices(deps.prisma, userId),
+        ]);
+        return { primaryBotName: user?.primaryBot?.name ?? null, widgets };
+      }),
+      get: authed.homeWidget.get.handler(async ({ context, input }) => {
+        const format = HOME_WIDGET_FORMAT;
+        const { userId } = context.actor;
+        const [schedule, user] = await Promise.all([
+          readHomeWidget(deps.prisma, userId, input.id),
+          deps.prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+              homeWidgets: { where: { defaultOf: userId }, select: { id: true } },
+              primaryBot: {
+                select: {
+                  id: true,
+                  spaceId: true,
+                  avatarCharacter: true,
+                  thread: { select: { id: true } },
+                },
+              },
+            },
+          }),
+        ]);
+        if (!user?.homeWidgets.length) {
+          await deps.prisma.homeWidget.createMany({
+            data: [{ userId, defaultOf: userId }],
+            skipDuplicates: true,
+          });
+        }
+        const widget = input.format === format ? schedule.current : null;
+        // The phone uses this destination for the empty entry, including after offline expiry.
+        const bot = schedule.creator ?? user?.primaryBot;
+        const primaryBot = bot?.thread
+          ? {
+              botId: bot.id,
+              spaceId: bot.spaceId,
+              threadId: bot.thread.id,
+              avatarCharacter: bot.avatarCharacter,
+            }
+          : null;
+        if (!widget)
+          return {
+            format,
+            primaryBot,
+            versionId: null,
+            frames: [],
+            setAt: null,
+            expiresAt: null,
+            threadId: null,
+            botId: null,
+            spaceId: null,
+          };
+        if (widget.frames.length && input.knownVersionId === widget.versionId)
+          return { format, primaryBot, versionId: widget.versionId, unchanged: true as const };
+        return { format, primaryBot, ...widget };
       }),
     },
     notifications: {

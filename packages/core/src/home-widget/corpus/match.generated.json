@@ -1,0 +1,233 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Ce soir à 21 h 05 sur la 6 : Lyon - Lille, 3e contre 5e.",
+    "layout": {
+      "background": {
+        "light": "#FFFFFF",
+        "dark": "#111418"
+      },
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 8,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "CE SOIR",
+                "size": 12,
+                "weight": "semibold",
+                "color": "muted",
+                "tracking": 1
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "icon",
+                "name": "volleyball",
+                "size": 14,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "text",
+            "value": "Lyon - Lille",
+            "size": 30,
+            "weight": "bold",
+            "color": "foreground",
+            "design": "rounded"
+          },
+          {
+            "type": "text",
+            "value": "3e contre 5e",
+            "size": 15,
+            "color": "muted"
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "hstack",
+            "spacing": 8,
+            "align": "center",
+            "children": [
+              {
+                "type": "text",
+                "value": "21 h 05",
+                "size": 22,
+                "weight": "semibold",
+                "color": "foreground",
+                "accent": true
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "Chaîne 6",
+                "size": 15,
+                "weight": "semibold",
+                "color": "foreground",
+                "padding": {
+                  "top": 4,
+                  "bottom": 4,
+                  "leading": 10,
+                  "trailing": 10
+                },
+                "background": "fill",
+                "radius": 12
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Ce soir à 21 h 05 sur la 6 : Lyon - Lille, 3e contre 5e.",
+        "background": {
+          "light": "#FFFFFF",
+          "dark": "#111418"
+        },
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 8,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 12,
+                  "weight": "semibold",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 1,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "CE SOIR",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "path",
+                  "width": 14,
+                  "height": 14,
+                  "viewBox": [24, 24],
+                  "d": "M11 7C15.082 7 19.011 8.56 21.98 11.362 M12 12C9.895 14.755 6.778 16.555 3.34 17 M16.83 13.634C14.789 17.169 11.474 19.791 7.563 20.962 M20.66 17C18.555 14.245 15.438 12.445 12 12 10.667 8.8 10.667 5.2 12 2 M8.17 15.366C6.129 11.831 5.516 7.649 6.457 3.676 M2 12C2 17.523 6.477 22 12 22 17.523 22 22 17.523 22 12 22 6.477 17.523 2 12 2 6.477 2 2 6.477 2 12Z",
+                  "stroke": "muted",
+                  "strokeWidth": 1.1666666666666667,
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "size": 30,
+              "weight": "bold",
+              "color": "foreground",
+              "design": "rounded",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "Lyon - Lille",
+              "frameAlign": "leading"
+            },
+            {
+              "size": 15,
+              "weight": "regular",
+              "color": "muted",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "3e contre 5e",
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 8,
+              "align": "center",
+              "children": [
+                {
+                  "size": 22,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "21 h 05",
+                  "accent": true,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Chaîne 6",
+                  "padding": {
+                    "top": 4,
+                    "bottom": 4,
+                    "leading": 10,
+                    "trailing": 10
+                  },
+                  "background": "fill",
+                  "radius": 12,
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

@@ -1,0 +1,263 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Ce soir à 20 h, dîner chez Nour pour 4.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 6,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "utensils",
+                "size": 13,
+                "color": "muted",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "CE SOIR · 4 PERSONNES",
+                "size": 12,
+                "weight": "semibold",
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "align": "baseline",
+            "spacing": 10,
+            "children": [
+              {
+                "type": "text",
+                "value": "20 h",
+                "size": 34,
+                "weight": "bold",
+                "design": "rounded",
+                "color": "foreground",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "Chez Nour",
+                "size": 22,
+                "weight": "semibold",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "value": "8 rue du Four",
+            "size": 15,
+            "color": "foreground"
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "facts",
+            "items": [
+              {
+                "label": "Au nom de",
+                "value": "Petit",
+                "private": true
+              },
+              {
+                "label": "Réf.",
+                "value": "KX7Q2",
+                "private": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Ce soir à 20 h, dîner chez Nour pour 4.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 6,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 13,
+                  "height": 13,
+                  "viewBox": [24, 24],
+                  "d": "M3 2V9C3 10.1 3.9 11 5 11H9C10.105 11 11 10.105 11 9V2 M7 2V22 M21 15V2C18.239 2 16 4.239 16 7V13C16 14.1 16.9 15 18 15H21ZM21 15V22",
+                  "stroke": "muted",
+                  "strokeWidth": 1.0833333333333333,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 12,
+                  "weight": "semibold",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "CE SOIR · 4 PERSONNES",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "baseline",
+              "spacing": 10,
+              "children": [
+                {
+                  "size": 34,
+                  "weight": "bold",
+                  "color": "foreground",
+                  "design": "rounded",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "20 h",
+                  "accent": true,
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 22,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Chez Nour",
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "center"
+            },
+            {
+              "size": 15,
+              "weight": "regular",
+              "color": "foreground",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "8 rue du Four",
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "top",
+              "spacing": 24,
+              "children": [
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Au nom de",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 17,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Petit",
+                      "private": true,
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Réf.",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 17,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "KX7Q2",
+                      "private": true,
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "center"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

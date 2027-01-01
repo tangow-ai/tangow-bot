@@ -1,0 +1,280 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Prochaines prises à 14 h et 22 h.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 10,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "width": "fill",
+            "children": [
+              {
+                "type": "icon",
+                "name": "pill",
+                "size": 15,
+                "color": "foreground",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "Antibiotique",
+                "size": 17,
+                "weight": "semibold",
+                "color": "foreground",
+                "private": true
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "Jour 3 sur 7",
+                "size": 13,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "progress",
+            "value": 0.43
+          },
+          {
+            "type": "steps",
+            "current": 1,
+            "items": [
+              {
+                "time": "8 h",
+                "title": "✓ Faite"
+              },
+              {
+                "time": "14 h",
+                "title": "Prochaine prise"
+              },
+              {
+                "time": "22 h",
+                "title": "À prendre"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Prochaines prises à 14 h et 22 h.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 10,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "width": "fill",
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 15,
+                  "height": 15,
+                  "viewBox": [24, 24],
+                  "d": "M10.5 20.5L20.5 10.5C21.772 9.254 22.276 7.421 21.821 5.7 21.366 3.978 20.022 2.634 18.3 2.179 16.579 1.724 14.746 2.228 13.5 3.5L3.5 13.5C2.228 14.746 1.724 16.579 2.179 18.3 2.634 20.022 3.978 21.366 5.7 21.821 7.421 22.276 9.254 21.772 10.5 20.5Z M8.5 8.5L15.5 15.5",
+                  "stroke": "foreground",
+                  "strokeWidth": 1.25,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 17,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Antibiotique",
+                  "private": true,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Jour 3 sur 7",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "progress",
+              "value": 0.43,
+              "frameAlign": "center"
+            },
+            {
+              "type": "vstack",
+              "align": "leading",
+              "spacing": 9,
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "stroke": "muted",
+                      "strokeWidth": 1.5,
+                      "width": 7,
+                      "height": 7,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "8 h",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "✓ Faite",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "fill": "foreground",
+                      "width": 8,
+                      "height": 8,
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "14 h",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Prochaine prise",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "stroke": "muted",
+                      "strokeWidth": 1.5,
+                      "width": 7,
+                      "height": 7,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "22 h",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "À prendre",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                }
+              ],
+              "frameAlign": "leading"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

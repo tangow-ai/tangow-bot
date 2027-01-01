@@ -1,0 +1,229 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Budget courses au 12 mars.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 8,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "shopping-cart",
+                "size": 14,
+                "color": "muted"
+              },
+              {
+                "type": "text",
+                "value": "Courses",
+                "size": 14,
+                "weight": "semibold",
+                "color": "muted"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "au 12 mars",
+                "size": 12,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "align": "baseline",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "text",
+                "value": "188 €",
+                "size": 40,
+                "weight": "bold",
+                "design": "rounded",
+                "color": "foreground",
+                "private": true
+              },
+              {
+                "type": "text",
+                "value": "restants",
+                "size": 15,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "progress",
+            "value": 0.53,
+            "accent": true
+          },
+          {
+            "type": "text",
+            "value": "212 € dépensés sur 400 €",
+            "size": 13,
+            "color": "muted",
+            "private": true
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "text",
+            "value": "12 jours · environ 15,67 € par jour",
+            "size": 15,
+            "weight": "semibold",
+            "color": "foreground",
+            "private": true
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Budget courses au 12 mars.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 8,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "width": 14,
+                  "height": 14,
+                  "viewBox": [24, 24],
+                  "d": "M2.05 2.05L3.149 2.022C3.639 2.01 4.066 2.355 4.157 2.837L6.847 17.184C6.936 17.657 7.349 18 7.83 18H18 M4.563 5H20.998C21.299 4.999 21.585 5.135 21.775 5.368 21.966 5.602 22.04 5.909 21.979 6.204L20.953 12.43C20.748 13.361 19.915 14.018 18.962 14H6.25 M16 20C16 21.105 16.895 22 18 22 19.105 22 20 21.105 20 20 20 18.895 19.105 18 18 18 16.895 18 16 18.895 16 20Z M6 20C6 21.105 6.895 22 8 22 9.105 22 10 21.105 10 20 10 18.895 9.105 18 8 18 6.895 18 6 18.895 6 20Z",
+                  "stroke": "muted",
+                  "strokeWidth": 1.1666666666666667,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 14,
+                  "weight": "semibold",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Courses",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 12,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "au 12 mars",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "baseline",
+              "spacing": 6,
+              "children": [
+                {
+                  "size": 40,
+                  "weight": "bold",
+                  "color": "foreground",
+                  "design": "rounded",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "188 €",
+                  "private": true,
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "restants",
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "center"
+            },
+            {
+              "type": "progress",
+              "value": 0.53,
+              "accent": true,
+              "frameAlign": "center"
+            },
+            {
+              "size": 13,
+              "weight": "regular",
+              "color": "muted",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "212 € dépensés sur 400 €",
+              "private": true,
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "size": 15,
+              "weight": "semibold",
+              "color": "foreground",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "12 jours · environ 15,67 € par jour",
+              "private": true,
+              "frameAlign": "leading"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

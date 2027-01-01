@@ -1,0 +1,271 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Concert Les Oiseaux Lents samedi 14 mars, salle Pleyade, portes à 19 h, balcon rang C place 12.",
+    "layout": {
+      "background": {
+        "linear": ["#1E1B4B", "#4C1D95"],
+        "from": [0, 0],
+        "to": [1, 1]
+      },
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 4,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "music",
+                "size": 12,
+                "weight": "bold",
+                "color": "#C4B5FD"
+              },
+              {
+                "type": "text",
+                "value": "SAMEDI 14 MARS",
+                "size": 12,
+                "weight": "bold",
+                "color": "#C4B5FD",
+                "tracking": 1
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "value": "Les Oiseaux Lents",
+            "size": 24,
+            "weight": "bold",
+            "design": "rounded",
+            "color": "#FFFFFF"
+          },
+          {
+            "type": "text",
+            "value": "Salle Pleyade",
+            "size": 14,
+            "color": "#DDD6FE"
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "hstack",
+            "align": "bottom",
+            "children": [
+              {
+                "type": "vstack",
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "PORTES",
+                    "size": 10,
+                    "weight": "semibold",
+                    "color": "#C4B5FD"
+                  },
+                  {
+                    "type": "text",
+                    "value": "19 h",
+                    "size": 20,
+                    "weight": "bold",
+                    "color": "#FFFFFF"
+                  }
+                ]
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "vstack",
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "BALCON",
+                    "size": 10,
+                    "weight": "semibold",
+                    "color": "#C4B5FD"
+                  },
+                  {
+                    "type": "text",
+                    "value": "Rang C · Place 12",
+                    "size": 20,
+                    "weight": "bold",
+                    "color": "#FFFFFF"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Concert Les Oiseaux Lents samedi 14 mars, salle Pleyade, portes à 19 h, balcon rang C place 12.",
+        "background": {
+          "from": [0, 0],
+          "to": [1, 1],
+          "linear": ["#1E1B4B", "#4C1D95"]
+        },
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 4,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "width": 12,
+                  "height": 12,
+                  "viewBox": [24, 24],
+                  "d": "M9 18V5L21 3V16 M3 18C3 19.657 4.343 21 6 21 7.657 21 9 19.657 9 18 9 16.343 7.657 15 6 15 4.343 15 3 16.343 3 18Z M15 16C15 17.657 16.343 19 18 19 19.657 19 21 17.657 21 16 21 14.343 19.657 13 18 13 16.343 13 15 14.343 15 16Z",
+                  "stroke": "#C4B5FD",
+                  "strokeWidth": 1.5,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 12,
+                  "weight": "bold",
+                  "color": "#C4B5FD",
+                  "design": "default",
+                  "tracking": 1,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "SAMEDI 14 MARS",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "size": 24,
+              "weight": "bold",
+              "color": "#FFFFFF",
+              "design": "rounded",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "Les Oiseaux Lents",
+              "frameAlign": "leading"
+            },
+            {
+              "size": 14,
+              "weight": "regular",
+              "color": "#DDD6FE",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "Salle Pleyade",
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "bottom",
+              "children": [
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "children": [
+                    {
+                      "size": 10,
+                      "weight": "semibold",
+                      "color": "#C4B5FD",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "PORTES",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 20,
+                      "weight": "bold",
+                      "color": "#FFFFFF",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "19 h",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "spacing": 0,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "children": [
+                    {
+                      "size": 10,
+                      "weight": "semibold",
+                      "color": "#C4B5FD",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "BALCON",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 20,
+                      "weight": "bold",
+                      "color": "#FFFFFF",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Rang C · Place 12",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "spacing": 0,
+                  "frameAlign": "leading"
+                }
+              ],
+              "spacing": 0,
+              "frameAlign": "center"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

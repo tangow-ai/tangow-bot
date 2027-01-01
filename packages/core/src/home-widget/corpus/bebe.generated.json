@@ -1,0 +1,328 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Dernier biberon à 11 h 40 (120 ml), dernière sieste de 9 h 15 à 10 h 30, 3 couches.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 10,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "users",
+                "size": 15,
+                "color": "muted",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "Bébé",
+                "size": 15,
+                "weight": "semibold",
+                "color": "foreground"
+              },
+              {
+                "type": "spacer"
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "hstack",
+            "align": "top",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "vstack",
+                "align": "leading",
+                "spacing": 3,
+                "width": "fill",
+                "frameAlign": "topLeading",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Biberon",
+                    "size": 12,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "11 h 40",
+                    "size": 24,
+                    "weight": "bold",
+                    "design": "rounded",
+                    "color": "foreground",
+                    "accent": true
+                  },
+                  {
+                    "type": "text",
+                    "value": "120 ml",
+                    "size": 13,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "vstack",
+                "align": "leading",
+                "spacing": 3,
+                "width": "fill",
+                "frameAlign": "topLeading",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Sieste",
+                    "size": 12,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "1 h 15",
+                    "size": 24,
+                    "weight": "bold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "text",
+                    "value": "9 h 15 – 10 h 30",
+                    "size": 13,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "vstack",
+                "align": "leading",
+                "spacing": 3,
+                "width": 64,
+                "frameAlign": "topLeading",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Couches",
+                    "size": 12,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "3",
+                    "size": 24,
+                    "weight": "bold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Dernier biberon à 11 h 40 (120 ml), dernière sieste de 9 h 15 à 10 h 30, 3 couches.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 10,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 15,
+                  "height": 15,
+                  "viewBox": [24, 24],
+                  "d": "M16 21V19C16 16.791 14.209 15 12 15H6C3.791 15 2 16.791 2 19V21 M16 3.128C17.764 3.585 18.996 5.177 18.996 7 18.996 8.823 17.764 10.415 16 10.872 M22 21V19C21.999 17.177 20.765 15.586 19 15.13 M5 7C5 9.209 6.791 11 9 11 11.209 11 13 9.209 13 7 13 4.791 11.209 3 9 3 6.791 3 5 4.791 5 7Z",
+                  "stroke": "muted",
+                  "strokeWidth": 1.25,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Bébé",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "top",
+              "spacing": 8,
+              "children": [
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 3,
+                  "width": "fill",
+                  "frameAlign": "topLeading",
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Biberon",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 24,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "11 h 40",
+                      "accent": true,
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "120 ml",
+                      "frameAlign": "leading"
+                    }
+                  ]
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 3,
+                  "width": "fill",
+                  "frameAlign": "topLeading",
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Sieste",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 24,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "1 h 15",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "9 h 15 – 10 h 30",
+                      "frameAlign": "leading"
+                    }
+                  ]
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 3,
+                  "width": 64,
+                  "frameAlign": "topLeading",
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Couches",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 24,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "3",
+                      "frameAlign": "leading"
+                    }
+                  ]
+                }
+              ],
+              "frameAlign": "center"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}
