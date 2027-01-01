@@ -171,14 +171,16 @@ export function ShellMain({
     },
     [ownBotIds, openSettings, showBotModel],
   );
-  const { dismissLine } = voice;
+  const { dismissLine, composerFocusRef } = voice;
   const fixVoice = useCallback(
     (connection?: ProviderDetail) => {
+      // The line's button goes with it: closing Settings returns to what had the focus before.
+      composerFocusRef.current?.focus();
       dismissLine();
       if (connection) openSettings("providers", { connection });
       else openVoiceSettings();
     },
-    [dismissLine, openSettings, openVoiceSettings],
+    [composerFocusRef, dismissLine, openSettings, openVoiceSettings],
   );
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {

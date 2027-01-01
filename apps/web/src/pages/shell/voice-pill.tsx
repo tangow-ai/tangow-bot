@@ -35,6 +35,7 @@ function focusIfLeftPill(element: HTMLElement | null) {
 export function DetachedVoicePill({
   voice,
   onReturn,
+  onReconnect,
   beside,
   dialog,
   pillRef,
@@ -42,17 +43,33 @@ export function DetachedVoicePill({
   /** Null while the voice shows in its own conversation's header, or is hidden. */
   voice: LiveVoice | null;
   onReturn: (bot: SpaceBot) => void;
+  onReconnect: () => void;
   beside: PanelSize | null;
   /** The topmost open dialog, which the pill sits above. */
   dialog: OpenDialog | undefined;
   pillRef: Ref<HTMLDivElement>;
 }) {
+  const { t } = useLingui();
   const bot = voice?.bot;
   const name = (
     <span className="rk-voice-name" dir="auto">
       {bot?.name}
     </span>
   );
+  function repair(): VoiceRepair | undefined {
+    switch (voice?.failure) {
+      case undefined:
+        return undefined;
+      case "refused":
+        return { label: t`Reconnect`, onClick: onReconnect };
+      case "unavailable":
+        return { label: t`Try again`, onClick: voice.resume };
+      case "quota":
+      case "blocked":
+      case "noMicrophone":
+        return { label: t`See why`, onClick: () => bot && onReturn(bot) };
+    }
+  }
   // Otherwise the panel behind the dialog hears Escape first, and closes with it.
   function closeDialog(event: KeyboardEvent) {
     if (event.key !== "Escape" || !dialog) return;
@@ -113,6 +130,7 @@ export function DetachedVoicePill({
                 },
               }}
               onResume={voice.resume}
+              repair={repair()}
             />
           </div>
           <TabStop onFocus={dialog && (() => dialog.focus())} />
@@ -130,22 +148,28 @@ function TabStop({ onFocus }: { onFocus: (() => void) | undefined }) {
   ) : null;
 }
 
+type VoiceRepair = { label: string; onClick: () => void };
+
 export function VoiceControls({
   voice,
   onResume,
   resumeDisabled,
+  repair,
 }: {
   voice: LiveVoice;
   onResume?: () => void;
   resumeDisabled?: boolean;
+  /** What to do about a voice that could not resume, in the place of "Resume". */
+  repair?: VoiceRepair;
 }) {
   const { t } = useLingui();
   const open = voice.microphone === "open";
   const paused = voice.phase === "paused";
+  const resumes = paused && !repair;
   return (
     <>
-      {/* One width for both states, so that pausing moves nothing. Listening gives back what only
-          "Resume" needs before the name is cut. */}
+      {/* One width for every state, so that pausing or failing moves nothing. Listening gives
+          back what only "Resume" needs before the name is cut. */}
       <span
         className={cn(
           "grid min-w-17.75 grid-cols-1 items-center *:col-start-1 *:row-start-1",
@@ -153,20 +177,31 @@ export function VoiceControls({
         )}
       >
         <Button
-          key={paused ? "resume" : "room"}
-          ref={paused ? focusIfLeftPill : undefined}
+          key={resumes ? "resume" : "room"}
+          ref={resumes ? focusIfLeftPill : undefined}
           variant="capsule"
           size="quickReply"
-          aria-hidden={!paused}
-          disabled={!paused || resumeDisabled}
+          aria-hidden={!resumes}
+          disabled={!resumes || resumeDisabled}
           onClick={onResume}
           className={cn(
             "app-no-drag relative border-0 after:absolute after:inset-x-0 after:-inset-y-1.5",
-            paused ? "animate-arrive" : "invisible",
+            resumes ? "animate-arrive" : "invisible",
           )}
         >
           {t`Resume`}
         </Button>
+        {paused && repair ? (
+          <Button
+            ref={focusIfLeftPill}
+            variant="link"
+            size="quickReply"
+            onClick={repair.onClick}
+            className="app-no-drag relative animate-arrive border-0 px-0 text-capsule text-foreground underline decoration-foreground/35 decoration-1 duration-(--duration-hover) ease-quiet after:absolute after:inset-x-0 after:-inset-y-1.5 hover:decoration-foreground"
+          >
+            {repair.label}
+          </Button>
+        ) : null}
         {paused ? null : (
           <span className="flex items-center gap-3 justify-self-end">
             <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />

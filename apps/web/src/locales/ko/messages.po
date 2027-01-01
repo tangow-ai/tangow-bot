@@ -14,36 +14,6 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:45
-msgid "Read your memory"
-msgstr "내 메모리 읽기"
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:46
-msgid "Your memories and your conversations with your bots, in all your spaces."
-msgstr "모든 스페이스에 저장된 내 기억과 내 봇과 나눈 대화입니다."
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:50
-msgid "Talk to your primary bot"
-msgstr "기본 봇과 대화하기"
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:52
-msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
-msgstr "모든 스페이스에서 앱과 봇을 사용해 작업합니다. 항상 허용한 작업은 묻지 않고 실행합니다."
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:56
-msgid "Configure {spaceName}"
-msgstr "{spaceName} 설정"
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:58
-msgid "View, create and update your bots, channels, routines and skills in this space."
-msgstr "이 스페이스에서 내 봇, 채널, 루틴, 스킬을 보고 만들고 수정합니다."
-
-#. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "할 일 목록의 검은 띠예요."
@@ -142,6 +112,36 @@ msgstr "컴퓨터의 터미널에 붙여넣으세요. 브라우저가 열리면 
 #: ../../packages/chat-ui/src/external-agents.ts:37
 msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
 msgstr "터미널에 붙여넣으세요. 브라우저가 열리면 허용할 권한을 선택하세요."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:45
+msgid "Read your memory"
+msgstr "내 메모리 읽기"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:46
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "모든 스페이스에 저장된 내 기억과 내 봇과 나눈 대화입니다."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:50
+msgid "Talk to your primary bot"
+msgstr "기본 봇과 대화하기"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:52
+msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+msgstr "모든 스페이스에서 앱과 봇을 사용해 작업합니다. 항상 허용한 작업은 묻지 않고 실행합니다."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:56
+msgid "Configure {spaceName}"
+msgstr "{spaceName} 설정"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:58
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "이 스페이스에서 내 봇, 채널, 루틴, 스킬을 보고 만들고 수정합니다."
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:47
@@ -357,7 +357,7 @@ msgstr "{name} 실패"
 msgid "{name} finished"
 msgstr "{name} 완료"
 
-#: src/pages/shell/voice-pill.tsx:104
+#: src/pages/shell/voice-pill.tsx:121
 msgid "{name} is waiting for you"
 msgstr "{name} 응답 대기 중"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "액세스 토큰"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:374
+#: src/pages/Shell.tsx:380
 msgid "Account"
 msgstr "계정"
 
@@ -2400,7 +2400,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "작업 기술 초안"
 
-#: src/pages/shell/shell-main.tsx:238
+#: src/pages/shell/shell-main.tsx:240
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2467,7 +2467,7 @@ msgstr "이메일"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:200
+#: src/pages/shell/voice-pill.tsx:235
 msgid "End voice"
 msgstr "음성 종료"
 
@@ -2839,7 +2839,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender}의 이미지"
 
-#: src/pages/shell/shell-main.tsx:241
+#: src/pages/shell/shell-main.tsx:243
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3316,7 +3316,7 @@ msgstr "공용 기억으로 옮깁니다."
 msgid "Move to"
 msgstr "섹션으로 이동"
 
-#: src/pages/shell/voice-pill.tsx:177
+#: src/pages/shell/voice-pill.tsx:212
 msgid "Mute microphone"
 msgstr "마이크 음소거"
 
@@ -3529,7 +3529,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "사용 한도 소진"
 
-#: src/pages/shell/shell-main.tsx:263
+#: src/pages/shell/shell-main.tsx:265
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3905,6 +3905,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:217
 #: src/pages/shell/use-voice-line.ts:43
+#: src/pages/shell/voice-pill.tsx:64
 #: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "다시 연결"
@@ -4175,7 +4176,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:168
+#: src/pages/shell/voice-pill.tsx:192
 msgid "Resume"
 msgstr "다시 시작"
 
@@ -4415,6 +4416,10 @@ msgstr "검색 중…"
 
 #: src/components/AskCard.tsx:175
 msgid "Section"
+msgstr ""
+
+#: src/pages/shell/voice-pill.tsx:70
+msgid "See why"
 msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:205
@@ -4786,7 +4791,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "작업 가르치기"
 
-#: src/pages/shell/shell-main.tsx:360
+#: src/pages/shell/shell-main.tsx:362
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼저 가르치기를 종료하세요."
 
@@ -4947,6 +4952,7 @@ msgstr "트리거"
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
 #: src/pages/ProvidersSettings.tsx:390
+#: src/pages/shell/voice-pill.tsx:66
 msgid "Try again"
 msgstr "다시 시도"
 
@@ -5270,7 +5276,7 @@ msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:317
+#: src/pages/Shell.tsx:323
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
@@ -5315,6 +5321,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:329
+#: src/pages/shell/shell-main.tsx:331
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "내 음성과 {name}의 답변은 {company}을(를) 거쳐 전달돼요."

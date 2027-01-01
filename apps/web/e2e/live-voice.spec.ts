@@ -1842,6 +1842,7 @@ test("the conversation says why the voice did not open, and leads to what repair
       await expect(settings.getByRole("heading", { name: "ChatGPT", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(settings).toHaveCount(0);
+    await expect(disc).toBeFocused();
     await expect(line).toHaveCount(0);
     await expect(announced).toHaveCount(0);
 
@@ -1852,6 +1853,7 @@ test("the conversation says why the voice did not open, and leads to what repair
     await expect(settings.getByRole("button", { pressed: true })).toHaveAccessibleName("ChatGPT");
     if (size === phone) break;
     await page.keyboard.press("Escape");
+    await expect(disc).toBeFocused();
   }
 
   await settings.getByRole("button", { name: "Relay fixture API key", exact: true }).click();
@@ -1866,4 +1868,167 @@ test("the conversation says why the voice did not open, and leads to what repair
   await expect(pill).toHaveCount(0);
   await expect(line).toHaveCount(0);
   expect(await liveVoice(page)).toEqual({});
+});
+
+test("away from its bot, the pill offers what to do about a voice that did not resume", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(420_000);
+  await holdVoiceStream(page);
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const botId = chief!.id;
+  await createNamedBot(page, "Ana");
+  await nameService(page, "ChatGPT");
+  const disc = page.getByTestId("open-voice");
+  const pill = page.getByTestId("voice-pill");
+  const line = page.getByTestId("voice-line");
+  const listening = page.getByTestId("voice-bars");
+  const settings = page.getByTestId("user-settings");
+  const desktop = { width: 1280, height: 800 };
+  const phone = { width: 390, height: 844 };
+  const long = "Maximilien de la Tour";
+
+  async function pauseElsewhere() {
+    await disc.click();
+    await expect(listening).toBeVisible();
+    await page.locator("aside").first().getByRole("button", { name: "Ana" }).click();
+    await expect(page.locator("[data-voice-detached]")).toBeVisible();
+    await endLiveVoice(page, "idle");
+  }
+  async function place() {
+    await restingPill(page);
+    return pill.evaluate((element) => {
+      const [box, face, cross] = [
+        element,
+        element.querySelector("button > *")!,
+        element.lastElementChild!,
+      ].map((part) => part.getBoundingClientRect());
+      return { x: box!.x, width: box!.width, face: face!.x, cross: cross!.x };
+    });
+  }
+  async function places() {
+    const seen = [];
+    for (const size of [phone, desktop]) {
+      await page.setViewportSize(size);
+      seen.push(await place());
+    }
+    return seen;
+  }
+  async function capture(shot: string) {
+    await captureSettled(page, testInfo, shot);
+    await page.setViewportSize(phone);
+    await captureSettled(page, testInfo, `${shot}-phone`);
+    await page.setViewportSize(desktop);
+  }
+
+  for (const [locale, words] of [
+    [
+      "fr",
+      {
+        resume: "Reprendre",
+        reconnect: "Reconnecter",
+        why: "Voir pourquoi",
+        again: "Réessayer",
+        settings: "Réglages",
+      },
+    ],
+    [
+      "en",
+      {
+        resume: "Resume",
+        reconnect: "Reconnect",
+        why: "See why",
+        again: "Try again",
+        settings: "Settings",
+      },
+    ],
+  ] as const) {
+    const button = (name: string) => pill.getByRole("button", { name, exact: true });
+    const resume = button(words.resume);
+    await page.evaluate((value) => localStorage.setItem("tangow.uiLocale", value), locale);
+
+    for (const [name, suffix, failures] of [
+      [
+        "Dan",
+        "",
+        [
+          ["refused", words.reconnect],
+          ["unavailable", words.again],
+          ["quota", words.why],
+          ["NotAllowedError", words.why],
+        ],
+      ],
+      [
+        long,
+        "-long-name",
+        [
+          ["unavailable", words.again],
+          ["quota", words.why],
+        ],
+      ],
+    ] as const) {
+      await rpc(page, "bots/update", { botId, name });
+      for (const [how, label] of failures) {
+        const shot = `voice-resume-${how === "NotAllowedError" ? "blocked" : how}-${locale}${suffix}`;
+        await page.goto(`/app/${botId}`);
+        await pauseElsewhere();
+        await expect(resume).toBeVisible();
+        const resting = await places();
+        await failNextVoice(page, how);
+        await resume.click();
+        await expect(button(label)).toBeVisible();
+        await expect(resume).toHaveCount(0);
+        expect(await places(), shot).toEqual(resting);
+        await capture(shot);
+
+        if (how === "refused") {
+          await button(label).press("Enter");
+          await expect(settings.getByPlaceholder(/.+/).last()).toBeVisible();
+          await expect(resume).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(settings).toHaveCount(0);
+          await expect(resume).toBeFocused();
+          await failNextVoice(page, how);
+          await page.keyboard.press("Enter");
+          await expect(button(label)).toBeFocused();
+        } else if (how === "unavailable") {
+          await button(label).click();
+          await expect(listening).toBeVisible();
+          await expect(button(label)).toHaveCount(0);
+          await endLiveVoice(page, "idle");
+          await page.getByTestId("user-menu-trigger").click();
+          await page.getByRole("button", { name: words.settings, exact: true }).click();
+          await settings.getByTestId("settings-nav-voice").click();
+          const raised = await places();
+          await failNextVoice(page, how);
+          await resume.click();
+          await expect(button(label)).toBeVisible();
+          expect(await places(), `${shot}, over Settings`).toEqual(raised);
+          await expectPillRaised(page, shot);
+          await capture(`${shot}-settings`);
+        } else {
+          await button(label).press("Enter");
+          await expect(page).toHaveURL(new RegExp(botId));
+          await expect(line).toBeVisible();
+          await expect(pill).toHaveCount(0);
+          await expect(disc).toBeFocused();
+          await captureSettled(page, testInfo, `${shot}-back`);
+        }
+      }
+    }
+  }
+
+  const reconnect = pill.getByRole("button", { name: "Reconnect" });
+  await rpc(page, "bots/update", { botId, name: "Dan" });
+  await page.goto(`/app/${botId}`);
+  await pauseElsewhere();
+  await page.goBack();
+  await openUserSettings(page, "usage");
+  await failNextVoice(page, "refused");
+  await pill.getByRole("button", { name: "Resume" }).click();
+  await reconnect.click();
+  await expect(settings).toHaveAttribute("data-settings-section", "providers");
+  await expect(settings.getByPlaceholder("Paste a replacement key")).toBeVisible();
+  await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
 });

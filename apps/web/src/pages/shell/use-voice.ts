@@ -28,6 +28,8 @@ type VoiceLine = {
   provider?: string;
 };
 
+type VoiceFailure = Exclude<LiveVoiceEnd, "lost" | "idle" | "limit">;
+
 const AWAY_READ_MS = 3_000;
 
 /** The bot's voice: readiness, voice mode, and reading replies aloud. */
@@ -59,6 +61,13 @@ export function useVoice({
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
   const detachedRef = useRef(detached);
   detachedRef.current = detached;
+  const failure = line ? failureOf(line.end) : undefined;
+  const conversationShown = useRef(false);
+  // While rendering, so that the pill never travels to a header it would leave at once.
+  if (failure && mode.kind === "live" && mode.phase === "paused" && !detached) {
+    conversationShown.current = true;
+    setMode({ kind: "off" });
+  }
   const waiting = detached && ownThreadCards(spaces, liveBot.id).length > 0;
   /** Something came while the voice was opening or paused: a resumed voice never says it. */
   const unheard = useRef(false);
@@ -78,7 +87,6 @@ export function useVoice({
   const held = threadHeld ?? heldAway;
   const microphoneOpen = !muted && !held;
   const composerFocusRef = useRef<Pick<HTMLElement, "focus">>(null);
-  const shownInHeader = useRef(false);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
   /** The latest refresh: an older answer that arrives after it is dropped. */
   const voiceStatusRefresh = useRef<Promise<VoiceStatus> | null>(null);
@@ -134,10 +142,8 @@ export function useVoice({
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
         if (end !== "blocked" && end !== "noMicrophone") void refreshVoiceStatus(true);
         if (end !== "lost") setLine({ botId: bot.id, end, provider });
-        const wasOpen = end === "lost" || end === "idle" || end === "limit";
-        // Away from the bot, the pill is all that is left of a voice that could not open.
-        if (wasOpen || detachedRef.current) pause(bot);
-        else close();
+        if (failureOf(end) && !detachedRef.current) close();
+        else pause(bot);
       },
     });
     // A refused microphone can end the session before it is returned.
@@ -209,7 +215,7 @@ export function useVoice({
   useEffect(() => {
     if (
       mode.kind === "off" &&
-      shownInHeader.current &&
+      conversationShown.current &&
       !hidden &&
       document.activeElement === document.body
     ) {
@@ -217,7 +223,7 @@ export function useVoice({
     }
   }, [mode.kind]);
   useEffect(() => {
-    shownInHeader.current = mode.kind === "live" && !detached;
+    conversationShown.current = mode.kind === "live" && !detached;
   }, [mode.kind, detached]);
 
   useEffect(() => {
@@ -283,6 +289,7 @@ export function useVoice({
             bot: voiceBot,
             detached,
             waiting,
+            failure,
             resume: () => open(mode.bot),
             microphone: held ? ("held" as const) : muted ? ("muted" as const) : ("open" as const),
             toggleMicrophone: () => {
@@ -320,6 +327,10 @@ const CARD_OR_END: ReadonlySet<string> = new Set([
   "run.finished",
   "routine.finished",
 ]);
+
+function failureOf(end: LiveVoiceEnd): VoiceFailure | undefined {
+  return end === "lost" || end === "idle" || end === "limit" ? undefined : end;
+}
 
 function botOf(spaces: Space[], botId: string | undefined): SpaceBot | undefined {
   return spaces.flatMap((space) => space.bots).find((bot) => bot.id === botId);
