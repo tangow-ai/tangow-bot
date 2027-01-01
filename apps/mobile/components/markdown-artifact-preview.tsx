@@ -21,6 +21,7 @@ import {
   openMobileArtifact,
   readMobileArtifactText,
 } from "../lib/artifact-open";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
 import { pdfNavigation } from "../lib/pdf-preview";
@@ -94,7 +95,7 @@ export function MarkdownArtifactPreview({
         if (cancelled) return;
         setState({
           status: "error",
-          message: error instanceof Error ? error.message : t("Could not load this file."),
+          message: failureText(error, t("Could not load this file.")),
         });
       });
     return () => {
@@ -132,10 +133,7 @@ export function MarkdownArtifactPreview({
               target.name,
               target.mimeType,
             ).catch((error) =>
-              Alert.alert(
-                t("Could not share file"),
-                error instanceof Error ? error.message : t("Try again."),
-              ),
+              Alert.alert(t("Could not share file"), failureText(error, t("Try again."))),
             )
           }
         />

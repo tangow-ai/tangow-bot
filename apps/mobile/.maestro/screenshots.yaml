@@ -801,16 +801,22 @@ tags:
 - assertNotVisible: "Open in chat"
 - takeScreenshot: "21e-run-result-open-chat"
 
-# A failed run's error sits above the composer, out of the conversation, until dismissed.
+# A run that failed keeps one line under the reply it cut, with the button that repairs it.
 - runFlow:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_FAILED_BOT_ID}&name=Support"
 - extendedWaitUntil:
-    visible: "Dismiss error"
+    visible: "Argh, this model has no usage left"
     timeout: 10000
 - assertVisible: "Draft the reply to the refund request."
+- assertNotVisible: ".*usage limit.*"
 - takeScreenshot: "21b-thread-run-error"
+- tapOn: "Change model"
+- extendedWaitUntil:
+    notVisible: "Argh, this model has no usage left"
+    timeout: 10000
+- takeScreenshot: "21h-run-error-model"
 
 # A channel the bot proposes waits on a tap; a created one opens its channel, the brief first.
 - runFlow:
@@ -1062,11 +1068,9 @@ tags:
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_FAILED_BOT_ID}&name=Support"
 - extendedWaitUntil:
-    visible: "Dismiss error"
+    visible: "Argh, this model has no usage left"
     timeout: 10000
 - takeScreenshot: "26b-thread-run-error-dark"
-- tapOn: "Dismiss error"
-- assertNotVisible: "Dismiss error"
 
 - runFlow:
     file: subflows/open-link.yaml

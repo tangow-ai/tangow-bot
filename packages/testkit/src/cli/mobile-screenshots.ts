@@ -713,41 +713,51 @@ async function seedWaitingCards(prisma: PrismaClient, scoutId: string) {
   });
 }
 
-/** A message whose run failed with a long error, the newest outcome of the thread. */
+/** A reply cut short because its model has no usage left, the newest outcome of the thread. */
 async function seedFailedRun(prisma: PrismaClient, thread: FixtureThread, botId: string) {
+  const prompt = "Draft the reply to the refund request.";
   const question = await createThreadMessage(prisma, {
     threadId: thread.id,
     role: "user",
     feedBotId: botId,
-    blocks: [{ kind: "text", text: "Draft the reply to the refund request." }],
+    blocks: [{ kind: "text", text: prompt }],
   });
-  const task = await prisma.task.create({
+  const owner = { spaceId: thread.spaceId, userId: thread.userId, botId, threadId: thread.id };
+  const task = await prisma.task.create({ data: { ...owner, prompt, status: "failed" } });
+  const error = "You have hit your ChatGPT usage limit (go plan). Try again in ~43000 min.";
+  const run = await prisma.run.create({
     data: {
-      spaceId: thread.spaceId,
-      userId: thread.userId,
-      botId,
-      threadId: thread.id,
-      prompt: "Draft the reply to the refund request.",
-      status: "failed",
-    },
-  });
-  await prisma.run.create({
-    data: {
-      spaceId: thread.spaceId,
-      userId: thread.userId,
-      botId,
-      threadId: thread.id,
+      ...owner,
       taskId: task.id,
       status: "failed",
       trigger: "user",
       modelProvider: "scripted",
       modelId: "scripted",
       sourceMessageId: question.id,
-      error:
-        "The model provider rejected the request: the conversation exceeds the context window of the selected model, so the reply could not be generated. Shorten the conversation or choose a model with a larger context window and try again.",
+      error,
       startedAt: new Date(Date.now() - 2_000),
       completedAt: new Date(),
     },
+  });
+  await prisma.$transaction(async (tx) => {
+    await appendSessionEntryInTransaction(tx, {
+      type: "run.started",
+      sessionId: thread.sessionId as SessionId,
+      botId,
+      runId: run.id,
+      payload: {
+        trigger: { kind: "message", entryId: question.id as EntryId },
+        model: { provider: "scripted", id: "scripted" },
+        effort: null,
+      },
+    });
+    await createBotMessageInTransaction(tx, {
+      threadId: thread.id,
+      botId,
+      runId: run.id,
+      blocks: [{ kind: "text", text: "I have the order and the refund policy. Drafting it now." }],
+    });
+    await appendRunFinishedInTransaction(tx, run.id, { status: "failed", error });
   });
 }
 

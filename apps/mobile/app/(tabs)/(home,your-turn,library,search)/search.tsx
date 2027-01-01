@@ -11,11 +11,11 @@ import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { LoadFailureLine } from "../../../components/load-failure";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { mobileTokens, resolveMobileAppearance } from "../../../lib/appearance";
+import { failureText } from "../../../lib/failure-text";
 import { useI18n } from "../../../lib/i18n";
 import { useThemedStyles } from "../../../lib/native";
 import { querySpaceSearch } from "../../../lib/search";
 import { mobileSearchDestination } from "../../../lib/search-destination";
-import { serverMessage } from "../../../lib/server-error";
 import { sharedWithMe } from "../../../lib/shared-bot";
 import { openChat } from "../../../lib/tab-navigation";
 
@@ -66,7 +66,7 @@ export default function SearchTab() {
         .catch((err) => {
           if (abort.signal.aborted) return;
           setHits([]);
-          setFailure(serverMessage(err) || t("Oh no, can't reach the server"));
+          setFailure(failureText(err, t("Oh no, can't reach the server")));
         })
         .finally(() => {
           if (abort.signal.aborted) return;

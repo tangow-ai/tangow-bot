@@ -3,6 +3,7 @@ import { Button, FloatingField, Shimmer } from "@tangow/ui-web";
 import { Check } from "lucide-react";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { connectMcpOauth } from "../lib/mcp-connect";
 import { rpc } from "../lib/rpc";
 import { OnboardingScreen, PlateScene } from "./onboarding-screen";
@@ -80,7 +81,7 @@ export function IntegrationsStep({
       setConnected((current) => new Set([...current, choice]));
       back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect`);
+      setError(failureText(err, t`Could not connect`));
     } finally {
       setBusy(false);
     }
