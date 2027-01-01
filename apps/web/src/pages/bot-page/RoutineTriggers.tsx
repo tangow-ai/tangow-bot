@@ -32,6 +32,7 @@ import {
 import { Check, Clock, Copy, Eye, EyeOff, GitBranch, Globe, MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { RoutineSchedule } from "../RoutineSchedule";
 import type { Confirm } from "./page-kit";
 import { SettingsGroup } from "./page-kit";
@@ -338,8 +339,7 @@ function InboundDetails({
   const [shown, setShown] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fail = (failure: unknown) =>
-    setError(failure instanceof Error && failure.message ? failure.message : t`Couldn't create`);
+  const fail = (failure: unknown) => setError(failureText(failure, t`Couldn't create`));
 
   // Read as the editor opens, so the key shows before the routine is saved.
   useEffect(() => {

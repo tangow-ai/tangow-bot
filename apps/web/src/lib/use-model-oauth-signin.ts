@@ -1,7 +1,9 @@
+import { useLingui } from "@lingui/react/macro";
 import type { ModelOAuthBegin } from "@tangow/contracts";
 import { cancelModelOAuthAttempt, finishModelOAuthAttempt } from "@tangow/core";
 import { useEffect, useRef, useState } from "react";
 import { desktopBridge, oauthStateOf, onDesktopOAuthCallback } from "./desktop";
+import { failureText } from "./failure-text";
 import { waitForModelOAuth } from "./model-auth";
 import { rpc } from "./rpc";
 
@@ -21,6 +23,7 @@ export function useModelOAuthSignIn(options: {
   onError: (message: string) => void;
   onClearError?: () => void;
 }) {
+  const { t } = useLingui();
   const { onFinished, onError, onClearError } = options;
   const [oauth, setOauth] = useState<ModelOAuthBegin | null>(null);
   const [pasteCode, setPasteCode] = useState("");
@@ -69,7 +72,7 @@ export function useModelOAuthSignIn(options: {
       await onFinishedRef.current(controller);
     } catch (err) {
       if (controller.signal.aborted) return;
-      onErrorRef.current(err instanceof Error ? err.message : "Connected, but could not refresh");
+      onErrorRef.current(failureText(err, t`Connected, but could not refresh`));
     }
   }
 
@@ -102,7 +105,7 @@ export function useModelOAuthSignIn(options: {
         retryable = true;
         setPasteCode(code);
       }
-      onErrorRef.current(err instanceof Error ? err.message : "Could not finish sign-in");
+      onErrorRef.current(failureText(err, t`Could not finish sign-in`));
     } finally {
       // A cancelled attempt may already have started another sign-in; do not clear
       // its submitting guard or the newer desktop callback is dropped.
@@ -168,7 +171,7 @@ export function useModelOAuthSignIn(options: {
       const loginId = oauthLoginIdRef.current;
       oauthLoginIdRef.current = null;
       if (loginId) void rpc.models.cancelOAuth({ loginId }).catch(() => undefined);
-      onErrorRef.current(err instanceof Error ? err.message : "Could not start sign-in");
+      onErrorRef.current(failureText(err, t`Could not start sign-in`));
       setOauth(null);
     } finally {
       if (!waitingForCode) {

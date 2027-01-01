@@ -166,7 +166,7 @@ describe("computer screen requests", () => {
       await expect(viewer.refresh(running, true)).resolves.toBeNull();
       expect(viewer.shown.at(-1)).toEqual({
         url: null,
-        error: "The computer screen is temporarily busy.",
+        error: "Could not connect",
       });
     });
 
@@ -181,7 +181,7 @@ describe("computer screen requests", () => {
       await expect(viewer.refresh(running)).resolves.toBeNull();
       expect(viewer.shown.at(-1)).toEqual({
         url: null,
-        error: "The computer screen is temporarily busy.",
+        error: "Could not connect",
       });
     });
 
@@ -191,7 +191,7 @@ describe("computer screen requests", () => {
       await expect(viewer.refresh({ ...running, screenStamp: "stamp-2" })).resolves.toBeNull();
       expect(viewer.shown.at(-1)).toEqual({
         url: null,
-        error: "The computer screen is temporarily busy.",
+        error: "Could not connect",
       });
     });
 
@@ -239,7 +239,7 @@ describe("computer screen requests", () => {
       else fail(new Error("Stale connection failed"));
       await expect(stale).resolves.toBeNull();
       expect(commit).toHaveBeenCalledExactlyOnceWith(
-        { url: null, error: "Latest connection failed" },
+        { url: null, error: "Could not connect" },
         undefined,
       );
     },

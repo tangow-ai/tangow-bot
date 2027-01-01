@@ -1,4 +1,5 @@
 import {
+  captureBothThemes,
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
@@ -32,7 +33,12 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await captureScreenshot(page, testInfo, "group-creation");
   await page.route("**/rpc/groups/create", async (route) => route.abort("failed"));
   await page.getByRole("button", { name: "Create channel", exact: true }).click();
-  await expect(panel.getByRole("alert")).toHaveText("Failed to fetch");
+  await expect(panel.getByRole("alert")).toHaveText("Could not create channel");
+  await captureBothThemes(page, testInfo, "plain-error");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel.getByRole("alert")).toBeInViewport();
+  await captureBothThemes(page, testInfo, "plain-error-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByRole("button", { name: "Create channel", exact: true })).toBeEnabled();
   await page.unroute("**/rpc/groups/create");
   await page.getByRole("button", { name: "Create channel", exact: true }).click();
@@ -98,7 +104,7 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await expect(groupName).toHaveValue("Draft team");
   await page.route("**/rpc/groups/update", async (route) => route.abort("failed"));
   await desktopSettings.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(desktopSettings.getByRole("alert")).toHaveText("Failed to fetch");
+  await expect(desktopSettings.getByRole("alert")).toHaveText("Could not save channel");
   await expect(desktopSettings.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   await page.unroute("**/rpc/groups/update");
   await desktopSettings.getByRole("button", { name: "Save", exact: true }).click();

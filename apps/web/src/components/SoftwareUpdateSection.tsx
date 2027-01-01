@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ServerUpdateCheck, ServerUpdateStatus } from "@tangow/contracts";
 import { Button } from "@tangow/ui-web";
 import { useEffect, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 import {
   confirmUpdaterRecreate,
@@ -114,7 +115,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : t`Could not load update status`);
+          setError(failureText(err, t`Could not load update status`));
         }
       })
       .finally(() => {
@@ -154,7 +155,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
     try {
       setCheck(await rpc.updater.check({}));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Check failed`);
+      setError(failureText(err, t`Check failed`));
     } finally {
       setBusy(null);
     }
@@ -182,7 +183,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       }
     } catch (err) {
       if (!isLikelyUpdaterRecreateDisconnect(err)) {
-        setError(err instanceof Error ? err.message : t`Update failed`);
+        setError(failureText(err, t`Update failed`));
         return;
       }
       setDone(t`Waiting for the API to come back…`);
@@ -206,11 +207,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
         }
       } catch (waitError) {
         setDone(null);
-        setError(
-          waitError instanceof Error
-            ? waitError.message
-            : t`The API did not come back. Refresh this page.`,
-        );
+        setError(failureText(waitError, t`The API did not come back. Refresh this page.`));
       }
     }
   }

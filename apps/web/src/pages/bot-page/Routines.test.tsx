@@ -478,7 +478,7 @@ it("adds a new routine's webhook on Done even when the key could not be read", a
 
   expect(dialogText()).toContain(WEBHOOK_URL);
   expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toBe(
-    "The server did not answer.",
+    "Couldn't create",
   );
   await act(async () => button("Done").click());
 

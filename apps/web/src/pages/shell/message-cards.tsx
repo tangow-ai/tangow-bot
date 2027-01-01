@@ -7,6 +7,7 @@ import { ImageIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { SuccessPop } from "../../components/ai/primitives";
 import type { ArtifactTarget } from "../../lib/artifact-open";
+import { failureText } from "../../lib/failure-text";
 import { connectMcpOauth } from "../../lib/mcp-connect";
 import { rpc } from "../../lib/rpc";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
@@ -39,7 +40,7 @@ export function ChoiceCard({
       await rpc.onboarding.choose({ botId, optionId });
       await onBotChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save this choice`);
+      setError(failureText(err, t`Could not save this choice`));
       setPending(false);
       setPendingOptionId(null);
     }
@@ -53,7 +54,7 @@ export function ChoiceCard({
       setLocallyDismissed(true);
       void onBotChanged().catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not dismiss`);
+      setError(failureText(err, t`Could not dismiss`));
       setPending(false);
     }
   }
@@ -156,7 +157,7 @@ export function AppConnectCard({
       if (!controller.signal.aborted) setError(t`Authorization timed out. Please try again.`);
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error instanceof Error ? error.message : t`Could not authorize this app`);
+        setError(failureText(error, t`Could not authorize this app`));
       }
     } finally {
       if (connectionAttempt.current === controller) {
@@ -261,7 +262,7 @@ export function McpApprovalCard({
       await rpc.mcp.assignments.approve({ botId, serverId });
       setState("connected");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not approve this server`);
+      setError(failureText(err, t`Could not approve this server`));
       setState("pending");
     }
   }

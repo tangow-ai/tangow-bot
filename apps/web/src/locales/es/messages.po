@@ -18,6 +18,18 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "Cinturón negro en listas de tareas."
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "Conectado, pero no se pudo actualizar"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "No se pudo completar el inicio de sesión"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "No se pudo abrir el inicio de sesión"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

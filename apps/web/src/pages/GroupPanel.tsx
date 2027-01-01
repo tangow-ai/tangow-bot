@@ -18,6 +18,7 @@ import {
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 import { userInitials } from "../lib/user-initials";
 import { MemoryGroups } from "./AccountMemory";
@@ -222,7 +223,7 @@ export function CreateGroupForm({
         userIds: selectedPeople,
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t`Could not create channel`);
+      setError(failureText(cause, t`Could not create channel`));
     } finally {
       setSubmitting(false);
     }
@@ -359,15 +360,16 @@ export function GroupSettings({
       await action();
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : kind === "save"
+        failureText(
+          cause,
+          kind === "save"
             ? t`Could not save channel`
             : kind === "archive"
               ? t`Could not archive channel`
               : kind === "remove"
                 ? t`Could not remove channel`
                 : t`Could not leave channel`,
+        ),
       );
     } finally {
       setPending(null);
