@@ -1790,7 +1790,7 @@ test("the conversation says why the voice stopped by itself, until the next mess
   await resume.click();
   await expect(line).toHaveCount(0);
   await expect(announced).toHaveCount(0);
-  await connected();
+  await expect(page.getByTestId("voice-bars")).toBeVisible();
   await page.locator("aside").first().getByRole("button", { name: "Ana" }).click();
   await expect(page.getByPlaceholder("Message Ana")).toBeVisible();
   await openUserSettings(page);
