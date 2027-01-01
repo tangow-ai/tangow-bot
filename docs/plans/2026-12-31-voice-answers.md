@@ -13,8 +13,9 @@ While a card waits, the live voice sends nothing to the bot and points to the sc
 | The server gives the voice a text about a card | That card becomes the announced card. |
 | The card that was announced refuses a request | It stays announced. If it was said, it still counts as said, and its first sentence stays the same, or becomes the refused request if there was none. |
 | Another sentence than the card's answer could not be sent | The card stays announced if it was said. Its first sentence stays the same, or becomes the failed request if there was none. |
+| The server gives the voice a message before the run ends | The card stays announced. The next voice's turn to end is taken as this message's. |
 | The server gives the voice any other text | No card is announced. |
-| A voice's turn ends | The loop first tries to settle the announced card with the sentence the voice kept: see below. Then the card counts as said. |
+| A voice's turn ends | The loop first tries to settle the announced card with the sentence the voice kept: see below. Then the card counts as said, unless the turn is taken as a message's. |
 | A person's turn ends that made no request | If the card was said and no turn is remembered yet, this turn is the first sentence. |
 | A request arrives | It takes the announced card, and none is left. It counts only if the card was said, its turn made no earlier request, and no other turn is the first sentence. |
 
@@ -98,6 +99,10 @@ If the card was already answered on the screen, nothing is refused and the "no" 
 - **A sentence said before the card, whose turn ends after it, followed by new speech.** Speech does not name its turn. If the person speaks again and the voice's turn ends before that new turn does, the earlier "no" or choice settles the card. Gemini reports speech only when the turn ends, so there the late end alone is enough. How often turns that made no request end late is unknown. Measure it in the microphone trial.
 - **A new sentence that starts before the voice's reply ends.** If the kept sentence settles the card then, it uses up the speech of both. A request for the new sentence is dropped if no more speech comes before it. Its words still go to the thread.
 - **A first sentence that makes no request and whose turn ends late.** The server cannot see it, so the next sentence counts as the first.
+- **A message of another run between the card and the next sentence.** The card stays announced, so a "no" meant for the message refuses the card. This needs two runs followed at once.
+- **A message and a card said in one turn.** That turn is taken as the message's, so the card does not count as said yet. The next answer or "no" is refused, and the voice says the card again.
+- **A waiting phrase that ends after a message is handed over.** Its turn is taken as the message's. If a draft arrives while the voice says the message, the draft then counts as said, and a "no" to the message refuses it.
+- **Two messages said in one turn, or a message the person spoke over.** The next card does not count as said after its own turn. The first answer or "no" is refused, and the voice says the card again.
 - **Options that the voice leaves out.** Its instructions say not to read out lists, and it rewords what the server gives it. Whether it says every option is unknown. Measure it in the microphone trial.
 - **A question that takes several options.** The voice joins them with "or" and does not say that several can be chosen.
 

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { LiveVoiceEvent, LiveVoiceRequest, LiveVoiceSession } from "@tangow/adapter-kit";
 import { runContinueJob } from "@tangow/adapter-kit";
 import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
@@ -268,6 +269,60 @@ async function conversation(
       }),
     );
   }
+  /** Logs a tool call as the executor does, outside the thread's session. */
+  async function callTool(runId: string, name: string, answer = "tool.result") {
+    const run = await prisma.run.findUniqueOrThrow({
+      where: { id: runId },
+      include: { thread: true },
+    });
+    const sessionId = SessionId.parse(`log-${runId}`);
+    await prisma.conversationSession.upsert({
+      where: { id: sessionId },
+      create: {
+        id: sessionId,
+        spaceId: run.spaceId,
+        kind: "routine",
+        parentSessionId: run.thread.sessionId,
+      },
+      update: {},
+    });
+    const entry = { sessionId, botId: bot.id, runId };
+    const callId = owner.unique("call");
+    const append = (draft: Parameters<typeof appendSessionEntryInTransaction>[1]) =>
+      prisma.$transaction((tx) => appendSessionEntryInTransaction(tx, draft));
+    await append({ ...entry, type: "tool.call", payload: { callId, name, input: "{}" } });
+    return () =>
+      append(
+        answer === "subagent"
+          ? {
+              ...entry,
+              type: "subagent",
+              payload: {
+                callId,
+                sessionId,
+                name: "Scout",
+                model: { provider: "emulator", id: "emulator-1" },
+                task: "Look",
+                status: "completed",
+                result: "",
+                usage: { inputTokens: 1, outputTokens: 1 },
+              },
+            }
+          : {
+              ...entry,
+              type: "tool.result",
+              payload: { callId, output: "", isError: false, artifactIds: [] },
+            },
+      );
+  }
+  async function look(runId: string) {
+    const answered = await callTool(runId, "search_runs");
+    await answered();
+  }
+  async function messageUser(runId: string, text: string) {
+    await callTool(runId, "message_user");
+    await say(runId, text, { midTurn: true, toPerson: true });
+  }
   /** Logs something else on the thread and waits until the loop is done with it. */
   async function logUnrelated() {
     const other = await owner.seedRun(bot, { status: "running" });
@@ -314,6 +369,9 @@ async function conversation(
     written,
     sent,
     say,
+    callTool,
+    look,
+    messageUser,
     logUnrelated,
     finish,
     ask,
@@ -1532,7 +1590,9 @@ it.each([
   ["the final text written for another bot", true, {}],
   ["mid-turn text not addressed to the person", false, { midTurn: true }],
 ] as const)("speaks the message to the person, never %s", async (_, hidden, marks) => {
-  const { request, sent, say, finish, answers, owner, bot, prisma } = await conversation();
+  const data = await conversation();
+  const { request, sent, say, look, messageUser, finish, answers, working, owner, bot, prisma } =
+    data;
   const run = await owner.seedRun(bot, { status: "running" });
   if (hidden) {
     const peer = await owner.seedBot(bot.spaceId, null);
@@ -1559,10 +1619,178 @@ it.each([
   request("weather", "Tell me too");
   await sent();
   expect(await prisma.steeringMessage.findMany()).toMatchObject([{ runId: run.id }]);
-  await say(run.id, "It is sunny.", { midTurn: true, toPerson: true });
+  await look(run.id);
+  await messageUser(run.id, "It is sunny.");
   await say(run.id, "Private notes.", marks);
   await finish(run.id, []);
-  await vi.waitFor(() => expect(answers).toEqual([["weather", "It is sunny."]]));
+  await vi.waitFor(() => expect(working()).toBe(false));
+  expect(answers).toEqual([["weather", "It is sunny."]]);
+});
+
+const sunny = ["weather", "It is sunny."];
+
+/** A request whose answer the voice already has, while its run still works. */
+async function answeredEarly() {
+  const data = await conversation();
+  data.request("weather");
+  const run = await data.sent();
+  await (await data.callTool(run.id, "tool_search"))();
+  const found = await data.callTool(run.id, "search_runs");
+  await data.messageUser(run.id, "I am checking.");
+  await found();
+  await data.messageUser(run.id, "It is sunny.");
+  await vi.waitFor(() => expect(data.answers).toEqual([sunny]));
+  return { ...data, run };
+}
+
+it("says each message written after a lookup at once, in order, and none again at the end", async () => {
+  const { run, messageUser, finish, answers, working, told } = await answeredEarly();
+  await messageUser(run.id, "Rain is due tonight.");
+  const both = [sunny, ["weather", "Rain is due tonight."]];
+  await vi.waitFor(() => expect(answers).toEqual(both));
+  expect(working()).toBe(true);
+  await finish(run.id, []);
+  await vi.waitFor(() => expect(working()).toBe(false));
+  expect(answers).toEqual(both);
+  expect(told).toEqual([true, false]);
+});
+
+it.each(["a new lookup", "a card answered on the screen", "another request"])(
+  "tells the app that the bot works again after a message and %s, until the next message",
+  async (cause) => {
+    const data = await answeredEarly();
+    const { run, callTool, ask, request, messageUser, finish, answers, working, told, prisma } =
+      data;
+    await vi.waitFor(() => expect(told).toEqual([true, false]));
+    if (cause === "a new lookup") await callTool(run.id, "search_runs");
+    else if (cause === "another request") request("tomorrow", "And tomorrow?");
+    else {
+      await ask(run.id, { kind: "ask", text: "Which city?" });
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+      await data.logUnrelated();
+    }
+    await vi.waitFor(() => expect(told).toEqual([true, false, true]));
+    await messageUser(run.id, "Rain is due tonight.");
+    await vi.waitFor(() => expect(told).toEqual([true, false, true, false]));
+    await finish(run.id, []);
+    await vi.waitFor(() => expect(working()).toBe(false));
+    expect(told).toEqual([true, false, true, false]);
+  },
+);
+
+it("takes a helper's answer for a lookup that is over", async () => {
+  const { request, sent, callTool, messageUser, answers, told } = await conversation();
+  request("weather");
+  const run = await sent();
+  await (await callTool(run.id, "run_subagent", "subagent"))();
+  await messageUser(run.id, "It is sunny.");
+  await vi.waitFor(() => expect(answers).toEqual([sunny]));
+  await vi.waitFor(() => expect(told).toEqual([true, false]));
+  // The loop looks for new work twice a second.
+  await delay(700);
+  expect(told).toEqual([true, false]);
+});
+
+it("gives its answer at the end to a request that joined after the run's last message", async () => {
+  const { run, request, taken, finish, answers } = await answeredEarly();
+  request("tomorrow", "And tomorrow?");
+  await vi.waitFor(() => expect(taken).toContainEqual(expect.objectContaining({ id: "tomorrow" })));
+  await finish(run.id, []);
+  await vi.waitFor(() => expect(answers).toEqual([sunny, sunny]));
+});
+
+it("says that a run failed after its message was said", async () => {
+  const { run, finish, answers } = await answeredEarly();
+  await finish(run.id, [], "failed");
+  const failed = ["weather", "The bot could not finish. Details are in the thread."];
+  await vi.waitFor(() => expect(answers).toEqual([sunny, failed]));
+});
+
+it("refuses nothing with a no that follows the message said before the draft", async () => {
+  const { run, request, replied, answers, prisma, bot } = await answeredEarly();
+  await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+  await putCard(prisma, bot, run, "draft");
+  await vi.waitFor(() => expect(answers[1]).toEqual(["weather", approve]));
+  replied("It is sunny.");
+  request("no", "No");
+  await vi.waitFor(() => expect(answers[2]).toEqual(["no", approve]));
+  expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "intended" }]);
+  replied(approve);
+  request("again", "No");
+  const refused = ["again", "Send Agenda to reader@example.test. You refused it."];
+  await vi.waitFor(() => expect(answers[3]).toEqual(refused));
+});
+
+it("settles a question with a kept choice only once the voice has said the question", async () => {
+  const { run, ask, heard, replied, answers, written, prisma } = await answeredEarly();
+  await ask(run.id, city);
+  await vi.waitFor(() => expect(answers[1]).toEqual(["weather", "Which city? Lisbonne or Porto."]));
+  replied("It is sunny.");
+  heard("early", "Lisbonne.");
+  replied("Which city? Lisbonne or Porto.");
+  await vi.waitFor(async () => expect(await written()).toHaveLength(3));
+  const status = async () => (await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status;
+  expect(await status()).toBe("waiting_input");
+  heard("choice", "Porto.");
+  replied("Noted.");
+  await vi.waitFor(async () => expect(await status()).toBe("queued"));
+  expect((await written()).at(-1)).toEqual(["user.message", "Porto."]);
+});
+
+it("keeps the card of another run when it says a message early", async () => {
+  const data = await conversation();
+  const { owner, bot, request, sent, look, messageUser, finish, replied, answers, prisma } = data;
+  const ending = await owner.seedRun(bot, { status: "running" });
+  request("weather");
+  await sent();
+  const asking = await owner.seedRun(bot, { status: "running" });
+  const looking = await owner.seedRun(bot, { status: "running" });
+  await prisma.steeringMessage.updateMany({ data: { runId: null } });
+  await finish(ending.id, []);
+  await vi.waitFor(() => expect(data.follows()).toBe(3));
+  await prisma.run.update({ where: { id: asking.id }, data: { status: "waiting_input" } });
+  await putCard(prisma, bot, asking, "draft");
+  await vi.waitFor(() => expect(answers).toEqual([["weather", approve]]));
+  replied(approve);
+  await look(looking.id);
+  await messageUser(looking.id, "It is sunny.");
+  await vi.waitFor(() => expect(answers[1]).toEqual(sunny));
+  replied("It is sunny.");
+  request("no", "No");
+  const refused = ["no", "Send Agenda to reader@example.test. You refused it."];
+  await vi.waitFor(() => expect(answers[2]).toEqual(refused));
+});
+
+it("never says after a card what the bot wrote before it", async () => {
+  const { request, sent, look, messageUser, ask, logUnrelated, finish, answers, prisma } =
+    await conversation();
+  request("weather");
+  const run = await sent();
+  await look(run.id);
+  await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+  await messageUser(run.id, "I am checking.");
+  await ask(run.id, { kind: "ask", text: "Which city?" });
+  await vi.waitFor(() => expect(answers.at(-1)).toEqual(["weather", "Which city?"]));
+  await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+  await logUnrelated();
+  await finish(run.id, [{ kind: "text", text: "It is sunny." }]);
+  await vi.waitFor(() => expect(answers.at(-1)).toEqual(sunny));
+  expect(answers.flat()).not.toContain("I am checking.");
+});
+
+it("gives a Gemini call one answer, at the end", async () => {
+  const data = await geminiConversation();
+  const { says, calls, sent, look, messageUser, logUnrelated, finish, answers } = data;
+  says("user", "a", "Weather?");
+  calls("weather");
+  const run = await sent();
+  await look(run.id);
+  await messageUser(run.id, "It is sunny.");
+  await logUnrelated();
+  expect(answers).toEqual([]);
+  await finish(run.id, []);
+  await vi.waitFor(() => expect(answers).toEqual([sunny]));
 });
 
 async function workerConversation(steps: Parameters<typeof startWorkerRun>[0]["steps"]) {
@@ -1599,6 +1827,46 @@ it("speaks message_user from the real executor without private final text", asyn
   const run = await sent();
   await worker.continueRun(run.id);
   await vi.waitFor(() => expect(answers).toEqual([["weather", "It is sunny."]]));
+});
+
+it("speaks the real executor's answer before the run ends, never what it said before looking", async () => {
+  const ending = Promise.withResolvers<void>();
+  const { worker, request, sent, answers, working, told } = await workerConversation([
+    {
+      expect() {},
+      response: {
+        type: "tool",
+        id: "checking",
+        name: "message_user",
+        arguments: { message: "I am checking." },
+        siblings: [{ id: "look", name: "search_runs", arguments: { query: "list" } }],
+      },
+    },
+    {
+      expect() {},
+      response: {
+        type: "tool",
+        id: "reply",
+        name: "message_user",
+        arguments: { message: "Your list is empty." },
+      },
+    },
+    { expect: () => ending.promise, response: { type: "text", text: "Private notes." } },
+  ]);
+  request("list");
+  const run = await sent();
+  const done = worker.continueRun(run.id);
+  const answer = ["list", "Your list is empty."];
+  await vi.waitFor(() => expect(answers).toEqual([answer]), 10_000);
+  await vi.waitFor(() => expect(told).toEqual([true, false]));
+  // The private end lasts long enough for the loop to look for new work.
+  await delay(700);
+  expect(working()).toBe(true);
+  ending.resolve();
+  await done;
+  await vi.waitFor(() => expect(working()).toBe(false));
+  expect(answers).toEqual([answer]);
+  expect(told).toEqual([true, false]);
 });
 
 it("speaks the reply of a scheduled routine that a request joined", async () => {
