@@ -29,6 +29,7 @@ How to write an entry:
 
 #### Fixed
 
+- Named iPhone widgets keep their design when a bot updates the contents, even after they expire or are cleared, unless you ask for a new look.
 - On iOS 26, messages stay readable in light and dark mode even when the thread scrolls under the transparent header.
 - On iPhone and Android, replying to a message after you start **Edit and resend** no longer removes the messages that follow the one you were editing.
 - On mobile, links and notifications open your primary bot in its own tab, and other conversations opened from there take you to Home, without losing a message you were writing there.
