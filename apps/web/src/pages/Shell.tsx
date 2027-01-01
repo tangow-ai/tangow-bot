@@ -48,6 +48,7 @@ import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
 import { DetachedVoicePill } from "./shell/voice-pill";
+import { VoicePillTravel } from "./shell/voice-pill-travel";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
 import { usePrimaryShortcut } from "./use-primary-shortcut";
 
@@ -191,6 +192,8 @@ export function ShellPage() {
     away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
   });
   const detachedVoice = voice.live?.detached && !voiceHidden ? voice.live : null;
+  const besidePill =
+    yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null;
   function returnToVoice({ id, spaceId }: SpaceBot) {
     if (!dialogs.closeAll()) return;
     if (panels.panelCoversColumn) setPanel(null);
@@ -492,11 +495,20 @@ export function ShellPage() {
             onReturn={returnToVoice}
             dialog={dialogs.top}
             pillRef={dialogs.pillRef}
-            beside={
-              yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null
-            }
+            beside={besidePill}
           />
         ) : null}
+        <VoicePillTravel
+          place={
+            detachedVoice
+              ? dialogs.top
+                ? "dialog"
+                : `page ${besidePill}`
+              : voice.live && !voice.live.detached
+                ? "header"
+                : null
+          }
+        />
       </div>
 
       <SidePanel

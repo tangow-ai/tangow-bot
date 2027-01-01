@@ -9,7 +9,7 @@ import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
 
 const BARS = ["a", "b", "c", "d", "e"];
-export const VOICE_PILL = "h-capsule gap-3 rounded-full p-0.5";
+export const VOICE_PILL = "rk-voice-pill h-capsule gap-3 rounded-full p-0.5";
 export const VOICE_PILL_AVATAR = "*:bg-avatar-disc";
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
@@ -78,7 +78,7 @@ export function DetachedVoicePill({
             className={cn(
               VOICE_PILL,
               dialog ? "rk-glass-list" : "rk-glass-control",
-              "app-no-drag pointer-events-auto flex min-w-0 items-center @md:max-w-voice-pill",
+              "app-no-drag pointer-events-auto flex min-w-0 items-center @md:max-w-(--voice-pill)",
             )}
           >
             <button
@@ -134,43 +134,58 @@ export function VoiceControls({
 }) {
   const { t } = useLingui();
   const open = voice.microphone === "open";
+  const paused = voice.phase === "paused";
   return (
     <>
-      {voice.phase === "paused" ? (
+      {/* One width for both states, so that pausing moves nothing. Listening gives back what only
+          "Resume" needs before the name is cut. */}
+      <span
+        className={cn(
+          "grid min-w-17.75 grid-cols-1 items-center *:col-start-1 *:row-start-1",
+          paused ? "shrink-0" : "shrink-9999",
+        )}
+      >
         <Button
+          key={paused ? "resume" : "room"}
+          ref={paused ? focusIfLost : undefined}
           variant="capsule"
           size="quickReply"
-          disabled={resumeDisabled}
+          aria-hidden={!paused}
+          disabled={!paused || resumeDisabled}
           onClick={onResume}
-          className="app-no-drag relative animate-arrive border-0 after:absolute after:inset-x-0 after:-inset-y-1.5"
+          className={cn(
+            "app-no-drag relative border-0 after:absolute after:inset-x-0 after:-inset-y-1.5",
+            paused ? "animate-arrive" : "invisible",
+          )}
         >
           {t`Resume`}
         </Button>
-      ) : (
-        <>
-          <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />
-          <Button
-            ref={focusIfLost}
-            variant="roundIconSecondary"
-            size="roundIcon"
-            aria-label={t`Mute microphone`}
-            aria-pressed={!open}
-            disabled={voice.microphone === "held"}
-            focusableWhenDisabled
-            onClick={voice.toggleMicrophone}
-            className={cn(
-              PILL_BUTTON,
-              "aria-pressed:bg-primary aria-pressed:text-primary-foreground",
-            )}
-          >
-            {open ? (
-              <Mic size={16} strokeWidth={1.8} aria-hidden="true" />
-            ) : (
-              <MicOff size={16} strokeWidth={1.8} aria-hidden="true" />
-            )}
-          </Button>
-        </>
-      )}
+        {paused ? null : (
+          <span className="flex items-center gap-3 justify-self-end">
+            <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />
+            <Button
+              ref={focusIfLost}
+              variant="roundIconSecondary"
+              size="roundIcon"
+              aria-label={t`Mute microphone`}
+              aria-pressed={!open}
+              disabled={voice.microphone === "held"}
+              focusableWhenDisabled
+              onClick={voice.toggleMicrophone}
+              className={cn(
+                PILL_BUTTON,
+                "aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+              )}
+            >
+              {open ? (
+                <Mic size={16} strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <MicOff size={16} strokeWidth={1.8} aria-hidden="true" />
+              )}
+            </Button>
+          </span>
+        )}
+      </span>
       <Button
         ref={focusIfLost}
         variant="roundIconSecondary"
