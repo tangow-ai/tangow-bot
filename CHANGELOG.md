@@ -15,6 +15,16 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2027-01-01
+
+#### Changed
+
+- On web and desktop, when a bot can’t finish, the conversation now keeps one clear line in your language at the place it stopped, with a button to change the model, sign in again or connect one when that repairs it, instead of a technical error above the message field that vanished after you saw it; debug mode adds the original error under Details.
+
+#### Fixed
+
+- On web, desktop and mobile, a failed routine now says when its model has no usage left, isn’t available or needs you to sign in again, and a routine that fails before it starts shows in the conversation instead of leaving no trace.
+
 ### 2026-12-31
 
 #### Fixed
