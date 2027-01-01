@@ -682,7 +682,7 @@ msgstr "API가 다시 작동하지만 업데이트가 완료되지 않았습니�
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:304
-#: src/pages/VoicePage.tsx:185
+#: src/pages/VoicePage.tsx:184
 msgid "API key"
 msgstr "API 키"
 
@@ -1145,7 +1145,6 @@ msgid "Checkout has local changes. Clean it before updating."
 msgstr "체크아웃에 로컬 변경 사항이 있습니다. 업데이트하기 전에 정리하세요."
 
 #: src/pages/VoicePage.tsx:139
-#: src/pages/VoicePage.tsx:148
 msgid "Choose"
 msgstr "선택"
 
@@ -1263,7 +1262,6 @@ msgid "Close user settings"
 msgstr "계정 설정 닫기"
 
 #: src/pages/SettingsOverlay.tsx:170
-#: src/pages/VoiceSettingsOverlay.tsx:147
 msgid "Close voice settings"
 msgstr "음성 설정 닫기"
 
@@ -1364,10 +1362,6 @@ msgstr "연결"
 msgid "Connect {name}"
 msgstr "{name} 연결"
 
-#: src/pages/VoiceSettingsOverlay.tsx:209
-msgid "Connect a voice provider"
-msgstr ""
-
 #: src/pages/bot-page/SettingDetails.tsx:100
 msgid "Connect account"
 msgstr ""
@@ -1431,7 +1425,6 @@ msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "{0} 연결이 아직 진행 중입니다. 이 창을 닫고 나중에 다시 확인할 수 있습니다."
 
 #: src/pages/settings-sections.ts:38
-#: src/pages/VoiceSettingsOverlay.tsx:160
 msgid "Connections"
 msgstr "연결"
 
@@ -1725,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "업데이트 상태를 불러올 수 없습니다"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/VoiceSettingsOverlay.tsx:88
-#: src/pages/VoiceSettingsOverlay.tsx:176
+#: src/pages/SpeechServices.tsx:41
+#: src/pages/SpeechServices.tsx:57
 msgid "Could not load voice settings"
 msgstr "음성 설정을 불러오지 못했습니다."
 
@@ -1734,10 +1727,6 @@ msgstr "음성 설정을 불러오지 못했습니다."
 #: src/pages/Onboarding.tsx:318
 msgid "Could not open your bot"
 msgstr "봇을 열 수 없어요"
-
-#: src/pages/VoiceSettingsOverlay.tsx:131
-msgid "Could not play a test clip"
-msgstr "샘플 음성을 재생하지 못했습니다."
 
 #: src/pages/AccountProfileSettings.tsx:61
 #: src/pages/AccountProfileSettings.tsx:171
@@ -1795,7 +1784,7 @@ msgstr "루틴을 실행할 수 없습니다"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:80
+#: src/pages/VoicePage.tsx:90
 msgid "Could not save"
 msgstr "저장하지 못했습니다."
 
@@ -1826,10 +1815,6 @@ msgstr "확인 규칙을 저장하지 못했습니다."
 #: src/pages/KnowledgeSection.tsx:655
 msgid "Could not save skill"
 msgstr "스킬을 저장하지 못했습니다"
-
-#: src/pages/VoiceSettingsOverlay.tsx:112
-msgid "Could not save that voice"
-msgstr "목소리를 저장하지 못했습니다."
 
 #: src/pages/shell/message-cards.tsx:42
 msgid "Could not save this choice"
@@ -2209,7 +2194,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:157
-#: src/pages/VoicePage.tsx:146
+#: src/pages/VoicePage.tsx:157
 msgid "Dictation and read aloud"
 msgstr "받아쓰기 및 소리 내어 읽기"
 
@@ -2640,11 +2625,11 @@ msgstr "header"
 msgid "Header name"
 msgstr "헤더 이름"
 
-#: src/pages/VoiceSettingsOverlay.tsx:240
+#: src/pages/SpeechServices.tsx:126
 msgid "Hear a sample"
 msgstr "샘플 듣기"
 
-#: src/pages/VoiceSettingsOverlay.tsx:124
+#: src/pages/SpeechServices.tsx:66
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "안녕하세요. 답변을 소리 내어 읽을 때 이런 목소리로 들립니다."
 
@@ -2717,10 +2702,6 @@ msgstr ""
 #: src/pages/Auth.tsx:275
 msgid "If {sentTo} has an account, the link is in its inbox."
 msgstr "{sentTo}에 계정이 있다면 받은편지함에 링크가 있어요."
-
-#: src/pages/VoiceSettingsOverlay.tsx:129
-msgid "If you heard that, voice is ready."
-msgstr "샘플이 들렸다면 음성 설정이 완료되었습니다."
 
 #: src/pages/ExternalConversationSettings.tsx:58
 msgid "Ignore"
@@ -2952,10 +2933,6 @@ msgstr "확인 규칙을 불러오는 중…"
 msgid "Loading tools…"
 msgstr ""
 
-#: src/pages/VoiceSettingsOverlay.tsx:202
-msgid "Loading voice providers…"
-msgstr "음성 서비스를 불러오는 중…"
-
 #: src/App.tsx:89
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
@@ -2981,7 +2958,7 @@ msgstr "낮음"
 msgid "Make sure nothing is still running on this computer."
 msgstr "이 컴퓨터에서 실행 중인 작업이 없는지 확인하세요."
 
-#: src/pages/VoicePage.tsx:212
+#: src/components/VoiceServiceRow.tsx:53
 msgid "Manage {name}"
 msgstr "{name} 관리"
 
@@ -3668,7 +3645,7 @@ msgstr ""
 msgid "Pin"
 msgstr "고정"
 
-#: src/pages/VoiceSettingsOverlay.tsx:240
+#: src/pages/SpeechServices.tsx:126
 msgid "Playing…"
 msgstr "재생 중…"
 
@@ -3767,7 +3744,7 @@ msgid "Reasoning effort"
 msgstr "추론 강도"
 
 #: src/components/ask/QuestionCard.tsx:164
-#: src/pages/VoicePage.tsx:189
+#: src/pages/VoicePage.tsx:193
 msgid "Recommended"
 msgstr ""
 
@@ -4606,7 +4583,7 @@ msgstr ""
 msgid "Submit"
 msgstr "확인"
 
-#: src/pages/VoicePage.tsx:185
+#: src/pages/VoicePage.tsx:184
 msgid "Subscription"
 msgstr "구독"
 
@@ -4983,8 +4960,8 @@ msgstr "이 스페이스에서 내 봇, 채널, 루틴, 스킬을 보고 만들�
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/VoiceSettingsOverlay.tsx:143
-#: src/pages/VoiceSettingsOverlay.tsx:216
+#: src/pages/SpeechServices.tsx:98
+#: src/pages/SpeechServices.tsx:110
 msgid "Voice"
 msgstr "음성"
 
@@ -4995,7 +4972,7 @@ msgstr "음성 및 답장"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:156
-#: src/pages/VoicePage.tsx:138
+#: src/pages/VoicePage.tsx:149
 msgid "Voice mode"
 msgstr "음성 모드"
 

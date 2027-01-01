@@ -443,7 +443,7 @@ export function SettingsOverlay({
                   onBusyChange={setVoiceBusy}
                   onOpenConnection={(connection) => {
                     setSection("providers");
-                    setProviderDetail(connection ?? null);
+                    setProviderDetail(connection);
                   }}
                 />
               ) : null}

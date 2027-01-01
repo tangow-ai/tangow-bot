@@ -682,7 +682,7 @@ msgstr "API вернулся, но обновление не завершило�
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:304
-#: src/pages/VoicePage.tsx:185
+#: src/pages/VoicePage.tsx:184
 msgid "API key"
 msgstr "API-ключ"
 
@@ -1145,7 +1145,6 @@ msgid "Checkout has local changes. Clean it before updating."
 msgstr "В checkout есть локальные изменения. Очистите его перед обновлением."
 
 #: src/pages/VoicePage.tsx:139
-#: src/pages/VoicePage.tsx:148
 msgid "Choose"
 msgstr "Выбрать"
 
@@ -1263,7 +1262,6 @@ msgid "Close user settings"
 msgstr "Закрыть настройки пользователя"
 
 #: src/pages/SettingsOverlay.tsx:170
-#: src/pages/VoiceSettingsOverlay.tsx:147
 msgid "Close voice settings"
 msgstr "Закрыть настройки голоса"
 
@@ -1364,10 +1362,6 @@ msgstr "Подключить"
 msgid "Connect {name}"
 msgstr "Подключить {name}"
 
-#: src/pages/VoiceSettingsOverlay.tsx:209
-msgid "Connect a voice provider"
-msgstr "Подключить провайдера голоса"
-
 #: src/pages/bot-page/SettingDetails.tsx:100
 msgid "Connect account"
 msgstr ""
@@ -1431,7 +1425,6 @@ msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "Соединение с {0} все еще не завершено. Вы можете закрыть это и проверить еще раз."
 
 #: src/pages/settings-sections.ts:38
-#: src/pages/VoiceSettingsOverlay.tsx:160
 msgid "Connections"
 msgstr "Подключения"
 
@@ -1725,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "Не удалось загрузить статус обновления"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/VoiceSettingsOverlay.tsx:88
-#: src/pages/VoiceSettingsOverlay.tsx:176
+#: src/pages/SpeechServices.tsx:41
+#: src/pages/SpeechServices.tsx:57
 msgid "Could not load voice settings"
 msgstr "Не удалось загрузить голосовые настройки."
 
@@ -1734,10 +1727,6 @@ msgstr "Не удалось загрузить голосовые настрой
 #: src/pages/Onboarding.tsx:318
 msgid "Could not open your bot"
 msgstr "Не удалось открыть вашего бота"
-
-#: src/pages/VoiceSettingsOverlay.tsx:131
-msgid "Could not play a test clip"
-msgstr "Не удалось воспроизвести тестовый клип."
 
 #: src/pages/AccountProfileSettings.tsx:61
 #: src/pages/AccountProfileSettings.tsx:171
@@ -1795,7 +1784,7 @@ msgstr "Не удалось запустить задачу"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:80
+#: src/pages/VoicePage.tsx:90
 msgid "Could not save"
 msgstr "Не удалось сохранить"
 
@@ -1826,10 +1815,6 @@ msgstr "Не удалось сохранить правило."
 #: src/pages/KnowledgeSection.tsx:655
 msgid "Could not save skill"
 msgstr "Не удалось сохранить навык"
-
-#: src/pages/VoiceSettingsOverlay.tsx:112
-msgid "Could not save that voice"
-msgstr "Не удалось сохранить этот голос"
 
 #: src/pages/shell/message-cards.tsx:42
 msgid "Could not save this choice"
@@ -2209,7 +2194,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:157
-#: src/pages/VoicePage.tsx:146
+#: src/pages/VoicePage.tsx:157
 msgid "Dictation and read aloud"
 msgstr "Диктовка и чтение вслух"
 
@@ -2640,11 +2625,11 @@ msgstr "заголовок"
 msgid "Header name"
 msgstr "Название заголовка"
 
-#: src/pages/VoiceSettingsOverlay.tsx:240
+#: src/pages/SpeechServices.tsx:126
 msgid "Hear a sample"
 msgstr "Прослушать образец"
 
-#: src/pages/VoiceSettingsOverlay.tsx:124
+#: src/pages/SpeechServices.tsx:66
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Привет, вот как я буду звучать, когда буду читать ответы вслух."
 
@@ -2717,10 +2702,6 @@ msgstr ""
 #: src/pages/Auth.tsx:275
 msgid "If {sentTo} has an account, the link is in its inbox."
 msgstr "Если у {sentTo} есть аккаунт, ссылка уже во входящих."
-
-#: src/pages/VoiceSettingsOverlay.tsx:129
-msgid "If you heard that, voice is ready."
-msgstr "Если вы это услышали, голос готов."
 
 #: src/pages/ExternalConversationSettings.tsx:58
 msgid "Ignore"
@@ -2952,10 +2933,6 @@ msgstr "Загрузка правил…"
 msgid "Loading tools…"
 msgstr "Загрузка инструментов…"
 
-#: src/pages/VoiceSettingsOverlay.tsx:202
-msgid "Loading voice providers…"
-msgstr "Загрузка поставщиков голосовой связи…"
-
 #: src/App.tsx:89
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
@@ -2981,7 +2958,7 @@ msgstr "Низкий"
 msgid "Make sure nothing is still running on this computer."
 msgstr ""
 
-#: src/pages/VoicePage.tsx:212
+#: src/components/VoiceServiceRow.tsx:53
 msgid "Manage {name}"
 msgstr "Управление {name}"
 
@@ -3668,7 +3645,7 @@ msgstr ""
 msgid "Pin"
 msgstr "Закрепить"
 
-#: src/pages/VoiceSettingsOverlay.tsx:240
+#: src/pages/SpeechServices.tsx:126
 msgid "Playing…"
 msgstr "Воспроизведение…"
 
@@ -3767,7 +3744,7 @@ msgid "Reasoning effort"
 msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:164
-#: src/pages/VoicePage.tsx:189
+#: src/pages/VoicePage.tsx:193
 msgid "Recommended"
 msgstr ""
 
@@ -4606,7 +4583,7 @@ msgstr ""
 msgid "Submit"
 msgstr "Отправить"
 
-#: src/pages/VoicePage.tsx:185
+#: src/pages/VoicePage.tsx:184
 msgid "Subscription"
 msgstr "Подписка"
 
@@ -4983,8 +4960,8 @@ msgstr "Просматривать, создавать и изменять ва�
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/VoiceSettingsOverlay.tsx:143
-#: src/pages/VoiceSettingsOverlay.tsx:216
+#: src/pages/SpeechServices.tsx:98
+#: src/pages/SpeechServices.tsx:110
 msgid "Voice"
 msgstr "Голос"
 
@@ -4995,7 +4972,7 @@ msgstr "Голос и ответы"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:156
-#: src/pages/VoicePage.tsx:138
+#: src/pages/VoicePage.tsx:149
 msgid "Voice mode"
 msgstr "Голосовой режим"
 
