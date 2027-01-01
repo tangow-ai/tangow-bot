@@ -12,9 +12,9 @@ const WORDS_END_MS = 1_000;
 const AWAITED_MS = 8_000;
 
 /** What the pill shows: the bot's voice is heard, or the bot is busy with what it understood. */
-export type VoiceTurn = { speaking: boolean; arc: boolean };
+export type VoiceTurn = { speaking: boolean; thinking: boolean };
 
-export const QUIET_TURN: VoiceTurn = { speaking: false, arc: false };
+export const QUIET_TURN: VoiceTurn = { speaking: false, thinking: false };
 
 /**
  * Tells whose turn it is, on a change only. `voice` and `microphone` are how loud each is now, from
@@ -32,7 +32,7 @@ export function followVoiceTurn({
 }) {
   let shown = QUIET_TURN;
   let working = false;
-  let waiting = false;
+  let talking = false;
   let loudSamples = 0;
   let voiceAt = Number.NEGATIVE_INFINITY;
   let voiceSince = Number.NEGATIVE_INFINITY;
@@ -54,12 +54,13 @@ export function followVoiceTurn({
     const quiet = now - loudAt >= QUIET_MS;
     if (quiet) quietAt = now;
     const wordsEnded = now - quietAt >= NOISY_ROOM_MS && now - wordAt >= WORDS_END_MS;
-    if (loudSamples === TALKING_SAMPLES) waiting = false;
-    waiting = now - awaitedAt < AWAITED_MS && (waiting || quiet || wordsEnded);
+    if (loudSamples === TALKING_SAMPLES) talking = true;
+    if (quiet || wordsEnded) talking = false;
     const speaking = now - voiceAt < WORD_GAP_MS;
-    const arc = !speaking && (working || waiting);
-    if (speaking === shown.speaking && arc === shown.arc) return;
-    shown = { speaking, arc };
+    const awaited = now - awaitedAt < AWAITED_MS;
+    const thinking = !speaking && !talking && (working || awaited);
+    if (speaking === shown.speaking && thinking === shown.thinking) return;
+    shown = { speaking, thinking };
     onTurn(shown);
   }
 
@@ -72,11 +73,8 @@ export function followVoiceTurn({
       awaitedAt = wordAt;
     },
     setWorking(now: boolean) {
-      if (working && !now) {
-        // The answer is handed over before any of it is heard.
-        awaitedAt = performance.now();
-        waiting = true;
-      }
+      // The answer is handed over before any of it is heard.
+      if (working && !now) awaitedAt = performance.now();
       working = now;
     },
     stop: () => clearInterval(timer),

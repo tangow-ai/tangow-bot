@@ -158,7 +158,7 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await mute.click();
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   expect((await liveVoice(page)).microphone).toBe(false);
-  expect(await tallestBarInASecond()).toBe(3);
+  await expect.poll(tallestBarInASecond).toBe(3);
   expect(await pillLayout(page)).toEqual(layout);
   await captureBothThemes(page, testInfo, "voice-muted");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -983,13 +983,10 @@ const restingPill = (page: Page) =>
     for (let still = 0; still < 10; still++) {
       await new Promise(requestAnimationFrame);
       const pill = document.querySelector('[data-testid="voice-pill"]');
-      // The fade of a cut name follows its scroll, and never ends. Nor does the arc's lap.
+      // The fade of a cut name follows its scroll, and never ends.
       const moving = pill
         ?.getAnimations({ subtree: true })
-        .some(
-          ({ timeline, effect }) =>
-            timeline === document.timeline && effect?.getComputedTiming().iterations !== Infinity,
-        );
+        .some(({ timeline }) => timeline === document.timeline);
       if (!pill || moving) still = 0;
     }
   });
@@ -1392,7 +1389,6 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   await rpc(page, "voice/connect", { provider: "scripted", apiKey: "fake-scripted-voice-key" });
   await rpc(page, "voice/setLive", { provider: "scripted" });
   const pill = page.getByTestId("voice-pill");
-  const arc = page.getByTestId("voice-arc");
   const bars = page.getByTestId("voice-bars");
   const mute = pill.getByRole("button", { name: "Mute microphone" });
   const barColor = () => bars.evaluate((row) => getComputedStyle(row).color);
@@ -1400,40 +1396,57 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
     bars.evaluate((row) =>
       Math.max(...[...row.children].map((bar) => bar.getBoundingClientRect().height)),
     );
+  /** The tallest bar at its lowest: the bars never rest as dots in that second. */
+  const lowestInASecond = () =>
+    bars.evaluate(async (row) => {
+      let lowest = Infinity;
+      for (const end = performance.now() + 1_000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame);
+        const heights = [...row.children].map((bar) => bar.getBoundingClientRect().height);
+        lowest = Math.min(lowest, Math.max(...heights));
+      }
+      return lowest;
+    });
+  const HIGHEST_WAVE = 12;
   await hear(page, "silence");
-  await expect(arc).toBeHidden();
   const ink = await barColor();
   await restingPill(page);
   const resting = await pill.boundingBox();
+  await hear(page, "voice");
+  await expect.poll(tallestBar).toBe(20);
+  expect(await barColor()).toBe(ink);
   await providerSends(page, [{ type: "speech" }]);
-  await expect(arc).toBeVisible();
-  const ring = await arc.evaluate((drawn) => {
-    const head = drawn.parentElement!.querySelector(".tangow-bot-avatar")!;
-    const middle = (element: Element) => {
-      const { x, y, width, height } = element.getBoundingClientRect();
-      return [x + width / 2, y + height / 2].map(Math.round);
-    };
-    return { middle: middle(drawn), head: middle(head) };
-  });
-  expect(ring.middle).toEqual(ring.head);
-  await captureBothThemes(page, testInfo, "voice-arc");
+  await hear(page, "silence");
+  await expect.poll(barColor, "it heard the person").not.toBe(ink);
+  await expect.poll(tallestBar).toBeGreaterThanOrEqual(6);
+  expect(await lowestInASecond()).toBeGreaterThanOrEqual(6);
+  expect(await pill.boundingBox()).toEqual(resting);
+  await captureBothThemes(page, testInfo, "voice-thinking");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(tallestBar).toBe(12);
+  await captureBothThemes(page, testInfo, "voice-thinking-reduced-motion");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
+  await providerSends(page, [{ type: "speech" }]);
+  await expect.poll(tallestBar).toBeGreaterThanOrEqual(6);
+  const passage = lowestInASecond();
   await botSpeaks(page, true);
-  await expect(arc).toBeHidden();
-  await expect.poll(barColor).not.toBe(ink);
-  await expect.poll(tallestBar).toBeGreaterThan(8);
+  expect(await passage, "its voice lifts the bars from the wave").toBeGreaterThan(5);
+  await expect.poll(tallestBar).toBeGreaterThan(HIGHEST_WAVE);
   await captureBothThemes(page, testInfo, "voice-bot-speaks");
   await mute.click();
-  await expect.poll(tallestBar, "its voice shows over a closed microphone").toBeGreaterThan(8);
+  await expect
+    .poll(tallestBar, "its voice shows over a closed microphone")
+    .toBeGreaterThan(HIGHEST_WAVE);
   expect(await pill.boundingBox()).toEqual(resting);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(tallestBar).toBe(3);
+  await expect.poll(tallestBar).toBe(12);
   expect(await barColor()).not.toBe(ink);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await botSpeaks(page, false);
   await mute.click();
   await expect.poll(barColor).toBe(ink);
-  await expect(arc).toBeHidden();
+  await expect.poll(tallestBar).toBe(3);
 
   const words = { turnId: "turn", text: "Water the ferns" };
   await providerSends(page, [
@@ -1445,9 +1458,10 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   await expect
     .poll(() => providerReceived(page), { timeout: 30_000 })
     .toEqual([{ id: "call", text: expect.stringMatching(/done/i) }]);
-  await expect(arc, "the answer is written, not yet spoken").toBeVisible();
+  expect(await barColor(), "the answer is written, not yet spoken").not.toBe(ink);
+  await expect.poll(tallestBar).toBeGreaterThanOrEqual(6);
   await botSpeaks(page, true);
-  await expect(arc).toBeHidden();
+  await expect.poll(tallestBar).toBeGreaterThan(HIGHEST_WAVE);
   expect((await liveVoice(page)).connection).toBe("connected");
 });
 

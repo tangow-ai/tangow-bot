@@ -106,19 +106,20 @@ detached. None of it changes the pill's width or the head's size.
 | The pill shows | When |
 | --- | --- |
 | bars in ink | the microphone is open: they follow it |
-| an ink arc around the head | words were understood and the microphone has been quiet for 300 ms, or the bot works, and its voice is silent. Without work or an answer it leaves after 8 s |
-| bars in the bot's clay | the bot's voice is heard, and for 600 ms after it so that they hold between two words |
+| a low wave in the bot's clay, from the microphone to its head | the bot thinks: words were understood and the microphone has been quiet for 300 ms, or the bot works, and its voice is silent. Without work or an answer it leaves after 8 s |
+| bars in the bot's clay that follow its voice | the bot's voice is heard, and for 600 ms after it so that they hold between two words |
 
 Words are understood about a second after they are said, so the microphone tells when the person
-stops, not the words. Late words never remove the arc; the person talking again does. Nor do they
-bring it back once the voice answers. In a room that has not been quiet for 5 s, the arc shows a
-second after the last word instead.
+stops, not the words. Late words never stop the wave. The person talking again does, for as long as
+they talk, even while the bot works. Nor do late words bring it back once the voice answers. In a
+room that has not been quiet for 5 s, the wave shows a second after the last word instead.
 
-The arc is a 2 px stroke with round ends on a faint full ring, 34 across, which leaves 1 px of
-glass outside it. A 1 px line of `card` inside it parts it from the head, whatever the character
-wears. It turns once per `flow`. It fades over `arrive`, as does the colour of the
-bars. Both show over a closed microphone, never while the voice opens or is paused. Under reduced
-motion the arc stands still, and the bars rest as dots in the clay.
+The bars never fall to dots between the wave and the voice. The wave lifts all five to 6 px of their
+20, and its crest reaches 12 px as it passes, every 1.6 s. It rises in about 50 ms and falls in about
+170 ms, and each bar shows the higher of the wave and the sound, so the voice lifts the bars from the
+wave. The colour of the whole row fades over `arrive`. All of it shows over a closed microphone, never
+while the voice opens or is paused. Under reduced motion the bars hold a low arch in the clay, 12 px
+at its middle, while the bot thinks or speaks, and rest as dots in ink otherwise.
 
 The clay of a thin mark on glass reads at 3:1 or more, so some differ from the body's:
 
@@ -128,8 +129,8 @@ The clay of a thin mark on glass reads at 3:1 or more, so some differ from the b
 | `capsule` | `#8287AD` | `#9297BE` |
 | `block` | `#67937A` | `#96BCA3` |
 
-Values: `voiceClay` in `packages/ui-tokens/src/materials.ts`; class: `rk-voice-arc`; timing:
-`apps/web/src/lib/live-voice-turn.ts`.
+Values: `voiceClay` in `packages/ui-tokens/src/materials.ts`; component: `VoiceBars`;
+timing: `apps/web/src/lib/live-voice-turn.ts`.
 
 ## Scroll edge
 

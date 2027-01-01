@@ -6,12 +6,21 @@ import type { OpenDialog } from "@tangow/ui-web";
 import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { ignoreHeldKey } from "./ignore-held-key";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
 
-const BARS = ["a", "b", "c", "d", "e"];
+/** Each bar's height in the arch that stands in for the movement under reduced motion. */
+const ARCH = { a: "h-1.5", b: "h-2.25", c: "h-3", d: "h-2.25", e: "h-1.5" };
+const WAVE_BASE = 0.3;
+const WAVE_CREST = 0.3;
+const WAVE_SPREAD = 1.1;
+const WAVE_MS_PER_BAR = 200;
+/** In bars: the five it crosses, and enough on each side for it to come and go unseen. */
+const WAVE_LENGTH = 8;
+const WAVE_RISE_MS = 50;
+const WAVE_FALL_MS = 170;
 export const VOICE_PILL = "rk-voice-pill relative h-capsule gap-3 rounded-full p-0.5";
 export const VOICE_PILL_AVATAR = "*:bg-avatar-disc";
 const PILL_BUTTON =
@@ -172,7 +181,6 @@ export function VoiceControls({
   const closed = voice.phase === "opening" && !voice.resumed;
   return (
     <>
-      <VoiceArc shown={voice.arc} />
       {/* Once open, one width for every state, so that pausing or failing moves nothing. Listening
           gives back what only "Resume" needs before the name is cut. */}
       {closed ? null : (
@@ -215,7 +223,12 @@ export function VoiceControls({
               <VoiceBars
                 ready={voice.phase === "on"}
                 open={open}
-                clay={voice.speaking ? characterById(voice.bot?.avatarCharacter).shape : null}
+                thinking={voice.thinking}
+                clay={
+                  voice.speaking || voice.thinking
+                    ? characterById(voice.bot?.avatarCharacter).shape
+                    : null
+                }
                 levels={voice.levels}
               />
               <Button
@@ -257,58 +270,51 @@ export function VoiceControls({
   );
 }
 
-/** Every pill is drawn anew where it travels: one clock keeps their arcs at the same angle. */
-function keepAngle(arc: Element | null) {
-  for (const lap of arc?.getAnimations?.() ?? []) lap.startTime = 0;
-}
-
-const ARC = { pathLength: 100, strokeDasharray: "28 72", strokeDashoffset: 14 };
-
-function VoiceArc({ shown }: { shown: boolean }) {
-  return (
-    <svg
-      ref={keepAngle}
-      viewBox="0 0 34 34"
-      data-testid="voice-arc"
-      aria-hidden="true"
-      className={cn(
-        "rk-voice-arc pointer-events-none absolute start-px top-px size-8.5 fill-none stroke-2 motion-safe:transition-[opacity,visibility] motion-safe:duration-(--duration-arrive) motion-safe:ease-quiet",
-        !shown && "invisible opacity-0",
-      )}
-    >
-      <circle cx="17" cy="17" r="16" className="stroke-foreground/14" />
-      {/* A line of the glass's tone parts the arc from a head as dark, or as pale, as it is. */}
-      <circle cx="17" cy="17" r="15" className="stroke-card" {...ARC} />
-      <circle cx="17" cy="17" r="16" strokeLinecap="round" className="stroke-foreground" {...ARC} />
-    </svg>
-  );
+/** A low crest that goes from the microphone, past the last bar, to the bot's head, over and over. */
+function waveHeight(index: number, now: number) {
+  const crest = ((now / WAVE_MS_PER_BAR) % WAVE_LENGTH) - 2;
+  const fromMicrophone = 4 - index;
+  return WAVE_BASE + WAVE_CREST * Math.exp(-(((fromMicrophone - crest) / WAVE_SPREAD) ** 2));
 }
 
 function VoiceBars({
   ready,
   open,
+  thinking,
   clay,
   levels,
 }: {
   ready: boolean;
   open: boolean;
-  /** The bot's clay while its voice speaks: the bars are then its own. */
+  thinking: boolean;
+  /** The bot's clay while it thinks or its voice speaks: the bars are then its own. */
   clay: keyof typeof voiceClay | null;
   levels: LiveVoice["levels"];
 }) {
   const barsRef = useRef<HTMLSpanElement>(null);
+  const thinkingRef = useRef(thinking);
+  thinkingRef.current = thinking;
   const reducedMotion = usePrefersReducedMotion();
-  const moving = ready && (open || clay !== null) && !reducedMotion;
-  useEffect(() => {
+  const moving = ready && !reducedMotion;
+  useLayoutEffect(() => {
     if (!moving) return;
     const bars = [...(barsRef.current?.children ?? [])] as HTMLElement[];
-    let frame = requestAnimationFrame(function draw() {
+    // A pill drawn anew where it travels goes on with the wave, on the document's clock.
+    let wave = thinkingRef.current ? 1 : 0;
+    let drawnAt = performance.now();
+    let frame = 0;
+    function draw(now: number) {
       const heard = levels();
+      const target = thinkingRef.current && heard.length > 0 ? 1 : 0;
+      const pace = target > wave ? WAVE_RISE_MS : WAVE_FALL_MS;
+      wave += (target - wave) * (1 - Math.exp(-Math.max(0, now - drawnAt) / pace));
+      drawnAt = now;
       bars.forEach((bar, index) => {
-        bar.style.height = `${(heard[index] ?? 0) * 100}%`;
+        bar.style.height = `${Math.max(heard[index] ?? 0, wave * waveHeight(index, now)) * 100}%`;
       });
       frame = requestAnimationFrame(draw);
-    });
+    }
+    draw(drawnAt);
     return () => {
       cancelAnimationFrame(frame);
       for (const bar of bars) bar.style.height = "";
@@ -326,8 +332,14 @@ function VoiceBars({
       )}
       style={clay ? { color: `var(--voice-clay-${clay})` } : undefined}
     >
-      {BARS.map((bar) => (
-        <span key={bar} className="min-h-0.75 w-0.75 rounded-full bg-current" />
+      {Object.entries(ARCH).map(([bar, height]) => (
+        <span
+          key={bar}
+          className={cn(
+            "min-h-0.75 w-0.75 rounded-full bg-current",
+            reducedMotion && clay && height,
+          )}
+        />
       ))}
     </span>
   );
