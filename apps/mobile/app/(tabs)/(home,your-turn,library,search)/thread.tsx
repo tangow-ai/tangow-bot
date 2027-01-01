@@ -181,7 +181,6 @@ import type {
   MobileMe,
   MobileMessage,
   MobileSnapshot,
-  MobileSpaceNavigation,
   MobileThreadResponse,
 } from "../../../lib/api";
 import {
@@ -230,7 +229,6 @@ import {
   useThreadHeldByImageViewer,
 } from "../../../lib/image-viewer";
 import { userInitials } from "../../../lib/inbox";
-import { unreadConversationCount } from "../../../lib/inbox-spaces";
 import { useKeyboardSlide } from "../../../lib/keyboard-slide";
 import { saveLastBotId } from "../../../lib/last-bot";
 import {
@@ -242,7 +240,6 @@ import {
   dismissThreadNotifications,
   resumeLiveNotifications,
   setOpenNotificationThread,
-  syncAppBadge,
 } from "../../../lib/live-notifications";
 import { messageArrivalStaggerMs, useMessageArrivals } from "../../../lib/message-arrivals";
 import {
@@ -1253,16 +1250,12 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       }).catch(() => undefined);
     }
     void rpc("threads/markRead", groupId ? { groupId } : { botId: botId! }).then(
-      () => {
-        void rpc<MobileSpaceNavigation>("spaces/list")
-          .then((next) => syncAppBadge(unreadConversationCount(next.spaces)))
-          .catch(() => undefined);
-      },
+      () => inboxNow().loadBots(),
       () => {
         if (readVisibleTarget.current === target) readVisibleTarget.current = null;
       },
     );
-  }, [botId, groupId, navigation]);
+  }, [botId, groupId, inboxNow, navigation]);
 
   useEffect(() => {
     if (!notificationThreadId || AppState.currentState !== "active" || !navigation.isFocused())
@@ -1296,6 +1289,9 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       void refreshMentionBots();
       void refreshGroups();
       markReadIfVisible();
+      return () => {
+        readVisibleTarget.current = null;
+      };
     }, [threadSettled, markReadIfVisible, refreshMentionBots, refreshGroups]),
   );
 
@@ -1388,7 +1384,16 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               ) {
                 void refreshGroups();
               }
-              if (botWordsOf(event).length > 0) {
+              if (
+                botWordsOf(event).length > 0 ||
+                appended.some(
+                  (entry) =>
+                    entry.type === "bot.message.received" ||
+                    entry.type === "bot.message.sent" ||
+                    entry.type === "handoff" ||
+                    (groupId && entry.type === "user.message"),
+                )
+              ) {
                 readVisibleTarget.current = null;
                 markReadIfVisible();
               }
