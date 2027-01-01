@@ -12,6 +12,7 @@ import { ComputerModePicker } from "../components/computer-mode-picker";
 import { useSheetCancel } from "../components/sheet-cancel";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { openChat } from "../lib/tab-navigation";
@@ -45,7 +46,7 @@ export default function NewBot() {
         .then(() => rpc("onboarding/promptFocus", { botId: bot.id }))
         .catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not create bot"));
+      setError(failureText(err, t("Could not create bot")));
     } finally {
       setPending(false);
     }

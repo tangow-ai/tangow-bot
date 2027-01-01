@@ -40,6 +40,7 @@ import { spaceFoldKey } from "../../../lib/all-spaces";
 import type { MobileBot } from "../../../lib/api";
 import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../../../lib/api";
 import { mobileTokens, resolveMobileAppearance } from "../../../lib/appearance";
+import { failureText } from "../../../lib/failure-text";
 import { selectionHaptic } from "../../../lib/haptics";
 import { useI18n } from "../../../lib/i18n";
 import { userInitials } from "../../../lib/inbox";
@@ -53,7 +54,6 @@ import { native, useThemedStyles } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
 import { openMobileSpace } from "../../../lib/open-space";
 import { useProfilePhoto } from "../../../lib/profile-photo";
-import { serverMessage } from "../../../lib/server-error";
 import { sharedWithMe } from "../../../lib/shared-bot";
 import { openSheet } from "../../../lib/sheet";
 import { ringIndex, spaceToCommit } from "../../../lib/space-pager";
@@ -122,7 +122,7 @@ export default function Home() {
     try {
       await rpc("botSections/setDirectMessagesHidden", { hidden });
     } catch (reason) {
-      Alert.alert(reason instanceof Error ? reason.message : t("Could not update sections"));
+      Alert.alert(failureText(reason, t("Could not update sections")));
     }
     await loadBots();
   }
@@ -217,7 +217,7 @@ export default function Home() {
         .then(() => rpc("onboarding/promptFocus", { botId: bot.id }))
         .catch(() => undefined);
     } catch (err) {
-      setError(serverMessage(err) || t("Could not create bot"));
+      setError(failureText(err, t("Could not create bot")));
     } finally {
       creatingBotRef.current = false;
     }
