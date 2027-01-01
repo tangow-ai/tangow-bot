@@ -28,6 +28,7 @@ import {
   overlayBlur,
   scrollEdgeBlur,
   threadFade,
+  voiceClay,
   voiceLight,
 } from "./materials.js";
 
@@ -105,6 +106,9 @@ function renderMaterialLines(appearance: ResolvedAppearance): string[] {
       ([shape, tint]) => `  --voice-light-${shape}: ${tint[appearance]};`,
     ),
     `  --voice-light-blend: ${voiceLight.blend[appearance]};`,
+    ...Object.entries(voiceClay).map(
+      ([shape, clay]) => `  --voice-clay-${shape}: ${clay[appearance]};`,
+    ),
   ];
 }
 

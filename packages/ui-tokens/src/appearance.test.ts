@@ -14,6 +14,7 @@ import {
   resolveAppearancePreference,
   tokensForAppearance,
   UI_APPEARANCE_STORAGE_KEY,
+  voiceClay,
 } from "./index.js";
 import { cssVariableName, renderTokensCss } from "./render-css.js";
 
@@ -151,6 +152,38 @@ describe("composer placeholder contrast", () => {
     expect(contrastRatio(darkTokens.mutedForeground, darkTokens.surface)).toBeGreaterThanOrEqual(
       4.5,
     );
+  });
+});
+
+describe("voiceClay", () => {
+  const channels = (colour: string) =>
+    colour.startsWith("#")
+      ? [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16))
+      : colour.match(/[\d.]+/g)!.map(Number);
+  const over = (fill: string, ground: string) => {
+    const [red, green, blue, alpha = 1] = channels(fill);
+    const mixed = [red!, green!, blue!].map((channel, at) =>
+      Math.round(channel * alpha + channels(ground)[at]! * (1 - alpha))
+        .toString(16)
+        .padStart(2, "0"),
+    );
+    return `#${mixed.join("")}`;
+  };
+
+  // The ambient light where it is hardest: its darkest stop in light, its brightest in dark.
+  it.each([
+    ["light", "#e2e2e7"],
+    ["dark", "#36363c"],
+  ] as const)("reads at 3:1 on %s glass, whatever the bot", (theme, ambient) => {
+    const glass = [
+      over(materials.control.fill[theme], ambient),
+      over(materials.list.fill[theme], ambient),
+      tokensForAppearance(theme).card,
+    ];
+    for (const [shape, clay] of Object.entries(voiceClay)) {
+      for (const ground of glass)
+        expect(contrastRatio(clay[theme], ground), `${shape} on ${ground}`).toBeGreaterThan(3);
+    }
   });
 });
 

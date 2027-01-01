@@ -81,7 +81,16 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     const renewLive = () => markLive(new Date(Date.now() + LIVE_VOICE_SIGNAL_TIMEOUT_MS));
 
     const controller = new AbortController();
-    const { accept, isWorking } = bind(actor, bot.id, bot.thread.id, controller.signal, failed);
+    const { accept, isWorking } = bind(
+      actor,
+      bot.id,
+      bot.thread.id,
+      controller.signal,
+      failed,
+      (working) => {
+        if (!controller.signal.aborted) output.enqueue({ type: "working", working });
+      },
+    );
     let session: LiveVoiceSession | undefined;
     let opening: NodeJS.Timeout;
     let idle: NodeJS.Timeout;
@@ -143,6 +152,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       resetIdle();
       for await (const event of session.events) {
         if (controller.signal.aborted || event.type === "ended") break;
+        if (event.type === "speech") output.enqueue({ type: "heard" });
         if (event.type === "speech" || event.type === "turn") resetIdle();
         await accept(event, session);
       }

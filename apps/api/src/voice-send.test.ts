@@ -217,7 +217,13 @@ async function conversation(
     },
     { provider: "scripted" },
   );
-  await stream.getReader().read();
+  const reader = stream.getReader();
+  await reader.read();
+  const told: boolean[] = [];
+  void (async () => {
+    for (let next = await reader.read(); !next.done; next = await reader.read())
+      if (next.value.type === "working") told.push(next.value.working);
+  })();
   function request(id: string, text = "Check my list", turnId = id) {
     push({ type: "speech" });
     push({ type: "request", id, turnId, text });
@@ -298,6 +304,7 @@ async function conversation(
   }
   return {
     working,
+    told,
     follows: () => follows,
     events: deps.events,
     jobs: deps.jobs,
@@ -418,11 +425,12 @@ it("takes the next sentence as the answer to the question the voice just asked",
 
 it("speaks the result of a run whose card was answered on the screen before the person spoke", async () => {
   const data = await conversation();
-  const { request, sent, ask, replied, answers, events, owner, prisma } = data;
+  const { request, sent, ask, replied, answers, events, owner, prisma, told } = data;
   request("list");
   const run = await sent();
   await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
   await vi.waitFor(() => expect(answers).toHaveLength(1));
+  expect(told, "it works, then waits for the person").toEqual([true, false]);
   replied("Which day?");
   const lease = { leaseOwner: "worker", leaseFence: 1 };
   await prisma.run.update({ where: { id: run.id }, data: { ...lease, status: "running" } });
@@ -1759,7 +1767,7 @@ it("answers a request that joined a run whose last answer is still being given",
     if (input.text === "Also tomorrow") await accepted.promise;
     return result;
   };
-  const { request, sent, working, finish, answers } = await conversation(
+  const { request, sent, working, told, finish, answers } = await conversation(
     undefined,
     send,
     spoken.promise,
@@ -1775,6 +1783,7 @@ it("answers a request that joined a run whose last answer is still being given",
   expect(working()).toBe(true);
   spoken.resolve();
   await vi.waitFor(() => expect(working()).toBe(false));
+  await vi.waitFor(() => expect(told, "once each, whatever the messages").toEqual([true, false]));
 });
 
 it("announces takeover once and stops counting it as work", async () => {
