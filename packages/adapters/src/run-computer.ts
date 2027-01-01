@@ -32,10 +32,10 @@ type RunComputerState =
   | { phase: "released" };
 
 /**
- * A run's hold on its bot's computer: the execution lease, then the machine. `start` and `use`
- * take both once, however many calls race for them, and a failure lets both go so a later call
- * can retry. `use` also waits out a start or a suspend someone else is running. `release` waits
- * out a take in flight, then lets go for good.
+ * A run's hold on its bot's computer: the execution lease, then the machine. `use` takes both
+ * once, however many calls race for them, waiting out a start or a suspend someone else is
+ * running, and a failure lets both go so a later call can retry. `release` waits out a take in
+ * flight, then lets go for good.
  */
 export function createRunComputer(
   deps: Parameters<typeof provisionComputer>[0],
@@ -87,17 +87,13 @@ export function createRunComputer(
     return computer;
   }
 
-  async function take(
-    acquiring: Acquiring,
-    context: AdapterContext,
-    waitOutTransition: boolean,
-  ): Promise<ComputerRef> {
+  async function take(acquiring: Acquiring, context: AdapterContext): Promise<ComputerRef> {
     try {
       try {
         return await provision(acquiring, context);
       } catch (error) {
         const transient = error instanceof ComputerBusyError && error.reason === "transition";
-        if (!waitOutTransition || !transient) throw error;
+        if (!transient) throw error;
         await waitOutComputerTransition(deps.prisma, run.computerId, context.signal);
         return await provision(acquiring, context);
       }
@@ -109,7 +105,7 @@ export function createRunComputer(
     }
   }
 
-  function acquire(context: AdapterContext, waitOutTransition: boolean): Promise<ComputerRef> {
+  function use(context: AdapterContext): Promise<ComputerRef> {
     if (state.phase === "ready") {
       context.screenLeaseId = state.context.screenLeaseId;
       state.context = context;
@@ -122,7 +118,7 @@ export function createRunComputer(
     const acquiring: Acquiring = {
       phase: "acquiring",
       lease: state.lease,
-      ready: Promise.resolve().then(() => take(acquiring, context, waitOutTransition)),
+      ready: Promise.resolve().then(() => take(acquiring, context)),
     };
     state = acquiring;
     return acquiring.ready;
@@ -134,8 +130,7 @@ export function createRunComputer(
       if (state.phase !== "idle" || state.lease) return;
       state = { phase: "idle", lease: await acquireLease() };
     },
-    start: (context: AdapterContext) => acquire(context, false),
-    use: (context: AdapterContext) => acquire(context, true),
+    use,
     current(): ComputerRef | null {
       return state.phase === "ready" ? state.computer : null;
     },

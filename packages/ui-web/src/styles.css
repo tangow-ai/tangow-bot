@@ -524,11 +524,6 @@
     animation: rk-stop-flow var(--duration-flow) linear infinite;
   }
 
-  /* The arc around the bot's head in the voice's pill: one lap per `--duration-flow` too. */
-  .rk-voice-arc {
-    animation: rk-stop-flow var(--duration-flow) linear infinite;
-  }
-
   .rk-shimmer {
     animation: bui-shimmer-text 1.4s linear infinite;
     background-image: linear-gradient(
@@ -562,8 +557,7 @@
   .animate-swap,
   .animate-ring-in,
   .animate-room-in,
-  .rk-task-ring,
-  .rk-voice-arc {
+  .rk-task-ring {
     animation: none;
   }
 

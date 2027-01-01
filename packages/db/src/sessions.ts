@@ -6,6 +6,7 @@ import type {
   EntryId,
   FactualRunRecap,
   MessageBlock,
+  ReplyQuestion,
   RunOutcome,
   SessionEntry,
   SessionEntryOf,
@@ -429,6 +430,8 @@ export function blocksOf(entry: { payload: Prisma.JsonValue } | null | undefined
 /** One message a run sent: the text blocks it appended together, so their seqs follow each other. */
 export type RunMessage = {
   id: EntryId;
+  /** The last block's. */
+  seq: number;
   blocks: MessageBlock[];
   midTurn: boolean;
   toPerson: boolean;
@@ -449,7 +452,7 @@ export async function runMessages(
     orderBy: { seq: "asc" },
     select: { id: true, seq: true, payload: true },
   });
-  const messages: Array<RunMessage & { seq: number }> = [];
+  const messages: RunMessage[] = [];
   for (const entry of said) {
     const { midTurn = false, toPerson = false } = entry.payload as {
       midTurn?: boolean;
@@ -475,7 +478,7 @@ export async function runMessages(
       });
     }
   }
-  return messages.map(({ seq, ...message }) => message);
+  return messages;
 }
 
 /** The seq of the thread's newest feed event, which a realtime notify names. */
@@ -577,7 +580,14 @@ export function runBlockBodies(
 /** The first entry takes the message's id, so whatever points at the message points at the entry. */
 export async function appendRunBlocksInTransaction(
   tx: Prisma.TransactionClient,
-  message: { id: string; runId: string; botId: string; toPerson?: true; midTurn?: true },
+  message: {
+    id: string;
+    runId: string;
+    botId: string;
+    toPerson?: true;
+    midTurn?: true;
+    yourTurn?: ReplyQuestion;
+  },
   blocks: readonly MessageBlock[],
   append: typeof appendSessionEntryInTransaction = appendSessionEntryInTransaction,
 ): Promise<boolean> {
@@ -591,6 +601,9 @@ export async function appendRunBlocksInTransaction(
     await append(tx, {
       ...body,
       ...(index === 0 ? { id: message.id as EntryId } : {}),
+      ...(index === 0 && body.type === "assistant.text" && message.yourTurn
+        ? { payload: { ...body.payload, yourTurn: message.yourTurn } }
+        : {}),
       sessionId: run.sessionId as SessionId,
       botId: message.botId,
       runId: message.runId,

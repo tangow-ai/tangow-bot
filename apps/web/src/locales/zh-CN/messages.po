@@ -816,6 +816,7 @@ msgstr ""
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
 #: src/pages/shell/library.tsx:515
 #: src/pages/shell/use-thread-send.ts:297
+#: src/pages/shell/your-turn-reply.tsx:53
 msgid "Argh, your message didn't send"
 msgstr "哎呀，这条消息没发出去"
 
@@ -1843,6 +1844,7 @@ msgid "Could not read this file"
 msgstr "无法读取此文件"
 
 #: src/pages/ScratchpadSection.tsx:103
+#: src/pages/shell/your-turn-reply.tsx:53
 msgid "Could not remove"
 msgstr "无法移除"
 
@@ -3574,7 +3576,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "没有仍在运行的任务"
 
-#: src/pages/shell/your-turn.tsx:209
+#: src/pages/shell/your-turn.tsx:247
 msgid "Nothing on your plate."
 msgstr "手头没事儿。"
 
@@ -4030,6 +4032,7 @@ msgstr "重新加载"
 #: src/pages/bot-page/RoutineTriggers.tsx:301
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:173
+#: src/pages/shell/your-turn-reply.tsx:166
 #: src/pages/SpaceGeneralSettings.tsx:244
 msgid "Remove"
 msgstr "移除"
@@ -4114,6 +4117,8 @@ msgstr ""
 #: src/pages/shell/message-actions-sheet.tsx:70
 #: src/pages/shell/message-hover-actions.tsx:63
 #: src/pages/shell/message-hover-actions.tsx:162
+#: src/pages/shell/your-turn-reply.tsx:114
+#: src/pages/shell/your-turn-reply.tsx:116
 msgid "Reply"
 msgstr "回复"
 
@@ -4217,6 +4222,7 @@ msgstr ""
 #: src/pages/shell/library.tsx:366
 #: src/pages/shell/library.tsx:400
 #: src/pages/shell/widget-block.tsx:61
+#: src/pages/shell/your-turn-reply.tsx:141
 msgid "Retry"
 msgstr "重试"
 
@@ -4448,6 +4454,7 @@ msgstr ""
 #: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:330
 #: src/pages/shell/composer.tsx:534
+#: src/pages/shell/your-turn-reply.tsx:111
 msgid "Send"
 msgstr "发送"
 
@@ -4469,6 +4476,7 @@ msgstr "发送重置链接"
 
 #: src/components/AskCard.tsx:403
 #: src/components/DraftCard.tsx:330
+#: src/pages/shell/your-turn-reply.tsx:127
 msgid "Sending…"
 msgstr "正在发送…"
 
@@ -5339,7 +5347,7 @@ msgid "Your default"
 msgstr "你的默认模型"
 
 #: src/pages/shell/sidebar-rail.tsx:98
-#: src/pages/shell/your-turn.tsx:192
+#: src/pages/shell/your-turn.tsx:230
 msgid "Your turn"
 msgstr ""
 

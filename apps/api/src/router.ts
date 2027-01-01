@@ -179,6 +179,7 @@ import {
   IsolationError,
   issueMessagingLinkCode,
   listPendingForSpaces,
+  listReplyRequests,
   listSpaceMembers,
   lockGroupForPerson,
   markHomeWidgetShown,
@@ -199,6 +200,7 @@ import {
   removeHomeWidget,
   removeSpaceMember,
   renewSpaceDeletionClaim,
+  resolveReplyRequest,
   revokeSpaceInvitation,
   SharedGroupHistoryError,
   SPACE_DELETION_CLAIM_TIMEOUT_MS,
@@ -299,6 +301,7 @@ import {
   enqueueLinkPreview,
   groupSendBots,
   OUTLIVES_STOP,
+  questionReply,
   reactToThreadMessage,
   readSessionEntries,
   resolveThreadTarget,
@@ -2219,6 +2222,18 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         await wakeAnsweredRun(deps, input.runId);
         return { ok: true as const };
       }),
+      dismissQuestion: authed.threads.dismissQuestion.handler(async ({ context, input }) => {
+        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        await deps.prisma.$transaction((tx) =>
+          resolveReplyRequest(
+            tx,
+            input.entryId,
+            { threadId: target.threadId, userId: context.actor.userId },
+            "dismissed",
+          ),
+        );
+        return { ok: true as const };
+      }),
       markRead: authed.threads.markRead.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         await setThreadUnreadState(deps.prisma, context.actor, target, false);
@@ -2292,7 +2307,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         // A shared bot's computer starts for its runs or its owner.
         if (memberId) throw new ORPCError("FORBIDDEN");
-        const ctx = computerContext(context.actor, bot.id, "boot");
         const manualRunId = `boot:${randomUUID()}`;
         let lease: ComputerExecutionLease | null;
         try {
@@ -2308,11 +2322,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           throw error;
         }
         try {
-          await provisionComputer(deps, bot.computer.id, {
-            ...ctx,
-            screenLeaseId: screenLeaseIdForRun(lease, manualRunId),
-          });
-          scheduleComputerSleep(deps.jobs, bot.computer.id);
+          const screenLeaseId = screenLeaseIdForRun(lease, manualRunId);
+          await bootComputer(deps, context.actor, bot.id, bot.computer.id, screenLeaseId);
         } catch (error) {
           if (error instanceof ComputerBusyError) {
             throw new ORPCError("CONFLICT", { message: "Computer is busy" });
@@ -5303,6 +5314,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           ),
           voice,
         );
+        void wakeComputer(deps, context.actor, input.botId);
         return stream.values();
       }),
       relay: authed.voice.relay.handler(async ({ context, input }) => {
@@ -5495,6 +5507,7 @@ async function spaceNavigationDto(
     contentBots,
     contentGroups,
     pending,
+    replyRequests,
   ] = await Promise.all([
     repos.listBots(actor),
     groupRepos.listGroups(actor),
@@ -5516,6 +5529,7 @@ async function spaceNavigationDto(
       distinct: ["spaceId"],
     }),
     listPendingForSpaces(deps.prisma, actor.userId, spaceIds),
+    listReplyRequests(deps.prisma, actor.userId, spaceIds),
   ]);
   const spacesWithContent = new Set([
     ...contentBots.map((row) => row.spaceId),
@@ -5594,6 +5608,7 @@ async function spaceNavigationDto(
           hidden: membership.directMessagesHidden,
         },
         pending: pending.get(membership.spaceId) ?? [],
+        replyRequests: replyRequests.get(membership.spaceId),
       };
     }),
   };
@@ -5764,7 +5779,7 @@ export async function sendVoiceMessage(
     return await sendMessage(deps, actor, {
       ...input,
       voice: true,
-      refuseWhileWaiting: { answering },
+      refuseWhileWaiting: true,
     });
   } catch (error) {
     if (!(error instanceof VoiceInputRequired)) throw error;
@@ -5804,17 +5819,25 @@ async function wakeAnsweredRun(deps: RouterDeps, runId: string) {
 async function sendMessage(
   deps: RouterDeps,
   actor: Actor,
-  input: Parameters<typeof sendThreadMessage>[3] & { botId?: string; groupId?: string },
+  input: Omit<Parameters<typeof sendThreadMessage>[3], "answering"> & {
+    botId?: string;
+    groupId?: string;
+    replyRequestId?: string;
+  },
 ) {
   const target = await resolveThreadTarget(deps.prisma, actor, input);
+  const { replyRequestId } = input;
+  const send = replyRequestId
+    ? { ...input, answering: await questionReply(deps.prisma, actor, target, replyRequestId) }
+    : input;
   const bots =
-    target.kind === "bot" ? [target.bot] : await groupSendBots(deps.prisma, actor, target, input);
+    target.kind === "bot" ? [target.bot] : await groupSendBots(deps.prisma, actor, target, send);
   const setups = await Promise.all(bots.map((bot) => modelSetup(deps, actor, bot)));
   const issue = await agentModelIssue({ ...deps, secretStore: deps.secrets }, actor, setups);
   if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
   if (target.kind === "bot")
     await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
-  const sent = await sendThreadMessage(deps, actor, target, input).catch((error: unknown) => {
+  const sent = await sendThreadMessage(deps, actor, target, send).catch((error: unknown) => {
     // A replaced draft's recipients the server refused: the reply goes back to the composer.
     if (error instanceof InvalidAnswerError) {
       throw new ORPCError("BAD_REQUEST", { message: error.message });
@@ -5909,6 +5932,34 @@ async function computerBot(deps: RouterDeps, actor: Actor, botId: string) {
   const shared = await sharedBotThread(deps.prisma, actor, botId);
   if (!shared) throw new IsolationError();
   return { bot: { ...shared.bot, thread: shared.thread }, memberId: actor.userId };
+}
+
+async function bootComputer(
+  deps: RouterDeps,
+  actor: Actor,
+  botId: string,
+  computerId: string,
+  screenLeaseId?: string,
+) {
+  const context = { ...computerContext(actor, botId, "boot"), screenLeaseId };
+  await provisionComputer(deps, computerId, context);
+  scheduleComputerSleep(deps.jobs, computerId);
+}
+
+/**
+ * Wakes the bot's computer while the person talks, so their first request finds it running. It
+ * takes no execution lease: a run of the bot would be refused its own instead of waiting.
+ */
+async function wakeComputer(deps: RouterDeps, actor: Actor, botId: string) {
+  try {
+    const { computer } = await createRepos(deps.prisma).getBot(actor, botId);
+    if (!computer) return;
+    if (computer.state === "running" && computer.providerRef)
+      return scheduleComputerSleep(deps.jobs, computer.id);
+    await bootComputer(deps, actor, botId, computer.id);
+  } catch (error) {
+    getLogger().warn("computer could not wake for live voice", { error, botId });
+  }
 }
 
 /**

@@ -23,13 +23,19 @@ import { formatThreadTime } from "../lib/inbox";
 import { native, useThemedStyles } from "../lib/native";
 import { sharedWithMe } from "../lib/shared-bot";
 import { nativeTextStyle } from "../lib/typography";
-import type { Answered, Phase } from "../lib/your-turn-feed";
-import { answerYourTurn, visibleItems } from "../lib/your-turn-feed";
+import type { Answered, CardItem, Phase } from "../lib/your-turn-feed";
+import {
+  answerYourTurn,
+  dismissYourTurn,
+  replyYourTurn,
+  visibleItems,
+} from "../lib/your-turn-feed";
 import { ApprovalCard } from "./approval-card";
 import { BotAvatar } from "./bot-avatar";
 import type { MessageActionProps } from "./message-actions-sheet";
 import { NativeSymbol } from "./native-symbol";
 import { QuestionCard } from "./question-card";
+import { ReplyCard, ReplyReceipt } from "./reply-card";
 import { SecretAskBlock } from "./secret-ask-block";
 
 type AskCard = Extract<MessageBlock, { kind: "ask" }>;
@@ -76,8 +82,8 @@ export function YourTurnFeed({
   // Cards answered here, kept with their receipt even once the server stops listing them, then
   // folding, then gone (and forgotten once the server stops listing them).
   const [done, setDone] = useState<ReadonlyMap<string, Answered>>(new Map());
-  const setPhase = useCallback((item: YourTurnItem, phase: Phase) => {
-    setDone((current) => new Map(current).set(item.entryId, { item, phase }));
+  const setPhase = useCallback((item: YourTurnItem, phase: Phase, reply?: string) => {
+    setDone((current) => new Map(current).set(item.entryId, { item, phase, reply }));
   }, []);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
@@ -97,7 +103,33 @@ export function YourTurnFeed({
 
   const visible = useMemo(() => visibleItems(items, done), [items, done]);
 
-  async function answer(item: YourTurnItem, question: boolean, text: string, edits?: CardEdits) {
+  function settle(item: YourTurnItem, settleMs: number, reply?: string) {
+    setPhase(item, "answered", reply);
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      setPhase(item, "folding", reply);
+    }, settleMs + READ_MS);
+    timers.current.add(timer);
+    onAnswered();
+  }
+
+  async function reply(item: YourTurnItem, text: string) {
+    try {
+      await replyYourTurn(item, text);
+    } catch (error) {
+      onAnswered();
+      throw error;
+    }
+    settle(item, CHAT_MOTION.decisionCollapseMs, text);
+  }
+
+  async function dismiss(item: YourTurnItem) {
+    await dismissYourTurn(item);
+    setPhase(item, "folding");
+    onAnswered();
+  }
+
+  async function answer(item: CardItem, question: boolean, text: string, edits?: CardEdits) {
     try {
       await answerYourTurn(item, text, edits);
     } catch (error) {
@@ -117,14 +149,7 @@ export function YourTurnFeed({
             ...(isSecretAskBlock(item.card) ? {} : { answer: text }),
           },
         };
-    setPhase(answered, "answered");
-    const settle = question ? motion.fill + motion.flight : CHAT_MOTION.decisionCollapseMs;
-    const timer = setTimeout(() => {
-      timers.current.delete(timer);
-      setPhase(answered, "folding");
-    }, settle + READ_MS);
-    timers.current.add(timer);
-    onAnswered();
+    settle(answered, question ? motion.fill + motion.flight : CHAT_MOTION.decisionCollapseMs);
   }
 
   const showSpace = spaces.length > 1;
@@ -144,8 +169,9 @@ export function YourTurnFeed({
       {visible.length === 0
         ? empty
         : visible.map((item) => {
-            const question = questionCardOf([item.card as AskCard]);
-            const folding = done.get(item.entryId)?.phase === "folding";
+            const question = "card" in item ? questionCardOf([item.card as AskCard]) : null;
+            const settled = done.get(item.entryId);
+            const folding = settled?.phase === "folding";
             return (
               <FoldRow
                 key={item.entryId}
@@ -154,14 +180,25 @@ export function YourTurnFeed({
                 onFolded={() => setPhase(item, "gone")}
               >
                 <ItemContext item={item} showSpace={showSpace} onOpen={() => onOpen(item)} />
-                <ItemCard
-                  item={item}
-                  question={question}
-                  spaces={spaces}
-                  canAnswer={!folding}
-                  viewerUserId={viewerUserId}
-                  onAnswer={(text, edits) => answer(item, Boolean(question), text, edits)}
-                />
+                {"card" in item ? (
+                  <ItemCard
+                    item={item}
+                    question={question}
+                    spaces={spaces}
+                    canAnswer={!folding}
+                    viewerUserId={viewerUserId}
+                    onAnswer={(text, edits) => answer(item, Boolean(question), text, edits)}
+                  />
+                ) : settled?.reply ? (
+                  <ReplyReceipt question={item.request.question} reply={settled.reply} />
+                ) : (
+                  <ReplyCard
+                    request={item.request}
+                    disabled={Boolean(settled)}
+                    onSend={(text) => reply(item, text)}
+                    onRemove={() => dismiss(item)}
+                  />
+                )}
               </FoldRow>
             );
           })}
@@ -280,7 +317,7 @@ function ItemCard({
   viewerUserId,
   onAnswer,
 }: {
-  item: YourTurnItem;
+  item: CardItem;
   question: ReturnType<typeof questionCardOf>;
   spaces: readonly MobileSpace[];
   canAnswer: boolean;
