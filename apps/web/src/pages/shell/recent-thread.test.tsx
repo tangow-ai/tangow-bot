@@ -59,6 +59,7 @@ const server = vi.hoisted(() => ({
   voiceStatus: vi.fn(),
   openVoice: vi.fn(),
   answers: {} as Record<string, (input: never) => unknown>,
+  widgetLibrary: vi.fn(),
 }));
 vi.mock("../../lib/live-voice", () => ({ openLiveVoice: server.openVoice }));
 vi.mock("../../lib/auth", () => ({

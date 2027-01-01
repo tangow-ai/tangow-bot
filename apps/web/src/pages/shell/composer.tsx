@@ -109,7 +109,7 @@ export const Composer = memo(function Composer({
   voiceOn?: boolean;
   /** Takes focus back once the voice ends: on the disc, or on the message field when it is not there. */
   composerFocusRef?: Ref<Pick<HTMLElement, "focus">>;
-  replyTarget?: MessageItem | null;
+  replyTarget?: ReplyTarget | null;
   replyTargetName?: string;
   onClearReply?: () => void;
   rewindTarget?: MessageItem | null;
@@ -145,6 +145,17 @@ export const Composer = memo(function Composer({
   useImperativeHandle(composerFocusRef, () => ({
     focus: () => (voiceDiscRef.current ?? textareaRef.current)?.focus(),
   }));
+  useImperativeHandle(
+    ref,
+    () => ({
+      text: () => textareaRef.current?.value ?? "",
+      prefill(text: string) {
+        if (text) setDraft((current) => (current ? `${current}\n${text}` : text));
+        textareaRef.current?.focus();
+      },
+    }),
+    [],
+  );
   const mirrorRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const segments = composerSegments(draft, selectedMentions, selectedSkill);

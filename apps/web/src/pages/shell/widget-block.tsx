@@ -198,7 +198,8 @@ export function WidgetDialog({
         ref={popup}
         initialFocus={popup}
         showCloseButton={false}
-        className="flex h-[92dvh] w-[94vw] flex-col overflow-hidden p-2 sm:max-w-none"
+        variant={home ? "window" : "dialog"}
+        className="flex h-[92dvh] w-[94vw] flex-col gap-4 overflow-hidden p-2 sm:max-w-none"
       >
         <div className="flex items-center justify-between gap-2 px-2">
           <div className="min-w-0">

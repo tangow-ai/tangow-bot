@@ -541,25 +541,18 @@ export function formatCompactionTranscript(
   entries: readonly SessionEntry[],
 ): string {
   // Live inference also receives peer messages, recaps and helper reports in the user role.
-  const personMessages = new Set<string>(
-    entries.flatMap((entry) =>
-      entry.type === "user.message" &&
-      (entry.payload.source === "app" ||
-        entry.payload.source === "card" ||
-        entry.payload.source === "channel") &&
-      // The first task of a newly created bot is recorded as an app message from its creator bot.
-      !entry.payload.clientNonce?.startsWith("spawn:")
-        ? [entry.id]
-        : [],
-    ),
-  );
-  const voiceReplies = new Set<string>(
-    entries.flatMap((entry) => (entry.type === "bot.text" && entry.payload.voice ? entry.id : [])),
-  );
-  const speaker = (id = "") =>
-    personMessages.has(id) ? "user" : voiceReplies.has(id) ? "voice" : "bot";
+  const speakers = new Map<string, string>();
+  for (const entry of entries) {
+    if (entry.type === "bot.text" && entry.payload.voice) speakers.set(entry.id, "voice");
+    if (entry.type !== "user.message") continue;
+    const { agent, source, clientNonce } = entry.payload;
+    if (agent) speakers.set(entry.id, "agent");
+    // A bot's first task can be an app message from the bot that created it.
+    else if (["app", "card", "channel"].includes(source) && !clientNonce?.startsWith("spawn:"))
+      speakers.set(entry.id, "user");
+  }
   return turns
-    .map((turn) => `${speaker(turn.id)}: ${turn.content}`)
+    .map((turn) => `${speakers.get(turn.id ?? "") ?? "bot"}: ${turn.content}`)
     .join("\n\n")
     .slice(0, MAX_TRANSCRIPT_CHARS);
 }

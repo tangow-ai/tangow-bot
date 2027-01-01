@@ -45,7 +45,12 @@ const REPLAY_OUTPUT_MAX_CHARS = 2000;
 const REPLAY_TURN_OUTPUT_MAX_CHARS = 16_000;
 const REPLY_TARGET_MAX_CHARS = 20_000;
 
-type ReplyTarget = { voice?: true; role: "user" | "bot" | "voice"; blocks: MessageBlock[] };
+type ReplyTarget = {
+  voice?: true;
+  agent?: { name: string };
+  role: "user" | "bot" | "voice";
+  blocks: MessageBlock[];
+};
 
 /**
  * The history a bot reads, from a session's tail as `SessionLog.readTail` returns it. A leading
@@ -427,9 +432,20 @@ function replyTargets(
   }
   const targets = new Map<string, ReplyTarget>();
   for (const entry of chain) {
-    if (entry.type === "user.message" || entry.type === "bot.text") {
-      const role = entry.type === "user.message" ? "user" : entry.payload.voice ? "voice" : "bot";
-      targets.set(entry.id, { role, voice: entry.payload.voice, blocks: entry.payload.blocks });
+    if (
+      entry.type === "user.message" ||
+      entry.type === "bot.text" ||
+      (entry.type === "assistant.text" &&
+        entry.payload.blocks.some((block) => block.kind === "widget" && block.homeWidgetId))
+    ) {
+      const voice = entry.type === "assistant.text" ? undefined : entry.payload.voice;
+      const role = entry.type === "user.message" ? "user" : voice ? "voice" : "bot";
+      targets.set(entry.id, {
+        role,
+        voice,
+        blocks: entry.payload.blocks,
+        agent: entry.type === "user.message" ? entry.payload.agent : undefined,
+      });
       continue;
     }
     if (entry.runId === undefined) continue;

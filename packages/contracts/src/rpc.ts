@@ -248,6 +248,33 @@ export const LiveVoiceRelayInputSchema = z.strictObject({
   messages: z.array(z.string()),
 });
 export type LiveVoiceRelayInput = z.infer<typeof LiveVoiceRelayInputSchema>;
+// Keep the recursive drawing schema out of the router's generated declaration.
+const homeWidgetFrames: z.ZodType<HomeWidgetFrame[]> = z.array(HomeWidgetFrame);
+
+const widgetPrimaryBot = z
+  .object({
+    botId: Id,
+    spaceId: Id,
+    threadId: Id,
+    avatarCharacter: z.string().nullable(),
+  })
+  .nullable()
+  .optional();
+// The group a widget belongs to, which a tap opens instead of a bot's chat.
+const widgetGroup = z.object({ groupId: Id, spaceId: Id }).nullable().optional();
+
+const widgetTarget = z.union([
+  z.object({ botId: Id, spaceId: Id }),
+  z.object({ groupId: Id, spaceId: Id }),
+]);
+const widgetDrawing = z
+  .object({
+    artifactId: Id,
+    messageId: Id,
+    createdAt: IsoDate,
+    editable: z.boolean(),
+  })
+  .and(widgetTarget);
 
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.

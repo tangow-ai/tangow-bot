@@ -151,7 +151,9 @@ function messagesOf(entries: readonly ThreadEntry[], clean: (value: string) => s
     if (!full && attachments.length === 0) return [];
     return {
       id: entry.id,
-      from: authorOf(entry),
+      ...(entry.type === "user.message" && entry.payload.agent
+        ? { from: "agent", name: clean(entry.payload.agent.name) }
+        : { from: authorOf(entry) }),
       text: full,
       ...(attachments.length > 0 ? { attachments } : {}),
       at: entry.ts,

@@ -407,7 +407,8 @@ export const messages = z.object({
   messages: z.array(
     z.object({
       id,
-      from: z.enum(["user", "bot", "voice"]),
+      from: z.enum(["user", "bot", "voice", "agent"]),
+      name: z.string().optional(),
       text: z.string(),
       attachments: z.array(z.string()).optional(),
       at: z.string(),

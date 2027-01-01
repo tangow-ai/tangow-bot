@@ -18,6 +18,7 @@ import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
+import { useHomeWidgets } from "./shell/home-widgets";
 import { conversationAway, PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
 import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
@@ -51,6 +52,7 @@ import { useVoice } from "./shell/use-voice";
 import { useVoiceLine } from "./shell/use-voice-line";
 import { DetachedVoicePill } from "./shell/voice-pill";
 import { VoicePillTravel } from "./shell/voice-pill-travel";
+import { OpenHomeWidget } from "./shell/widget-block";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
 import { usePrimaryShortcut } from "./use-primary-shortcut";
 
@@ -458,6 +460,7 @@ export function ShellPage() {
 
         {library.open ? (
           <LibraryPage
+            widgets={widgets}
             spaces={roster.spaces}
             userId={userId}
             openSpaceChat={sidebar.openSpaceChat}
@@ -635,5 +638,12 @@ export function ShellPage() {
     </div>
   );
 
-  return <DialogCompanion value={dialogs.companion}>{shell}</DialogCompanion>;
+  return (
+    <DialogCompanion value={dialogs.companion}>
+      <OpenHomeWidget.Provider value={widgets.open}>
+        {shell}
+        {widgets.viewer}
+      </OpenHomeWidget.Provider>
+    </DialogCompanion>
+  );
 }

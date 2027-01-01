@@ -14,6 +14,36 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:45
+msgid "Read your memory"
+msgstr "读取你的记忆"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:46
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "你在所有空间中的记忆和你与自己机器人的对话。"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:50
+msgid "Talk to your primary bot"
+msgstr "与你的主 Bot 对话"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:52
+msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+msgstr "它会使用你所有空间中的应用和 Bot 执行操作。你始终允许的操作无需再次询问。"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:56
+msgid "Configure {spaceName}"
+msgstr "配置 {spaceName}"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:58
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "查看、创建和修改你在此空间中的机器人、频道、例程和技能。"
+
+#. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "待办清单黑带选手。"
@@ -168,12 +198,12 @@ msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, other {# 个版本}}"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:71
+#: src/pages/shell/use-composer-draft.ts:83
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
 msgstr "{0}（最多 {ATTACHMENT_MAX_COUNT} 个附件）"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:75
+#: src/pages/shell/use-composer-draft.ts:87
 msgid "{0} (over 10 MiB)"
 msgstr "{0}（超过 10 MiB）"
 
@@ -303,8 +333,8 @@ msgstr "共 {total} 个，已开启 {enabled} 个"
 msgid "{failures, plural, one {# failure since {since}} other {# failures since {since}}}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:417
-#: src/pages/shell/thread-row.tsx:433
+#: src/pages/shell/message-view.tsx:427
+#: src/pages/shell/thread-row.tsx:447
 msgid "{from} handed the thread to {to}"
 msgstr ""
 
@@ -375,7 +405,7 @@ msgid "{what} · paused"
 msgstr "{what} · 已暂停"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:496
+#: src/pages/shell/transcript.tsx:497
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 正在工作"
 
@@ -423,11 +453,11 @@ msgstr ""
 msgid "About you"
 msgstr "关于你"
 
-#: src/pages/OAuthConsent.tsx:130
+#: src/pages/OAuthConsent.tsx:126
 msgid "Access goes to {host}"
 msgstr "访问权限将发送至 {host}"
 
-#: src/pages/OAuthConsent.tsx:132
+#: src/pages/OAuthConsent.tsx:128
 msgid "Access goes to an app on this computer"
 msgstr "访问权限将发送至此电脑上的应用"
 
@@ -439,7 +469,7 @@ msgid "Access token"
 msgstr "访问令牌"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:359
+#: src/pages/Shell.tsx:374
 msgid "Account"
 msgstr "账户"
 
@@ -585,14 +615,14 @@ msgstr "全部"
 msgid "All integrations"
 msgstr "所有集成"
 
-#: src/pages/shell/library.tsx:290
-#: src/pages/shell/library.tsx:350
+#: src/pages/shell/library.tsx:273
+#: src/pages/shell/library.tsx:338
 #: src/pages/shell/space-switcher.tsx:44
 #: src/pages/shell/space-switcher.tsx:70
 msgid "All spaces"
 msgstr "所有空间"
 
-#: src/pages/OAuthConsent.tsx:115
+#: src/pages/OAuthConsent.tsx:111
 msgid "Allow"
 msgstr "允许"
 
@@ -652,7 +682,7 @@ msgstr ""
 msgid "Answer"
 msgstr "回答"
 
-#: src/pages/shell/composer.tsx:394
+#: src/pages/shell/composer.tsx:408
 msgid "Answer {answerName}…"
 msgstr ""
 
@@ -783,6 +813,7 @@ msgid "Argh, you've hit your {name} voice limit"
 msgstr ""
 
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
+#: src/pages/shell/library.tsx:515
 #: src/pages/shell/use-thread-send.ts:297
 msgid "Argh, your message didn't send"
 msgstr "哎呀，这条消息没发出去"
@@ -962,21 +993,23 @@ msgstr "正在启动实时桌面…"
 msgid "Booting up {0}’s computer"
 msgstr "正在启动 {0} 的电脑"
 
-#: src/pages/shell/message-view.tsx:405
-#: src/pages/shell/message-view.tsx:406
-#: src/pages/shell/thread-row.tsx:424
-#: src/pages/shell/thread-row.tsx:425
+#: src/pages/shell/message-view.tsx:415
+#: src/pages/shell/message-view.tsx:416
+#: src/pages/shell/thread-row.tsx:438
+#: src/pages/shell/thread-row.tsx:439
 msgid "bot"
 msgstr "Bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/library.tsx:201
-#: src/pages/shell/message-view.tsx:290
-#: src/pages/shell/message-view.tsx:509
-#: src/pages/shell/thread-row.tsx:326
-#: src/pages/shell/thread-row.tsx:392
-#: src/pages/shell/use-composer-draft.ts:38
+#: src/pages/shell/home-widgets.tsx:31
+#: src/pages/shell/home-widgets.tsx:236
+#: src/pages/shell/library.tsx:181
+#: src/pages/shell/message-view.tsx:300
+#: src/pages/shell/message-view.tsx:521
+#: src/pages/shell/thread-row.tsx:340
+#: src/pages/shell/thread-row.tsx:406
+#: src/pages/shell/use-composer-draft.ts:50
 msgid "Bot"
 msgstr "Bot"
 
@@ -1010,7 +1043,7 @@ msgstr "要关联的 Bot"
 
 #: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
-#: src/pages/shell/library.tsx:421
+#: src/pages/shell/library.tsx:419
 #: src/pages/usage-settings.tsx:68
 msgid "Bots"
 msgstr ""
@@ -1019,7 +1052,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "默认情况下 Bot 会直接执行。只有当你想先审核某类操作时，才添加例外。"
 
-#: src/pages/shell/transcript.tsx:497
+#: src/pages/shell/transcript.tsx:498
 msgid "Bots are working"
 msgstr "Bot 正在工作"
 
@@ -1056,7 +1089,7 @@ msgstr "无法连接服务器。"
 #: src/pages/bot-page/RoutineTriggers.tsx:305
 #: src/pages/custom-apps/AppEditor.tsx:163
 #: src/pages/custom-apps/CustomApps.tsx:255
-#: src/pages/ExternalAgentsSettings.tsx:354
+#: src/pages/ExternalAgentsSettings.tsx:351
 #: src/pages/KnowledgeSection.tsx:258
 #: src/pages/KnowledgeSection.tsx:723
 #: src/pages/MemoryLines.tsx:368
@@ -1071,6 +1104,7 @@ msgstr "无法连接服务器。"
 #: src/pages/shell/dialogs.tsx:539
 #: src/pages/shell/dialogs.tsx:592
 #: src/pages/shell/dialogs.tsx:649
+#: src/pages/shell/home-widgets.tsx:333
 msgid "Cancel"
 msgstr "取消"
 
@@ -1078,11 +1112,11 @@ msgstr "取消"
 msgid "Cancel dictation"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:105
+#: src/pages/shell/composer-notices.tsx:121
 msgid "Cancel edit"
 msgstr "取消编辑"
 
-#: src/pages/shell/composer-notices.tsx:86
+#: src/pages/shell/composer-notices.tsx:102
 msgid "Cancel reply"
 msgstr "取消回复"
 
@@ -1210,7 +1244,11 @@ msgstr "选择空间"
 msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
 msgstr "为 Claude Auto 选择模型，并协助对操作进行分类，以便审批和自动审核。"
 
-#: src/pages/ExternalAgentsSettings.tsx:280
+#: src/pages/shell/home-widgets.tsx:32
+msgid "Chosen by {bot}"
+msgstr "由 {bot} 选择"
+
+#: src/pages/ExternalAgentsSettings.tsx:277
 msgid "Claude can't reach this server over the internet."
 msgstr "Claude 无法通过互联网访问此服务器。"
 
@@ -1261,7 +1299,7 @@ msgstr "正在清空…"
 #: src/pages/shell/session-view.tsx:104
 #: src/pages/shell/thread-header.tsx:220
 #: src/pages/shell/thread-header.tsx:221
-#: src/pages/shell/widget-block.tsx:195
+#: src/pages/shell/widget-block.tsx:215
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
 msgstr "关闭"
@@ -1350,7 +1388,7 @@ msgstr "复杂"
 #: src/pages/bot-page/SettingsTab.tsx:110
 #: src/pages/bot-page/SettingsTab.tsx:119
 #: src/pages/settings-sections.ts:45
-#: src/pages/shell/block-views.tsx:136
+#: src/pages/shell/block-views.tsx:157
 #: src/pages/shell/bot-panel.tsx:30
 msgid "Computer"
 msgstr "电脑"
@@ -1382,10 +1420,6 @@ msgstr "电脑不可用"
 #: src/components/ComputerUpdateProgress.tsx:67
 msgid "Computer updated"
 msgstr ""
-
-#: src/pages/OAuthConsent.tsx:161
-msgid "Configure {spaceName}"
-msgstr "配置 {spaceName}"
 
 #: src/pages/custom-apps/CustomApps.tsx:346
 #: src/pages/KnowledgeSection.tsx:718
@@ -1420,9 +1454,9 @@ msgstr "连接模型"
 msgid "Connect account"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:116
-#: src/pages/ExternalAgentsSettings.tsx:156
-#: src/pages/ExternalAgentsSettings.tsx:220
+#: src/pages/ExternalAgentsSettings.tsx:113
+#: src/pages/ExternalAgentsSettings.tsx:153
+#: src/pages/ExternalAgentsSettings.tsx:217
 msgid "Connect an agent"
 msgstr "连接智能体"
 
@@ -1436,7 +1470,7 @@ msgstr "连接 MCP 服务器“{name}”"
 
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
-#: src/pages/ExternalAgentsSettings.tsx:319
+#: src/pages/ExternalAgentsSettings.tsx:316
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:183
@@ -1504,21 +1538,21 @@ msgstr "继续"
 msgid "Continue in Background"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:510
+#: src/pages/shell/thread-row.tsx:524
 msgid "Conversation cleared"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:255
+#: src/pages/ExternalAgentsSettings.tsx:252
 #: src/pages/shell/run-failure-line.tsx:167
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "已复制"
 
 #: src/components/DraftCard.tsx:302
-#: src/pages/ExternalAgentsSettings.tsx:255
+#: src/pages/ExternalAgentsSettings.tsx:252
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
-#: src/pages/shell/message-hover-actions.tsx:170
+#: src/pages/shell/message-hover-actions.tsx:182
 #: src/pages/shell/run-failure-line.tsx:167
 msgid "Copy"
 msgstr "复制"
@@ -1527,7 +1561,7 @@ msgstr "复制"
 msgid "Copy {label}"
 msgstr ""
 
-#: src/pages/shell/session-view.tsx:204
+#: src/pages/shell/session-view.tsx:211
 msgid "Copy diagnostic"
 msgstr "复制诊断信息"
 
@@ -1713,7 +1747,7 @@ msgid "Could not load · Retry"
 msgstr "无法加载 · 重试"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:396
+#: src/pages/shell/library.tsx:394
 msgid "Could not load {0}."
 msgstr "无法加载{0}。"
 
@@ -1756,7 +1790,7 @@ msgstr "无法加载技能"
 msgid "Could not load skills"
 msgstr "无法加载技能"
 
-#: src/pages/shell/library.tsx:366
+#: src/pages/shell/library.tsx:357
 msgid "Could not load the Library."
 msgstr "无法加载资料库。"
 
@@ -1766,7 +1800,7 @@ msgid "Could not load this chat."
 msgstr "无法加载此对话。"
 
 #: src/components/ArtifactFileCard.tsx:202
-#: src/pages/shell/widget-block.tsx:49
+#: src/pages/shell/widget-block.tsx:59
 msgid "Could not load this file."
 msgstr "无法加载此文件。"
 
@@ -1924,7 +1958,7 @@ msgstr ""
 msgid "Couldn't copy the link"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:260
+#: src/pages/ExternalAgentsSettings.tsx:257
 msgid "Couldn't copy."
 msgstr "无法复制。"
 
@@ -1941,7 +1975,7 @@ msgstr ""
 msgid "Couldn't load"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:172
+#: src/pages/ExternalAgentsSettings.tsx:169
 msgid "Couldn't load external agents."
 msgstr "无法加载外部智能体。"
 
@@ -1971,7 +2005,7 @@ msgstr ""
 msgid "Couldn't rename the space"
 msgstr "无法重命名空间"
 
-#: src/pages/ExternalAgentsSettings.tsx:351
+#: src/pages/ExternalAgentsSettings.tsx:348
 msgid "Couldn't revoke access."
 msgstr "无法撤销访问权限。"
 
@@ -2150,6 +2184,9 @@ msgstr ""
 #: src/pages/MemoryLines.tsx:307
 #: src/pages/shell/dialogs.tsx:553
 #: src/pages/shell/dialogs.tsx:614
+#: src/pages/shell/home-widgets.tsx:287
+#: src/pages/shell/home-widgets.tsx:288
+#: src/pages/shell/home-widgets.tsx:339
 #: src/pages/shell/sidebar-footer.tsx:88
 #: src/pages/shell/sidebar-footer.tsx:121
 msgid "Delete"
@@ -2217,7 +2254,7 @@ msgid "Denied"
 msgstr "已拒绝"
 
 #: src/lib/approval-labels.ts:31
-#: src/pages/OAuthConsent.tsx:123
+#: src/pages/OAuthConsent.tsx:119
 msgid "Deny"
 msgstr "拒绝"
 
@@ -2253,7 +2290,7 @@ msgstr "详情"
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:549
+#: src/pages/shell/composer.tsx:563
 msgid "Dictating"
 msgstr ""
 
@@ -2306,7 +2343,7 @@ msgstr "正在断开…"
 msgid "Dismiss"
 msgstr "关闭"
 
-#: src/pages/shell/composer-notices.tsx:69
+#: src/pages/shell/composer-notices.tsx:73
 msgid "Dismiss error"
 msgstr "关闭错误"
 
@@ -2376,11 +2413,11 @@ msgstr "复制"
 msgid "Each bot's own"
 msgstr "各机器人自己的模型"
 
-#: src/pages/shell/message-view.tsx:261
+#: src/pages/shell/message-view.tsx:271
 msgid "Earlier message"
 msgstr "更早的消息"
 
-#: src/pages/shell/thread-row.tsx:507
+#: src/pages/shell/thread-row.tsx:521
 msgid "Earlier messages summarized"
 msgstr ""
 
@@ -2412,7 +2449,7 @@ msgid "Editing"
 msgstr ""
 
 #. placeholder {0}: rewindRemovedCount ?? 0
-#: src/pages/shell/composer-notices.tsx:101
+#: src/pages/shell/composer-notices.tsx:117
 msgid "Editing message from {rewindTime} · {0} messages after it will be removed"
 msgstr "正在编辑 {rewindTime} 的消息 · 其后的 {0} 条消息将被移除"
 
@@ -2518,8 +2555,8 @@ msgstr "导出"
 msgid "Export this week's list from the CRM and drop it in the shared folder"
 msgstr "从 CRM 导出本周名单并放到共享文件夹"
 
-#: src/pages/ExternalAgentsSettings.tsx:117
-#: src/pages/ExternalAgentsSettings.tsx:128
+#: src/pages/ExternalAgentsSettings.tsx:114
+#: src/pages/ExternalAgentsSettings.tsx:125
 #: src/pages/settings-sections.ts:39
 msgid "External agents"
 msgstr "外部智能体"
@@ -2631,7 +2668,7 @@ msgstr ""
 msgid "Fullscreen"
 msgstr "全屏"
 
-#: src/pages/shell/thread-row.tsx:459
+#: src/pages/shell/thread-row.tsx:473
 msgid "FYI"
 msgstr "供参考"
 
@@ -2773,6 +2810,10 @@ msgstr "哎呀，Bot 做到一半停了"
 msgid "Huh, your bot's computer isn't responding"
 msgstr "呃，Bot 的电脑没反应"
 
+#: src/pages/shell/library.tsx:481
+msgid "I’d like a new iOS widget."
+msgstr "我想要一个新的 iOS 小组件。"
+
 #: src/pages/shell/side-panel.tsx:508
 msgid "I’m done"
 msgstr "我做完了"
@@ -2789,12 +2830,12 @@ msgstr "如果 {sentTo} 有账户，链接已在其收件箱中。"
 msgid "Ignore"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:519
+#: src/pages/shell/message-view.tsx:531
 msgid "Image {n} of {total}, from {sender}"
 msgstr "第 {n} 张，共 {total} 张，来自 {sender}"
 
-#: src/pages/shell/library.tsx:219
-#: src/pages/shell/message-view.tsx:519
+#: src/pages/shell/library.tsx:199
+#: src/pages/shell/message-view.tsx:531
 msgid "Image, from {sender}"
 msgstr "图片，来自 {sender}"
 
@@ -2813,6 +2854,10 @@ msgstr "设置决策模型可以更准确地标记操作。"
 #: src/pages/bot-page/BotActivity.tsx:299
 msgid "In progress"
 msgstr ""
+
+#: src/pages/shell/home-widgets.tsx:233
+msgid "In the widget “{title}”: "
+msgstr "在“{title}”小组件中："
 
 #: src/components/AgentSteps.tsx:58
 msgid "Input"
@@ -2867,6 +2912,11 @@ msgstr "间隔单位"
 msgid "Invite"
 msgstr ""
 
+#: src/pages/shell/home-widgets.tsx:32
+#: src/pages/shell/library.tsx:496
+msgid "iOS widgets"
+msgstr "iOS 小组件"
+
 #: src/pages/shell/dialogs.tsx:493
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "它的对话、文件和例行任务将被永久删除。它创建的 Bot 仍留在列表中。"
@@ -2879,7 +2929,7 @@ msgstr "加入"
 msgid "Jump to latest"
 msgstr "跳到最新"
 
-#: src/pages/shell/message-view.tsx:256
+#: src/pages/shell/message-view.tsx:263
 msgid "Jump to replied message"
 msgstr "跳到被回复的消息"
 
@@ -2923,7 +2973,7 @@ msgstr "{0} 上次回顾失败"
 msgid "Last run failed"
 msgstr "上次运行失败"
 
-#: src/pages/ExternalAgentsSettings.tsx:321
+#: src/pages/ExternalAgentsSettings.tsx:318
 msgid "Last used"
 msgstr "上次使用"
 
@@ -2961,7 +3011,7 @@ msgstr "退出频道"
 msgid "Leaving…"
 msgstr "正在退出…"
 
-#: src/pages/shell/library.tsx:339
+#: src/pages/shell/library.tsx:327
 #: src/pages/shell/sidebar-rail.tsx:98
 msgid "Library"
 msgstr "资料库"
@@ -2990,7 +3040,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:542
+#: src/pages/shell/transcript.tsx:543
 msgid "Load earlier messages"
 msgstr "加载更早的消息"
 
@@ -3019,7 +3069,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:542
+#: src/pages/shell/transcript.tsx:543
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -3122,9 +3172,9 @@ msgid "Mentions only"
 msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:410
-#: src/pages/shell/composer.tsx:397
+#: src/pages/shell/composer.tsx:411
 #: src/pages/shell/message-view.tsx:93
-#: src/pages/shell/message-view.tsx:327
+#: src/pages/shell/message-view.tsx:337
 msgid "Message"
 msgstr "消息"
 
@@ -3133,7 +3183,7 @@ msgstr "消息"
 msgid "Message"
 msgstr "消息"
 
-#: src/pages/shell/composer.tsx:396
+#: src/pages/shell/composer.tsx:410
 msgid "Message {activeName}"
 msgstr "给 {activeName} 发消息"
 
@@ -3141,11 +3191,11 @@ msgstr "给 {activeName} 发消息"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:454
+#: src/pages/shell/composer.tsx:468
 msgid "Message composer"
 msgstr "消息输入框"
 
-#: src/pages/shell/thread-row.tsx:509
+#: src/pages/shell/thread-row.tsx:523
 msgid "Message edited"
 msgstr ""
 
@@ -3153,17 +3203,17 @@ msgstr ""
 msgid "Message event"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:461
-#: src/pages/shell/thread-row.tsx:500
+#: src/pages/shell/thread-row.tsx:475
+#: src/pages/shell/thread-row.tsx:514
 msgid "Message from {peer}"
 msgstr "来自 {peer} 的消息"
 
-#: src/pages/shell/composer.tsx:627
+#: src/pages/shell/composer.tsx:641
 msgid "Message…"
 msgstr "消息…"
 
-#: src/pages/shell/thread-row.tsx:461
-#: src/pages/shell/thread-row.tsx:500
+#: src/pages/shell/thread-row.tsx:475
+#: src/pages/shell/thread-row.tsx:514
 msgid "Messaged {peer}"
 msgstr "已发给 {peer}"
 
@@ -3314,7 +3364,7 @@ msgstr "需要你处理"
 msgid "Needs your call"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:42
+#: src/pages/ExternalAgentsSettings.tsx:39
 msgid "Never used"
 msgstr "从未使用"
 
@@ -3354,6 +3404,10 @@ msgstr "新建技能"
 #: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "新建工作区"
+
+#: src/pages/shell/library.tsx:506
+msgid "New widget"
+msgstr "新建小组件"
 
 #: src/components/ask/QuestionCard.tsx:205
 #: src/components/ask/QuestionCard.tsx:306
@@ -3515,6 +3569,10 @@ msgstr "手头没事儿。"
 msgid "Nothing remembered yet"
 msgstr "暂无记忆"
 
+#: src/pages/shell/widget-block.tsx:348
+msgid "Nothing to report"
+msgstr "暂无新消息"
+
 #: src/pages/AccountMemory.tsx:229
 msgid "Nothing yet"
 msgstr "暂无内容"
@@ -3579,7 +3637,7 @@ msgid "Only the first 50 skills are shown to the agent."
 msgstr "仅向智能体展示前 50 个技能。"
 
 #: src/pages/ScratchpadSection.tsx:159
-#: src/pages/shell/block-views.tsx:151
+#: src/pages/shell/block-views.tsx:172
 #: src/pages/shell/computer-preview.tsx:92
 #: src/pages/shell/computer-preview.tsx:97
 msgid "Open"
@@ -3589,7 +3647,7 @@ msgstr "打开"
 msgid "Open channel"
 msgstr "打开频道"
 
-#: src/pages/ExternalAgentsSettings.tsx:272
+#: src/pages/ExternalAgentsSettings.tsx:269
 msgid "Open Claude"
 msgstr "打开 Claude"
 
@@ -3599,7 +3657,7 @@ msgstr "打开 Claude"
 msgid "Open in chat"
 msgstr "在聊天中打开"
 
-#: src/pages/shell/widget-block.tsx:282
+#: src/pages/shell/widget-block.tsx:433
 msgid "Open in full screen"
 msgstr "全屏打开"
 
@@ -3655,8 +3713,8 @@ msgstr "或连接 API 密钥"
 msgid "Or paste an API key"
 msgstr "或粘贴 API 密钥"
 
-#: src/pages/ExternalAgentsSettings.tsx:223
-#: src/pages/shell/library.tsx:419
+#: src/pages/ExternalAgentsSettings.tsx:220
+#: src/pages/shell/library.tsx:417
 msgid "Other"
 msgstr "其他"
 
@@ -3794,7 +3852,7 @@ msgstr ""
 msgid "Provider"
 msgstr "提供方"
 
-#: src/pages/shell/thread-row.tsx:457
+#: src/pages/shell/thread-row.tsx:471
 msgid "Question"
 msgstr "问题"
 
@@ -3824,10 +3882,6 @@ msgstr "仅朗读"
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
 msgstr "朗读回复"
-
-#: src/pages/OAuthConsent.tsx:139
-msgid "Read your memory"
-msgstr "读取你的记忆"
 
 #: src/pages/KnowledgeSection.tsx:524
 msgid "read-only"
@@ -3997,7 +4051,7 @@ msgstr "已移除 {count} 条"
 msgid "Removed {date}"
 msgstr "移除于 {date}"
 
-#: src/pages/shell/block-views.tsx:88
+#: src/pages/shell/block-views.tsx:109
 msgid "Removed with chat, computer, and memory."
 msgstr "已连同对话、电脑和记忆一起移除。"
 
@@ -4045,11 +4099,11 @@ msgstr "回复"
 msgid "Reply in several short messages"
 msgstr "分成多条简短消息回复"
 
-#: src/pages/shell/composer-notices.tsx:83
+#: src/pages/shell/composer-notices.tsx:99
 msgid "Replying to {replyName}"
 msgstr "正在回复 {replyName}"
 
-#: src/pages/shell/thread-row.tsx:455
+#: src/pages/shell/thread-row.tsx:469
 msgid "Request"
 msgstr "请求"
 
@@ -4117,7 +4171,7 @@ msgstr "恢复未保存的文本"
 msgid "Restoring your workspace"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:456
+#: src/pages/shell/thread-row.tsx:470
 msgid "Result"
 msgstr "结果"
 
@@ -4132,14 +4186,14 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
-#: src/pages/ExternalAgentsSettings.tsx:179
+#: src/pages/ExternalAgentsSettings.tsx:176
 #: src/pages/model-settings/memory-model-setting.tsx:94
 #: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
-#: src/pages/shell/library.tsx:368
-#: src/pages/shell/library.tsx:402
-#: src/pages/shell/widget-block.tsx:51
+#: src/pages/shell/library.tsx:366
+#: src/pages/shell/library.tsx:400
+#: src/pages/shell/widget-block.tsx:61
 msgid "Retry"
 msgstr "重试"
 
@@ -4170,17 +4224,17 @@ msgstr "每晚回顾"
 msgid "Reviewing now"
 msgstr "正在回顾"
 
-#: src/pages/ExternalAgentsSettings.tsx:360
+#: src/pages/ExternalAgentsSettings.tsx:357
 #: src/pages/MessagingSettingsOverlay.tsx:342
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "撤销"
 
-#: src/pages/ExternalAgentsSettings.tsx:331
+#: src/pages/ExternalAgentsSettings.tsx:328
 msgid "Revoke access"
 msgstr "撤销访问权限"
 
-#: src/pages/ExternalAgentsSettings.tsx:343
+#: src/pages/ExternalAgentsSettings.tsx:340
 msgid "Revoke access for {revokingName}?"
 msgstr "撤销 {revokingName} 的访问权限吗？"
 
@@ -4241,7 +4295,7 @@ msgstr "运行时间必须是将来的时间。"
 
 #: src/pages/bot-page/BotActivity.tsx:401
 #: src/pages/run-status-label.ts:11
-#: src/pages/shell/message-view.tsx:327
+#: src/pages/shell/message-view.tsx:337
 msgid "Running"
 msgstr "运行中"
 
@@ -4282,7 +4336,7 @@ msgstr "存入记忆"
 msgid "Saved"
 msgstr "已保存"
 
-#: src/pages/shell/thread-row.tsx:566
+#: src/pages/shell/thread-row.tsx:583
 msgid "Saved for the team"
 msgstr ""
 
@@ -4366,7 +4420,7 @@ msgstr ""
 #: src/components/ask/QuestionCard.tsx:205
 #: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:518
+#: src/pages/shell/composer.tsx:532
 msgid "Send"
 msgstr "发送"
 
@@ -4432,7 +4486,7 @@ msgid "Set up"
 msgstr "设置"
 
 #: src/pages/bot-page/BotPage.tsx:107
-#: src/pages/ExternalAgentsSettings.tsx:135
+#: src/pages/ExternalAgentsSettings.tsx:132
 #: src/pages/MessagingSettingsOverlay.tsx:379
 #: src/pages/SettingsOverlay.tsx:183
 #: src/pages/SettingsOverlay.tsx:257
@@ -4496,7 +4550,7 @@ msgid "Show key"
 msgstr ""
 
 #: src/pages/KnowledgeSection.tsx:924
-#: src/pages/shell/block-views.tsx:54
+#: src/pages/shell/block-views.tsx:74
 msgid "Show less"
 msgstr "收起"
 
@@ -4509,6 +4563,10 @@ msgstr "显示更多"
 #: src/pages/Auth.tsx:182
 msgid "Show password"
 msgstr "显示密码"
+
+#: src/pages/shell/library.tsx:110
+msgid "Shown"
+msgstr "已显示"
 
 #: src/pages/Auth.tsx:203
 #: src/pages/Auth.tsx:348
@@ -4552,15 +4610,15 @@ msgstr ""
 msgid "Skill {0}"
 msgstr "技能 {0}"
 
-#: src/pages/shell/message-view.tsx:108
+#: src/pages/shell/message-view.tsx:115
 msgid "Skill deleted · {name}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:105
+#: src/pages/shell/message-view.tsx:112
 msgid "Skill learned · {name}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:107
+#: src/pages/shell/message-view.tsx:114
 msgid "Skill updated · {name}"
 msgstr ""
 
@@ -4586,7 +4644,7 @@ msgid "Skipped"
 msgstr ""
 
 #. placeholder {0}: skipped.join(", ")
-#: src/pages/shell/use-composer-draft.ts:91
+#: src/pages/shell/use-composer-draft.ts:103
 msgid "Skipped {0}"
 msgstr "已跳过 {0}"
 
@@ -4634,7 +4692,7 @@ msgstr "正在开始"
 msgid "Starting…"
 msgstr "正在开始…"
 
-#: src/pages/shell/thread-row.tsx:458
+#: src/pages/shell/thread-row.tsx:472
 msgid "Status"
 msgstr "状态"
 
@@ -4647,7 +4705,7 @@ msgid "Steps"
 msgstr "步骤"
 
 #: src/pages/bot-page/BotActivity.tsx:472
-#: src/pages/shell/composer.tsx:403
+#: src/pages/shell/composer.tsx:417
 #: src/pages/shell/side-panel.tsx:367
 #: src/pages/shell/side-panel.tsx:372
 msgid "Stop"
@@ -4852,15 +4910,15 @@ msgid "To:"
 msgstr "至:"
 
 #: src/pages/bot-page/BotActivity.tsx:295
-#: src/pages/ExternalAgentsSettings.tsx:42
+#: src/pages/ExternalAgentsSettings.tsx:39
 #: src/pages/PeerMessagesOverlay.tsx:207
 #: src/pages/shell/image-viewer.tsx:265
-#: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:136
+#: src/pages/shell/version-picker.tsx:47
 msgid "Today"
 msgstr "今天"
 
-#: src/pages/ExternalAgentsSettings.tsx:322
+#: src/pages/ExternalAgentsSettings.tsx:319
 msgid "Today at {time}"
 msgstr "今天 {time}"
 
@@ -4903,7 +4961,7 @@ msgstr "未分配"
 
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
-#: src/pages/ExternalAgentsSettings.tsx:281
+#: src/pages/ExternalAgentsSettings.tsx:278
 #: src/pages/model-settings/memory-model-setting.tsx:49
 msgid "Unavailable"
 msgstr "不可用"
@@ -4920,9 +4978,9 @@ msgstr ""
 msgid "Unlink"
 msgstr "取消关联"
 
-#: src/pages/ExternalAgentsSettings.tsx:38
-#: src/pages/ExternalAgentsSettings.tsx:114
-#: src/pages/OAuthConsent.tsx:69
+#: src/pages/ExternalAgentsSettings.tsx:37
+#: src/pages/ExternalAgentsSettings.tsx:111
+#: src/pages/OAuthConsent.tsx:68
 msgid "Unnamed agent"
 msgstr "未命名智能体"
 
@@ -5061,17 +5119,13 @@ msgstr "通过 {name}"
 msgid "View in conversation"
 msgstr "在对话中查看"
 
-#: src/pages/OAuthConsent.tsx:164
-msgid "View, create and update your bots, channels, routines and skills in this space."
-msgstr "查看、创建和修改你在此空间中的机器人、频道、例程和技能。"
-
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:234
 #: src/pages/ProvidersSettings.tsx:236
 #: src/pages/settings-sections.ts:43
-#: src/pages/shell/composer.tsx:418
-#: src/pages/shell/message-view.tsx:380
+#: src/pages/shell/composer.tsx:432
+#: src/pages/shell/message-view.tsx:390
 #: src/pages/SpeechServices.tsx:99
 #: src/pages/SpeechServices.tsx:111
 msgid "Voice"
@@ -5143,7 +5197,7 @@ msgstr "每周{weekday} {time}"
 msgid "What about its memories?"
 msgstr "它的记忆怎么处理？"
 
-#: src/pages/OAuthConsent.tsx:74
+#: src/pages/OAuthConsent.tsx:73
 msgid "What can {clientName} do?"
 msgstr "允许 {clientName} 做什么？"
 
@@ -5174,7 +5228,7 @@ msgstr "这个频道是做什么的"
 msgid "What to return"
 msgstr "返回什么"
 
-#: src/pages/shell/library.tsx:378
+#: src/pages/shell/library.tsx:376
 msgid "What your bots make shows up here."
 msgstr "你的机器人创作的内容会显示在这里。"
 
@@ -5191,6 +5245,10 @@ msgstr "何时运行"
 msgid "When to use"
 msgstr "何时使用"
 
+#: src/pages/shell/message-view.tsx:98
+msgid "Widget deleted · {title}"
+msgstr "小组件已删除 · {title}"
+
 #: src/pages/KnowledgeSection.tsx:834
 msgid "Workspace root"
 msgstr "工作区根目录"
@@ -5206,15 +5264,15 @@ msgstr "每年{date} {time}"
 #: src/pages/bot-page/BotActivity.tsx:296
 #: src/pages/PeerMessagesOverlay.tsx:208
 #: src/pages/shell/image-viewer.tsx:266
-#: src/pages/shell/library.tsx:149
 #: src/pages/shell/thread-row.tsx:137
+#: src/pages/shell/version-picker.tsx:48
 msgid "Yesterday"
 msgstr "昨天"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:302
-#: src/pages/shell/message-view.tsx:509
-#: src/pages/shell/use-composer-draft.ts:37
+#: src/pages/Shell.tsx:317
+#: src/pages/shell/message-view.tsx:520
+#: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
 msgstr "你"
 
@@ -5247,10 +5305,6 @@ msgstr ""
 #: src/pages/model-settings/routing-settings.tsx:57
 msgid "Your default"
 msgstr "你的默认模型"
-
-#: src/pages/OAuthConsent.tsx:144
-msgid "Your memories and your conversations with your bots, in all your spaces."
-msgstr "你在所有空间中的记忆和你与自己机器人的对话。"
 
 #: src/pages/shell/sidebar-rail.tsx:98
 #: src/pages/shell/your-turn.tsx:192

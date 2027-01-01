@@ -12,6 +12,8 @@ export type GroupableMessage = Pick<ThreadMessage, "role" | "blocks" | "replyToM
   /** The person who wrote a user message in a group; absent, the thread's own person. */
   authorId?: string;
   voice?: boolean;
+  /** The external agent that sent it for the person. */
+  agentName?: string;
 };
 
 /**
