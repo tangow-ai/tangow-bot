@@ -550,9 +550,9 @@ describe("run notification preference", () => {
     ["stays quiet for the person's own message during a voice", "user", true, {}, false],
     ["stays quiet for a follow-up of what they typed", "follow_up", true, { typed: true }, false],
     ["pages for a follow-up a helper woke", "follow_up", true, {}, true],
-    ["pages a routine that pauses during a voice", "routine", true, {}, true],
-    ["pages a subscribed routine that ends during a voice", "routine", true, { sub: true }, true],
-    ["pages the person's own message without a voice", "user", false, {}, true],
+    ["pages an unsubscribed routine during a voice", "routine", true, {}, true],
+    ["pages a subscribed routine during a voice", "routine", true, { sub: true }, true],
+    ["pages the person's own message once the voice's date has passed", "user", false, {}, true],
   ])(
     "%s",
     async (_, trigger, voice, { typed, sub }: { typed?: boolean; sub?: boolean }, notifies) => {
@@ -561,7 +561,7 @@ describe("run notification preference", () => {
         thread: {
           groupId: null,
           group: null,
-          liveVoiceUntil: voice ? new Date(Date.now() + 30_000) : null,
+          liveVoiceUntil: new Date(Date.now() + (voice ? 30_000 : -1)),
         },
       }));
       const message = { type: "user.message", payload: { source: "app" }, seq: 1 };
