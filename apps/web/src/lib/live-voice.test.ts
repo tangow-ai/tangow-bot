@@ -469,9 +469,9 @@ describe("live voice session", () => {
 });
 
 describe("whose turn it is", () => {
-  const ARC = { speaking: false, arc: true };
-  const VOICE = { speaking: true, arc: false };
-  const REST = { speaking: false, arc: false };
+  const THINKING = { speaking: false, thinking: true };
+  const VOICE = { speaking: true, thinking: false };
+  const REST = { speaking: false, thinking: false };
 
   async function openTurn() {
     const opened = await openReady();
@@ -498,17 +498,17 @@ describe("whose turn it is", () => {
     return { ...opened, shown, pass, turn, tell, talk, words };
   }
 
-  it("shows the arc as the person stops, though their words come a second late", async () => {
+  it("shows a thinking bot as the person stops, though their words come a second late", async () => {
     const { shown, pass, talk, words } = await openTurn();
     const end = 4_200;
     talk(0, end);
     words(1_280, 1_700, 2_500, 2_900, 3_800, end + 400, end + 1_020);
     setTimeout(() => (loud.voice = 200), end + 1_880);
     await pass(end + 3_000);
-    expect(shown.map(([, turn]) => turn)).toEqual([ARC, VOICE]);
-    const [arcAt, voiceAt] = shown.map(([at]) => at - end);
-    expect(arcAt).toBeGreaterThan(0);
-    expect(arcAt).toBeLessThanOrEqual(400);
+    expect(shown.map(([, turn]) => turn)).toEqual([THINKING, VOICE]);
+    const [thinkingAt, voiceAt] = shown.map(([at]) => at - end);
+    expect(thinkingAt).toBeGreaterThan(0);
+    expect(thinkingAt).toBeLessThanOrEqual(400);
     expect(voiceAt).toBeGreaterThanOrEqual(1_880);
   });
 
@@ -520,7 +520,7 @@ describe("whose turn it is", () => {
     talk(0, 300);
     words(1_280);
     await pass(1_350);
-    expect(shown).toEqual([[expect.closeTo(6_300, -2), ARC]]);
+    expect(shown).toEqual([[expect.closeTo(6_300, -2), THINKING]]);
   });
 
   it("leaves as the person talks again, not for a click", async () => {
@@ -532,7 +532,7 @@ describe("whose turn it is", () => {
     await pass(100);
     loud.microphone = 0;
     await pass(1_000);
-    expect(shown.map(([, turn]) => turn)).toEqual([ARC]);
+    expect(shown.map(([, turn]) => turn)).toEqual([THINKING]);
     talk(0, 3_000);
     await pass(200);
     expect(turn()).toEqual(REST);
@@ -540,7 +540,7 @@ describe("whose turn it is", () => {
     await pass(2_800);
     expect(turn(), "still talking").toEqual(REST);
     await pass(400);
-    expect(turn()).toEqual(ARC);
+    expect(turn()).toEqual(THINKING);
   });
 
   it("goes by the words alone in a room that is never quiet", async () => {
@@ -549,8 +549,16 @@ describe("whose turn it is", () => {
     words(1_280, 2_080, 2_880, 3_680, 4_480, 5_280, 6_080, 6_880);
     setTimeout(() => (loud.voice = 200), 9_000);
     await pass(9_100);
-    expect(shown.map(([, turn]) => turn)).toEqual([ARC, VOICE]);
+    expect(shown.map(([, turn]) => turn)).toEqual([THINKING, VOICE]);
     expect(shown[0]?.[0]).toBeCloseTo(7_900, -2);
+  });
+
+  it("waits for the last words of a sentence begun in a room that is already noisy", async () => {
+    const { shown, pass, words } = await openTurn();
+    loud.microphone = 200;
+    words(11_280, 12_080, 12_880, 13_680, 14_500);
+    await pass(16_000);
+    expect(shown).toEqual([[expect.closeTo(15_500, -2), THINKING]]);
   });
 
   it("holds the voice between its words, then rests", async () => {
@@ -565,7 +573,7 @@ describe("whose turn it is", () => {
     await pass(100);
     loud.voice = 0;
     await pass(10_000);
-    expect(shown.map(([, turn]) => turn)).toEqual([ARC, VOICE, REST]);
+    expect(shown.map(([, turn]) => turn)).toEqual([THINKING, VOICE, REST]);
   });
 
   it("stays away when words are understood after the voice has answered them", async () => {
@@ -581,14 +589,14 @@ describe("whose turn it is", () => {
     words(2_200);
     setTimeout(() => (loud.voice = 0), 1_500);
     await pass(2_300);
-    expect(turn(), "the person cut the voice short").toEqual(ARC);
+    expect(turn(), "the person cut the voice short").toEqual(THINKING);
   });
 
   it("stops waiting for an answer that does not come", async () => {
     const { pass, turn, tell } = await openTurn();
     await tell({ type: "heard" });
     await pass(7_900);
-    expect(turn()).toEqual(ARC);
+    expect(turn()).toEqual(THINKING);
     await pass(200);
     expect(turn()).toEqual(REST);
   });
@@ -602,15 +610,29 @@ describe("whose turn it is", () => {
     expect(turn()).toEqual(VOICE);
     loud.voice = 0;
     await pass(20_000);
-    expect(turn()).toEqual(ARC);
+    expect(turn()).toEqual(THINKING);
     await tell({ type: "working", working: false });
     await pass(2_000);
-    expect(turn(), "the answer is on its way").toEqual(ARC);
+    expect(turn(), "the answer is on its way").toEqual(THINKING);
     loud.voice = 200;
     await pass(100);
     loud.voice = 0;
     await pass(1_000);
     expect(turn()).toEqual(REST);
+  });
+
+  it("gives way to a person who talks while the bot works, then comes back", async () => {
+    const { shown, pass, talk, tell } = await openTurn();
+    await tell({ type: "working", working: true });
+    await pass(1_000);
+    talk(0, 2_000);
+    setTimeout(() => server.enqueue({ type: "working", working: false }), 1_000);
+    await pass(3_000);
+    expect(shown.map(([, turn]) => turn)).toEqual([THINKING, REST, THINKING]);
+    const [, hiddenAt, backAt] = shown.map(([at]) => at);
+    expect(hiddenAt).toBeCloseTo(1_150, -2);
+    expect(backAt).toBeGreaterThan(3_000);
+    expect(backAt).toBeLessThanOrEqual(3_400);
   });
 
   it("measures the voice while it speaks, a closed microphone or not, and nothing once closed", async () => {

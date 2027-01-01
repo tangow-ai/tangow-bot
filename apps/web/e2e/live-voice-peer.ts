@@ -40,8 +40,9 @@ export async function answerScriptedVoice(page: Page) {
     } as typeof AudioNode.prototype.connect;
     const measure = AnalyserNode.prototype.getByteFrequencyData;
     AnalyserNode.prototype.getByteFrequencyData = function (bins) {
-      const { liveVoiceHeard } = window as unknown as Peers;
-      if (liveVoiceHeard && !voices.has(this)) bins.set(liveVoiceHeard);
+      const { liveVoice, liveVoiceHeard } = window as unknown as Peers;
+      const microphoneOpen = liveVoice?.app.getSenders()[0]?.track?.enabled;
+      if (liveVoiceHeard && microphoneOpen && !voices.has(this)) bins.set(liveVoiceHeard);
       else measure.call(this, bins);
     };
 
