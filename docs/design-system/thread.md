@@ -94,16 +94,29 @@ reply closes its group, so the normal gap between groups follows the glyph. Its
 accessible name is "Voice" and no word is visible. The person's spoken messages
 have no mark. The reply loads no remote image, and automatic read-aloud skips it.
 
-## Why the voice stopped
+## Why the voice did not open, or stopped
+
+When the voice does not open, a failed run's row (`FailureRow` in
+`run-failure-line.tsx`) ends that bot's conversation: the cross, one balanced
+sentence, and a `quickReply` button only when it repairs. A refused sign-in or
+key names the service and offers "Reconnect", which opens its connection in
+Settings. A spent limit offers "Change service", which opens Settings > Voice >
+Voice mode and starts no voice. A blocked or missing microphone and any other
+failure have no button: the voice button is back in the field just below. In a
+browser the blocked microphone's sentence says what to allow; in the desktop app
+it names Tangow.
 
 When the voice stops by itself, after 2 minutes without speech or at its
-30-minute limit, a `SystemLine` ends that bot's conversation: `text-meta`,
+30-minute limit, that is no failure: a `SystemLine` in `text-meta`,
 `mutedForeground`, centred, no icon and no button, since the pill already offers
-"Resume". It leaves when the voice opens again or when a message is sent to that
-bot, and it does not survive a reload. Any other cut stays a silent pause.
-`useVoice` owns it as `line`, and `voice-line.ts` chooses the sentence. One
-visually hidden `role="status"` in `Shell` announces it, including from another
-page or under a dialog, so the line itself has no role.
+"Resume". Any other cut stays a silent pause.
+
+The line never shows in a group or another bot's conversation. A newer end
+replaces it, and it leaves when the voice opens again, when a message is sent to
+that bot, when its button is pressed or on a reload. `useVoice` owns it as
+`line`, and `voice-line.tsx` chooses the words and draws it. One visually hidden
+`role="status"` in `Shell` announces it, including from another page or under a
+dialog, so the line itself has no role.
 
 ## A background task in the conversation
 
