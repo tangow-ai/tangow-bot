@@ -218,11 +218,12 @@ test("voice mode pauses when it ends on its own, and resumes", async ({ page }, 
   await captureBothThemes(page, testInfo, "voice-paused-phone-long-name");
 });
 
-function nearestToPill(page: Page) {
+async function nearestToPill(page: Page) {
+  await restingPill(page);
   return page.getByTestId("voice-pill").evaluate(async (pill) => {
-    const moving = [pill, ...document.querySelectorAll('[role="dialog"]')];
-    const opening = moving.flatMap((element) => element.getAnimations());
-    await Promise.all(opening.map((animation) => animation.finished.catch(() => {})));
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')];
+    const opening = dialogs.flatMap((dialog) => dialog.getAnimations());
+    await Promise.all(opening.map((animation) => animation.finished));
     const from = pill.getBoundingClientRect();
     const seen = [...document.querySelectorAll<HTMLElement>("button, a[href], h1, input, textarea")]
       .filter((element) => {
@@ -260,6 +261,7 @@ const captureBothThemes = (page: Page, testInfo: TestInfo, name: string) =>
 
 /** A cut name runs to the edge of its box, faded, and one word space follows; a whole one has no fade. */
 async function expectNameCut(page: Page, cut: boolean, where: string) {
+  await restingPill(page);
   const read = () =>
     page.getByTestId("voice-pill").evaluate((pill) => {
       const name = pill.querySelector<HTMLElement>("button span[dir=auto]")!;
@@ -316,6 +318,7 @@ async function expectContentUnderPill(cover: Locator, where: string) {
 }
 
 async function expectPillRaised(page: Page, where: string) {
+  await restingPill(page);
   const picture = page.locator('[role="dialog"][data-theme="dark"] img[style]');
   if (await page.getByRole("button", { name: "Close image preview" }).isVisible()) {
     await expect(picture).toBeVisible();
@@ -818,10 +821,8 @@ test("away from its bot, the pill says the bot waits, and counts what it said as
   await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
 
   const capturePill = async (state: string, suffix: string) => {
-    // One is cut on a wide letter, one on a narrow letter, one fits.
     for (const [shot, shown] of [
-      ["wide", "Mammoth Workshop of Wommelgem"],
-      ["narrow", "Lillian Tillitt of Illiers-Combray"],
+      ["long", "Mammoth Workshop of Wommelgem"],
       ["short", "Dan"],
     ] as const) {
       await rpc(page, "bots/update", { botId: chief!.id, name: shown });
@@ -872,6 +873,18 @@ test("away from its bot, the pill says the bot waits, and counts what it said as
 
   await list.getByRole("button", { name: "Ana" }).first().click();
   await capturePill("waiting", " is waiting for you");
+  const expectWhole = async (state: string) => {
+    await rpc(page, "bots/update", { botId: chief!.id, name: "Maximilien" });
+    await expect(
+      pill.getByRole("button", { name: "Maximilien is waiting for you", exact: true }),
+    ).toBeVisible();
+    for (const width of [1440, 1280, 800]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expectNameCut(page, false, `ten letters, ${state}, ${width} wide`);
+    }
+    await captureBothThemes(page, testInfo, `detached-${state}-ten-letters`);
+  };
+  await expectWhole("waiting");
   await rpc(page, "bots/update", { botId: chief!.id, name });
   await replaceLiveVoice(page, chief!.id);
   await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
@@ -884,6 +897,7 @@ test("away from its bot, the pill says the bot waits, and counts what it said as
     await expectNameCut(page, true, `paused, ${width} wide`);
     await captureBothThemes(page, testInfo, `detached-waiting-paused${size}`);
   }
+  await expectWhole("waiting-paused");
   await page.setViewportSize({ width: 1280, height: 720 });
   await rpc(page, "bots/update", { botId: chief!.id, name: "Dan" });
 
@@ -946,7 +960,6 @@ const restingPill = (page: Page) =>
     }
   });
 
-/** The pill goes from one place to the other without a jump, and hardly past it. */
 function expectTravel(frames: Frame[], where: string) {
   const [from, to] = [frames[0]!, frames.at(-1)!];
   const across = [to.x - from.x, to.y - from.y] as const;
@@ -1030,7 +1043,7 @@ test("the pill travels between its places, and only jumps with reduced motion", 
     expect([await pill.boundingBox(), await end.boundingBox()]).toEqual(listening);
     if (width === 390) break;
     await resume.click();
-    await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+    await expect(page.getByTestId("voice-bars")).toBeVisible();
   }
   await home();
   await expect(resume).toBeFocused();

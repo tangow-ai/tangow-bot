@@ -285,6 +285,7 @@ export const space = {
   thread: 800,
   header: 56,
   voicePill: 356,
+  voicePillWide: 400,
   panel: 384,
   /** The bot page: `w-panel-wide`, and `pe-panel-wide` on the thread beside it. */
   panelWide: 640,

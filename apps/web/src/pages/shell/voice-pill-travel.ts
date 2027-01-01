@@ -8,7 +8,8 @@ const shownPill = () => document.querySelector(".rk-voice-pill");
 
 /**
  * Carries the voice's pill from where it is drawn, even mid-flight, to its next place. A class, since
- * only `getSnapshotBeforeUpdate` reads the page before the change. Rendered after the pills.
+ * only `getSnapshotBeforeUpdate` reads the page before the change. Rendered after the
+ * pills, whose effects mark the document with the room they take.
  */
 export class VoicePillTravel extends Component<{ place: string | null }> {
   private flight: Animation | undefined;
@@ -25,8 +26,8 @@ export class VoicePillTravel extends Component<{ place: string | null }> {
     if (!pill || !canSpring()) return;
     const to = pill.getBoundingClientRect();
     // From one pill to the other, the face leads; a pill that stays is centred in both places.
-    const across = pill === from.pill ? 0.5 : 0;
-    const x = from.box.x - to.x + across * (from.box.width - to.width);
+    const anchor = pill === from.pill ? 0.5 : 0;
+    const x = from.box.x - to.x + anchor * (from.box.width - to.width);
     const y = from.box.y - to.y;
     if (Math.hypot(x, y) < 1) return;
     this.flight = pill.animate(
