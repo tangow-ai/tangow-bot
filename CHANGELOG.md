@@ -27,6 +27,7 @@ How to write an entry:
 
 - When you ask Tangow or a connected agent for a new bot, the create-bot skill helps it spot duplicates, clarify the job and keep general preferences out of the instructions while preserving rules you set for that bot.
 - On web, desktop and mobile, when a bot can’t finish, the conversation now keeps one clear line in your language at the place it stopped, with a button to change the model, sign in again or connect one when that repairs it, instead of a technical error above the message field that vanished after you saw it; debug mode adds the original error under Details.
+- Bots start answering sooner when one of their connected services needs you to sign in again: they stop asking it for its tools at every message, and try again after a minute or as soon as you reconnect it.
 
 #### Fixed
 

@@ -1,8 +1,9 @@
+import type { ConnectorCall } from "@tangow/adapter-kit";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allowlistDrift, McpConnector } from "./mcp-connector.js";
 import type { McpOAuthBroker } from "./mcp-oauth.js";
-import { StoredMcpOAuthProvider } from "./mcp-oauth.js";
+import { McpReauthorizationRequiredError, StoredMcpOAuthProvider } from "./mcp-oauth.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
 afterEach(() => {
@@ -743,7 +744,7 @@ describe("MCP connector session cache", () => {
     const signal = new AbortController().signal;
     const context = { spaceId: "w1", userId: "u1", botId: "bot-1", signal } as never;
 
-    function fiveServers() {
+    function fiveServers(oauth?: McpOAuthBroker) {
       vi.useFakeTimers({ toFake: ["Date"] });
       const servers = Array.from({ length: 5 }, (_, index) => {
         const slug = `s${index}`;
@@ -774,9 +775,12 @@ describe("MCP connector session cache", () => {
           .map(({ assignment }) => assignment)
           .filter(({ serverId }) => !where.serverId || serverId === where.serverId),
       );
-      const connector = new McpConnector({ botMcpServer: { findMany } } as never, {} as never, {
-        network: TEST_NETWORK,
-      });
+      const connector = new McpConnector(
+        { botMcpServer: { findMany } } as never,
+        {} as never,
+        { network: TEST_NETWORK },
+        oauth,
+      );
       return { servers, connector, lists: () => servers.map(({ state }) => state.lists) };
     }
 
@@ -816,6 +820,47 @@ describe("MCP connector session cache", () => {
       vi.advanceTimersByTime(1);
       await searchedTools(connector, context);
       expect(lists()).toEqual([3, 3, 3, 3, 3]);
+      await connector.close();
+    });
+
+    it("leaves refused servers out of lookups, not calls, until reconnect, success or a minute passes", async () => {
+      const { servers, connector } = fiveServers({
+        providerFor: vi.fn().mockRejectedValueOnce(new McpReauthorizationRequiredError("s0")),
+      } as unknown as McpOAuthBroker);
+      const expired = servers[0]!;
+      const denied = servers[1]!;
+      const unauthorized = servers[2]!;
+      denied.fetch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+      unauthorized.fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
+
+      const groups = async () => Object.keys(await searchedTools(connector, context));
+      expect(await groups()).toEqual(["s3", "s4"]);
+      vi.advanceTimersByTime(10_000);
+      expect(await connector.discoverTools(context)).toHaveLength(12);
+
+      const run = async (call: ConnectorCall) => {
+        for await (const event of connector.execute(call, context)) {
+          expect(event).toMatchObject({ type: "result" });
+        }
+      };
+      const execute = { connectorId: "mcp", toolName: "__catalog_execute" };
+      const args = { id: "s1:s1_tool_0", arguments: {} };
+      const resolved = await connector.resolveCall(
+        { tool: "mcp_execute_tool", args, executionId: "catalog", route: execute },
+        context,
+      );
+      await run(resolved!.call);
+      const direct = { connectorId: "mcp", resourceId: "s2", toolName: "s2_tool_0" };
+      await run({ tool: "mcp__s2__s2_tool_0", args: {}, executionId: "direct", route: direct });
+      expect(unauthorized.state.calls).toEqual(["s2_tool_0"]);
+      expect(await groups()).toEqual(["s1", "s3", "s4"]);
+
+      expired.assignment.server.revision++;
+      expect(await groups()).toEqual(["s0", "s1", "s3", "s4"]);
+      vi.advanceTimersByTime(49_999);
+      expect(await groups()).toEqual(["s0", "s1", "s3", "s4"]);
+      vi.advanceTimersByTime(1);
+      expect(await groups()).toEqual(["s0", "s1", "s2", "s3", "s4"]);
       await connector.close();
     });
 
