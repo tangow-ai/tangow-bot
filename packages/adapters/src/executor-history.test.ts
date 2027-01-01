@@ -3130,6 +3130,9 @@ describe("interactive executor sessions with durable history", () => {
           .filter((entry) => entry.type === "routine.finished")
           .map((entry) => entry.payload.result),
       ).toEqual([shown]);
+      expect(await c.prisma.thread.findUniqueOrThrow({ where: { id: c.thread.id } })).toMatchObject(
+        { unread: Boolean(shown) },
+      );
       expect(send).toHaveBeenCalledTimes(shown ? 1 : 0);
     },
   );
@@ -3154,6 +3157,9 @@ describe("interactive executor sessions with durable history", () => {
     expect((await c.prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe(
       "completed",
     );
+    expect(await c.prisma.thread.findUniqueOrThrow({ where: { id: c.thread.id } })).toMatchObject({
+      unread: false,
+    });
     expect(send).not.toHaveBeenCalled();
   });
 
