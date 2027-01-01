@@ -3,6 +3,7 @@ import type { IntegrationSetupState } from "@tangow/contracts";
 import { Button, Input } from "@tangow/ui-web";
 import { Check } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { connectMcpOauth } from "../../lib/mcp-connect";
 import { rpc } from "../../lib/rpc";
 
@@ -48,7 +49,7 @@ export function IntegrationSetup({
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect`);
+      setError(failureText(err, t`Could not connect`));
     } finally {
       setBusy(false);
     }

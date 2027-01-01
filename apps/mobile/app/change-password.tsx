@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { changePassword } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 
@@ -59,7 +60,7 @@ export default function ChangePassword() {
       close();
       Alert.alert(t("Password updated"));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("Could not change password"));
+      setError(failureText(cause, t("Could not change password")));
     } finally {
       submitting.current = false;
       setPending(false);

@@ -43,6 +43,7 @@ import { WidgetArtifactViewer } from "../../../components/widget-card";
 import { requestHomeWidget } from "../../../lib/api";
 import { mobileTokens } from "../../../lib/appearance";
 import { openMobileArtifact } from "../../../lib/artifact-open";
+import { failureText } from "../../../lib/failure-text";
 import type { HomeCard } from "../../../lib/home-widgets";
 import { useI18n } from "../../../lib/i18n";
 import type { ImageViewerPayload } from "../../../lib/image-viewer";
@@ -200,10 +201,7 @@ export default function LibraryTab() {
     } else if (viewer === "file") {
       const openFile = (version: LibraryEntry) =>
         void openMobileArtifact(target, version.id, version.name, version.mimeType).catch((err) =>
-          Alert.alert(
-            t("Could not open file"),
-            err instanceof Error ? err.message : t("Try again."),
-          ),
+          Alert.alert(t("Could not open file"), failureText(err, t("Try again."))),
         );
       // A file opens in the system's share sheet, which has no room for the action: offer it first.
       Alert.alert(entry.name, undefined, [
@@ -263,7 +261,7 @@ export default function LibraryTab() {
       await requestHomeWidget(primary);
       openConversation({ target: primary });
     } catch {
-      Alert.alert(t("Failed to send message"), t("Try again."));
+      Alert.alert(t("Argh, your message didn't send"), t("Try again."));
     } finally {
       setSending(false);
     }
