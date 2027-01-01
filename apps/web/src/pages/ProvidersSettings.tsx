@@ -5,6 +5,7 @@ import { connectedFirst } from "@tangow/core";
 import { Button, Field, FieldLabel, Input } from "@tangow/ui-web";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
+import { failureText } from "../lib/failure-text";
 import { harnessAuth, rpc } from "../lib/rpc";
 import { ModelDetail } from "./model-settings/model-detail";
 import { useModelSettings } from "./model-settings/use-model-settings";

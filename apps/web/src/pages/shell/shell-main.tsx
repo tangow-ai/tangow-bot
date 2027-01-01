@@ -9,7 +9,6 @@ import { BotAvatar } from "@tangow/ui-web";
 import { Paperclip } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
-import { failureRepair } from "../../lib/failure-repair";
 import { rpc } from "../../lib/rpc";
 import { useUnchanged } from "../../lib/use-unchanged";
 import type { ProviderDetail } from "../provider-detail";
