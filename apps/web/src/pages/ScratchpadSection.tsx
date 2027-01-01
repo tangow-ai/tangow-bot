@@ -5,10 +5,13 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { rpc } from "../lib/rpc";
+import { CouldNotLoad } from "./bot-page/page-kit";
 
 export function ScratchpadSection({ botId }: { botId: string }) {
   const { t } = useLingui();
   const [items, setItems] = useState<ScratchpadItem[]>([]);
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +22,7 @@ export function ScratchpadSection({ botId }: { botId: string }) {
     const list = await rpc.scratchpad.list({ botId });
     if (generation !== listGeneration.current) return;
     setItems(list);
+    setUnread(false);
   }
 
   useEffect(() => {
@@ -28,15 +32,17 @@ export function ScratchpadSection({ botId }: { botId: string }) {
       .then((list) => {
         if (generation !== listGeneration.current) return;
         setItems(list);
+        setUnread(false);
       })
       .catch(() => {
         if (generation !== listGeneration.current) return;
         setItems([]);
+        setUnread(true);
       });
     return () => {
       listGeneration.current += 1;
     };
-  }, [botId]);
+  }, [botId, attempt]);
 
   async function addItem() {
     const title = draft.trim();
@@ -105,7 +111,9 @@ export function ScratchpadSection({ botId }: { botId: string }) {
       <div className="mb-3 text-[14px] text-muted-foreground">
         <Trans>Open work</Trans>
       </div>
-      {items.length === 0 ? (
+      {unread ? (
+        <CouldNotLoad onRetry={() => setAttempt((count) => count + 1)} className="py-1 text-meta" />
+      ) : items.length === 0 ? (
         <div className="py-1 text-[13.5px] text-muted-foreground/80">
           <Trans>None yet</Trans>
         </div>
