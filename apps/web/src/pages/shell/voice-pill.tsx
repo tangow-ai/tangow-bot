@@ -35,7 +35,7 @@ export function DetachedVoicePill({
 }) {
   const bot = voice?.bot;
   const name = (
-    <span className="min-w-0 truncate" dir="auto">
+    <span className="rk-voice-name" dir="auto">
       {bot?.name}
     </span>
   );

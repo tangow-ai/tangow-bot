@@ -88,10 +88,15 @@ export async function signup(
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
-export async function captureScreenshot(page: Page, testInfo: TestInfo, name: string) {
+export async function captureScreenshot(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  animations: "allow" | "disabled" = "disabled",
+) {
   const screenshotPath = testInfo.outputPath(`${name}.png`);
   await page.screenshot({
-    animations: "disabled",
+    animations,
     caret: "hide",
     fullPage: true,
     path: screenshotPath,
@@ -100,7 +105,12 @@ export async function captureScreenshot(page: Page, testInfo: TestInfo, name: st
 }
 
 /** Captures the page once in each colour scheme, after the theme and its colour transitions have settled. */
-export async function captureBothThemes(page: Page, testInfo: TestInfo, name: string) {
+export async function captureBothThemes(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  animations?: "allow",
+) {
   // A click leaves the pointer on the button that held still, which would be captured hovered.
   await page.mouse.move(0, 0);
   for (const colorScheme of ["light", "dark"] as const) {
@@ -115,7 +125,7 @@ export async function captureBothThemes(page: Page, testInfo: TestInfo, name: st
         .filter((animation) => animation instanceof CSSTransition);
       await Promise.all(transitions.map((transition) => transition.finished.catch(() => {})));
     }, colorScheme);
-    await captureScreenshot(page, testInfo, `${name}-${colorScheme}`);
+    await captureScreenshot(page, testInfo, `${name}-${colorScheme}`, animations);
   }
   await page.emulateMedia({ colorScheme: "light" });
 }

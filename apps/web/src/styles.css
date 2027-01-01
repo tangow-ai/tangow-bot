@@ -119,6 +119,22 @@ html[data-surface="quick-bar"] #root {
 .rk-voice-place {
   margin-top: var(--voice-drop);
 }
+/* A name too long for the pill runs to the end of its room and fades out there. An ellipsis would
+   leave a hole before the words after it. A name that fits does not scroll, so it never fades. */
+.rk-voice-name {
+  @apply min-w-0 overflow-hidden whitespace-nowrap scroll-fade-e scroll-fade-e-4;
+  --scroll-fade-reveal: 1px;
+  &:dir(rtl) {
+    --scroll-fade-mask: linear-gradient(
+      to left,
+      #000 calc(100% - var(--scroll-fade-e, 0px)),
+      transparent
+    );
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-mask: none;
+  }
+}
 @layer components {
   .rk-voice-row {
     display: none;

@@ -1,7 +1,7 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import type { Bot } from "@tangow/contracts";
 import {
-  captureBothThemes,
+  captureBothThemes as captureThemes,
   completeOnboarding,
   createNamedBot,
   openUserSettings,
@@ -250,6 +250,42 @@ async function expectPillClear(page: Page, where: string) {
     shown: name.clientWidth,
   }));
   expect(shown, `${where}: the title`).toBeGreaterThanOrEqual(Math.min(full, room));
+}
+
+/** With animations disabled, Playwright ends the scroll-driven one that fades a cut name. */
+const captureBothThemes = (page: Page, testInfo: TestInfo, name: string) =>
+  captureThemes(page, testInfo, name, "allow");
+
+/** A cut name runs to the edge of its box, faded, and one word space follows; a whole one has no fade. */
+async function expectNameCut(page: Page, cut: boolean, where: string) {
+  const read = () =>
+    page.getByTestId("voice-pill").evaluate((pill) => {
+      const name = pill.querySelector<HTMLElement>("button span[dir=auto]")!;
+      const text = document.createRange();
+      text.selectNodeContents(name);
+      const box = name.getBoundingClientRect();
+      const rest = name.nextSibling;
+      const at = (from: number, to: number) => {
+        const range = document.createRange();
+        range.setStart(rest!, from);
+        range.setEnd(rest!, to);
+        return range.getBoundingClientRect();
+      };
+      const style = getComputedStyle(name);
+      return {
+        ellipsis: style.textOverflow === "ellipsis",
+        fade: style.getPropertyValue("--scroll-fade-e"),
+        hidden: text.getBoundingClientRect().width - box.width,
+        // The space before "is", against the one between "is" and "waiting".
+        extra: rest ? at(1, 2).left - box.right - at(3, 4).width : 0,
+      };
+    });
+  await expect.poll(async () => (await read()).fade, where).toBe(cut ? "16px" : "0px");
+  const seen = await read();
+  expect(seen.ellipsis, where).toBe(false);
+  if (cut) expect(seen.hidden, where).toBeGreaterThan(1);
+  else expect(Math.abs(seen.hidden), where).toBeLessThan(1);
+  expect(Math.abs(seen.extra), where).toBeLessThanOrEqual(1);
 }
 
 async function expectContentUnderPill(cover: Locator, where: string) {
@@ -764,7 +800,7 @@ test("the voice pauses while the bot's computer boots, and on its screen", async
 test("away from its bot, the pill says the bot waits, and counts what it said as read", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await signUpWithVoice(page);
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
   const name = "Maximilien the Second of Montparnasse";
@@ -779,9 +815,48 @@ test("away from its bot, the pill says the bot waits, and counts what it said as
   await page.getByTestId("open-voice").click();
   await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
 
+  const capturePill = async (state: string, suffix: string) => {
+    // One is cut on a wide letter, one on a narrow letter, one fits.
+    for (const [shot, shown] of [
+      ["wide", "Mammoth Workshop of Wommelgem"],
+      ["narrow", "Lillian Tillitt of Illiers-Combray"],
+      ["short", "Dan"],
+    ] as const) {
+      await rpc(page, "bots/update", { botId: chief!.id, name: shown });
+      await page.setViewportSize({ width: 1440, height: 720 });
+      await expect(
+        pill.getByRole("button", { name: `${shown}${suffix}`, exact: true }),
+      ).toBeVisible();
+      for (const [size, width, height] of [
+        ["-row", 1440, 720],
+        ["", 1280, 720],
+        ["-600", 600, 720],
+        ["-phone", 390, 844],
+        ["-375", 375, 812],
+        ["-360", 360, 800],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        const where = `${shown}, ${state}, ${width} wide`;
+        await expectPillClear(page, where);
+        await expectNameCut(page, shot !== "short", where);
+        const box = (await pill.boundingBox())!;
+        expect(box.width, where).toBeLessThanOrEqual(width < 480 ? width - 32 : 356);
+        await captureBothThemes(page, testInfo, `detached-${state}-${shot}${size}`);
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await openUserSettings(page);
+      await expectPillRaised(page, `${shown}, ${state}, over Settings`);
+      await expectNameCut(page, shot !== "short", `${shown}, ${state}, over Settings`);
+      await captureBothThemes(page, testInfo, `detached-${state}-${shot}-cover`);
+      await page.keyboard.press("Escape");
+    }
+  };
+
   await list.getByRole("button", { name: "Ana" }).first().click();
   await rpc(page, "threads/markUnread", { botId: chief!.id });
   await expect.poll(unread).toBe(false);
+  await capturePill("named", "");
+  await rpc(page, "bots/update", { botId: chief!.id, name });
   await pill.getByRole("button", { name }).click();
 
   await page.getByPlaceholder(`Message ${name}`).fill("which city should I use?");
@@ -792,35 +867,21 @@ test("away from its bot, the pill says the bot waits, and counts what it said as
   await expect(says).toHaveCount(0);
 
   await list.getByRole("button", { name: "Ana" }).first().click();
-  for (const [shot, shown] of [
-    ["long", name],
-    ["short", "Dan"],
-  ] as const) {
-    await rpc(page, "bots/update", { botId: chief!.id, name: shown });
-    await page.setViewportSize({ width: 1440, height: 720 });
-    await expect(pill.getByRole("button", { name: `${shown} is waiting for you` })).toBeVisible();
-    for (const [size, width, height] of [
-      ["-row", 1440, 720],
-      ["", 1280, 720],
-      ["-600", 600, 720],
-      ["-phone", 390, 844],
-    ] as const) {
-      await page.setViewportSize({ width, height });
-      await expectPillClear(page, `${shown} waits, ${width} wide`);
-      const box = (await pill.boundingBox())!;
-      expect(box.width).toBeLessThanOrEqual(width < 480 ? width - 32 : 356);
-      await captureBothThemes(page, testInfo, `detached-waiting-${shot}${size}`);
-    }
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await openUserSettings(page);
-    await expectPillRaised(page, `${shown} waits, over Settings`);
-    await captureBothThemes(page, testInfo, `detached-waiting-${shot}-cover`);
-    await page.keyboard.press("Escape");
-  }
+  await capturePill("waiting", " is waiting for you");
+  await rpc(page, "bots/update", { botId: chief!.id, name });
   await replaceLiveVoice(page, chief!.id);
   await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
-  await expect(says).toBeVisible();
-  await captureBothThemes(page, testInfo, "detached-waiting-paused");
+  await expect(pill.getByRole("button", { name: `${name} is waiting for you` })).toBeVisible();
+  for (const [size, width, height] of [
+    ["", 1280, 720],
+    ["-phone", 390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expectNameCut(page, true, `paused, ${width} wide`);
+    await captureBothThemes(page, testInfo, `detached-waiting-paused${size}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await rpc(page, "bots/update", { botId: chief!.id, name: "Dan" });
 
   await pill.getByRole("button", { name: "Dan is waiting for you" }).click();
   await expect(page.locator("[data-voice-detached]")).toHaveCount(0);
