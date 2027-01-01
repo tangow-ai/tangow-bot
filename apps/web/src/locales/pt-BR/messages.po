@@ -2586,8 +2586,8 @@ msgstr "Falhou {when}"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "Ocorreu um erro ao enviar a mensagem"
+msgid "Argh, your message didn't send"
+msgstr "Eita, sua mensagem não foi enviada"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
@@ -3452,6 +3452,58 @@ msgstr "Nenhum catálogo de modelos está disponível."
 #: src/pages/bot-page/routine-copy.ts:27
 msgid "No model connected"
 msgstr "Nenhum modelo conectado"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Connect a model"
+msgstr "Conectar um modelo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Sign in again"
+msgstr "Entrar de novo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Change model"
+msgstr "Trocar de modelo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "Ih, seu login do modelo expirou"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, this model has no usage left"
+msgstr "Ih, acabou o limite desse modelo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, this model isn't available"
+msgstr "Ih, esse modelo não está disponível"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot's computer isn't responding"
+msgstr "Eita, o computador do bot não responde"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, the model isn't responding"
+msgstr "Ih, o modelo não está respondendo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot stopped partway through"
+msgstr "Eita, o bot parou no meio do caminho"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Details"
+msgstr "Detalhes"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "Login expirado"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "Limite atingido"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "Modelo indisponível"
 
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"

@@ -59,6 +59,8 @@ export interface BotPageProps {
   primary: boolean;
   /** `null` until this bot's routines are read. */
   routines: Routine[] | null;
+  /** Opened from a group for a member's model alone: going back closes it. */
+  modelOnly?: boolean;
   view: BotPageView;
   onView: (view: BotPageView) => void;
   onClose: () => void;
@@ -78,6 +80,7 @@ export function BotPage({
   userId,
   primary,
   routines,
+  modelOnly = false,
   view,
   onView,
   onClose,
@@ -159,12 +162,16 @@ export function BotPage({
     <div
       ref={root}
       data-testid="bot-page"
-      aria-busy={(!archived && routines === null && !readFailed) || undefined}
+      aria-busy={(!archived && !modelOnly && routines === null && !readFailed) || undefined}
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="flex shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5">
         {detail ? (
-          <BackCapsule ref={backButton} label={tabLabels[view.tab]} onClick={back} />
+          <BackCapsule
+            ref={backButton}
+            label={modelOnly ? t`Chat` : tabLabels[view.tab]}
+            onClick={modelOnly ? onClose : back}
+          />
         ) : (
           <BackCapsule key="chat" label={t`Chat`} className="md:hidden" onClick={onClose} />
         )}

@@ -15,11 +15,26 @@ How to write an entry:
 
 ## [Unreleased]
 
-### 2026-12-31
+### 2027-01-01
 
 #### Added
 
 - **You can let an [external agent](docs/agent-access.md) talk to your primary bot.** Reconnect the agent and turn on “Talk to your primary bot” to let it send messages, wait for replies and stop work it started. On web, desktop and mobile, the agent’s name appears under its messages and you can expand long requests.
+
+#### Changed
+
+- On web and desktop, when a bot can’t finish, the conversation now keeps one clear line in your language at the place it stopped, with a button to change the model, sign in again or connect one when that repairs it, instead of a technical error above the message field that vanished after you saw it; debug mode adds the original error under Details.
+
+#### Fixed
+
+- On web, desktop and mobile, a failed routine now says when its model has no usage left, isn’t available or needs you to sign in again, and a routine that fails before it starts shows in the conversation instead of leaving no trace.
+
+### 2026-12-31
+
+#### Fixed
+
+- On iPhone and Android, when the server can’t be reached, Home, Your turn, the Library, Search and a conversation you open now say so in one clear line instead of a technical error, the tabs offer Try again, a list already on screen stays readable, and the line leaves by itself once the server answers.
+- On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error (a plain line under the field in the quick bar), even when the connection hangs.
 
 ### 2026-12-30
 

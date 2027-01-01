@@ -187,9 +187,6 @@ function QuickBar() {
           pendingAttachments={NO_ATTACHMENTS}
           attachmentNotice={null}
           sendError={thread.sendError}
-          runError={null}
-          runErrorId={null}
-          onRunErrorPresented={ignore}
           onDismissError={thread.clearSendError}
           sending={thread.sending}
           fileInputRef={fileInputRef}

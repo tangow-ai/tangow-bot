@@ -2586,8 +2586,8 @@ msgstr "{when} başarısız oldu"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "Mesaj gönderilemedi"
+msgid "Argh, your message didn't send"
+msgstr "Tüh, mesajın gitmedi"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
@@ -3452,6 +3452,58 @@ msgstr "Kullanılabilir model kataloğu yok."
 #: src/pages/bot-page/routine-copy.ts:27
 msgid "No model connected"
 msgstr "Bağlı model yok"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Connect a model"
+msgstr "Model bağla"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Sign in again"
+msgstr "Yeniden oturum aç"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Change model"
+msgstr "Modeli değiştir"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "Hmm, sağlayıcı oturumunun süresi doldu"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, this model has no usage left"
+msgstr "Tüh, bu model için kullanım hakkın bitti"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, this model isn't available"
+msgstr "Hmm, bu model şu an kullanılamıyor"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot's computer isn't responding"
+msgstr "Hmm, botun bilgisayarı yanıt vermiyor"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, the model isn't responding"
+msgstr "Tüh, model şu an yanıt vermiyor"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot stopped partway through"
+msgstr "Hayda, bot işi yarıda bıraktı"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Details"
+msgstr "Ayrıntılar"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "Oturum süresi doldu"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "Kullanım hakkı bitti"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "Model kullanılamıyor"
 
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"

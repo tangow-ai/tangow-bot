@@ -4,6 +4,10 @@ import { RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
+import {
+  ServerUnreachable,
+  ServerUnreachableLine,
+} from "../../../components/home/server-unreachable";
 import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { NativeSymbol } from "../../../components/native-symbol";
@@ -53,9 +57,12 @@ export default function YourTurn() {
         spaces={spaces}
         viewerUserId={me?.userId}
         header={
-          <Text accessibilityRole="header" style={[styles.largeTitle, { paddingBottom: 16 }]}>
-            {t("Your turn")}
-          </Text>
+          <>
+            <Text accessibilityRole="header" style={[styles.largeTitle, { paddingBottom: 16 }]}>
+              {t("Your turn")}
+            </Text>
+            <ServerUnreachableLine gapBelow={20} />
+          </>
         }
         topInset={top}
         bottomInset={clearance}
@@ -93,6 +100,7 @@ export default function YourTurn() {
       />
       {/* The list runs under the status bar and fades out beneath it, as on Home. */}
       <ThreadScrollEdge height={top + 24} />
+      <ServerUnreachable />
     </View>
   );
 }

@@ -31,6 +31,8 @@ import { DraftMirror } from "./composer-mirror";
 import { ComposerNotices } from "./composer-notices";
 import { MentionPicker, SlashPicker, useComposerPickers } from "./composer-pickers";
 import type { PendingAttachment } from "./layout";
+import type { DraftContent } from "./unsent-draft";
+import { prependDraft, prependMentions } from "./unsent-draft";
 
 export const Composer = memo(function Composer({
   activeName,
@@ -41,9 +43,6 @@ export const Composer = memo(function Composer({
   pendingAttachments,
   attachmentNotice,
   sendError,
-  runError,
-  runErrorId,
-  onRunErrorPresented,
   onDismissError,
   sending,
   fileInputRef,
@@ -82,19 +81,17 @@ export const Composer = memo(function Composer({
   pendingAttachments: PendingAttachment[];
   attachmentNotice: string | null;
   sendError: string | null;
-  runError: string | null;
-  runErrorId: string | null;
-  onRunErrorPresented: (runId: string) => void;
   onDismissError: () => void;
   sending: boolean;
   fileInputRef: RefObject<HTMLInputElement | null>;
   onAttachmentPick: (files: FileList | null) => void | Promise<void>;
   onRemoveAttachment: (attachment: PendingAttachment) => void;
+  /** Resolves to false when the message did not leave: its draft comes back into the field. */
   onSend: (
     text: string,
     mentions?: ComposerMention[],
     options?: { linkPreview?: false },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Reads what the first complete link of the draft looks like; absent, no preview is shown. */
   previewLink?: PreviewLink;
   onStop: () => Promise<void>;
@@ -106,7 +103,7 @@ export const Composer = memo(function Composer({
   replyTargetName?: string;
   onClearReply?: () => void;
   rewindTarget?: MessageItem | null;
-  rewindDraft?: { key: string; text: string; linkPreviewRemoved?: boolean } | null;
+  rewindDraft?: { key: string; text: string } | null;
   rewindRemovedCount?: number;
   rewindArtifacts?: { id: string; name: string }[];
   onCancelRewind?: () => void;
@@ -144,7 +141,6 @@ export const Composer = memo(function Composer({
 
   const rewindDraftKey = rewindDraft?.key ?? null;
   const rewindDraftText = rewindDraft?.text ?? "";
-  const rewindDraftLinkPreviewRemoved = rewindDraft?.linkPreviewRemoved ?? false;
 
   useEffect(() => {
     if (!rewindDraftKey) return;
@@ -152,9 +148,8 @@ export const Composer = memo(function Composer({
     // Only what the edited message still names stays picked.
     setSelectedMentions((current) => mentionsInDraft(rewindDraftText, current));
     setSelectedSkill((current) => skillInDraft(rewindDraftText, current));
-    if (rewindDraftLinkPreviewRemoved) linkPreview.remove();
     textareaRef.current?.focus();
-  }, [rewindDraftKey, rewindDraftText, rewindDraftLinkPreviewRemoved, linkPreview]);
+  }, [rewindDraftKey, rewindDraftText]);
 
   const {
     isDictating,
@@ -165,6 +160,7 @@ export const Composer = memo(function Composer({
     dictationError,
     setDictationError,
     dictationPreviewRef,
+    prependToDictation,
     startDictation,
     cancelDictation,
     insertDictation,
@@ -312,8 +308,21 @@ export const Composer = memo(function Composer({
     onSlashAction?.(action);
   }
 
+  /** A message that did not leave comes back ahead of whatever was written since. */
+  function takeBack(unsent: DraftContent, withoutPreview: boolean) {
+    if (!unsent.draft.trim()) return;
+    prependToDictation(unsent);
+    setDraft((current) => prependDraft(unsent.draft, current));
+    setSelectedMentions((current) => prependMentions(unsent.mentions, current));
+    setSelectedSkill(unsent.skill);
+    if (withoutPreview) linkPreview.remove();
+    // A click on Send left the keyboard nowhere; a field the person moved to keeps it.
+    if (document.activeElement === document.body) textareaRef.current?.focus();
+  }
+
   function send() {
     if (!canSend || sending || disabled) return;
+    if (variant === "bar") dismissError();
     const text = serializeComposerPrompt(draft, skillInDraft(draft, selectedSkill));
     const mentions = mentionsInDraft(draft, selectedMentions);
     setDraft("");
@@ -322,7 +331,12 @@ export const Composer = memo(function Composer({
     setSelectedMentions([]);
     const withoutPreview = linkPreview.isRemoved();
     linkPreview.reset();
-    void onSend(text, mentions, withoutPreview ? { linkPreview: false } : undefined);
+    const unsent = { draft, mentions, skill: skillInDraft(draft, selectedSkill) };
+    void onSend(text, mentions, withoutPreview ? { linkPreview: false } : undefined).then(
+      (delivered) => {
+        if (!delivered) takeBack(unsent, withoutPreview);
+      },
+    );
     const shell = shellRef.current;
     if (shell && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       shell.animate([{ transform: "scale(0.99)" }, { transform: "scale(1)" }], {
@@ -384,6 +398,30 @@ export const Composer = memo(function Composer({
     </Button>
   ) : null;
 
+  function dismissError() {
+    setDictationError(null);
+    onDismissError();
+  }
+
+  const notices = (
+    <ComposerNotices
+      variant={variant}
+      sendError={sendError}
+      dictationError={dictationError}
+      onDismissError={() => {
+        dismissError();
+        window.requestAnimationFrame(() => textareaRef.current?.focus());
+      }}
+      replyTarget={replyTarget}
+      replyTargetName={replyTargetName}
+      onClearReply={onClearReply}
+      rewindTarget={rewindTarget}
+      rewindRemovedCount={rewindRemovedCount}
+      onCancelRewind={onCancelRewind}
+      attachmentNotice={attachmentNotice}
+    />
+  );
+
   return (
     <fieldset
       data-slot="composer"
@@ -393,25 +431,7 @@ export const Composer = memo(function Composer({
         variant === "capsule" ? "pt-3 pb-5" : "p-0",
       )}
     >
-      <ComposerNotices
-        sendError={sendError}
-        runError={runError}
-        dictationError={dictationError}
-        runErrorId={runErrorId}
-        onRunErrorPresented={onRunErrorPresented}
-        onDismissError={() => {
-          setDictationError(null);
-          onDismissError();
-          window.requestAnimationFrame(() => textareaRef.current?.focus());
-        }}
-        replyTarget={replyTarget}
-        replyTargetName={replyTargetName}
-        onClearReply={onClearReply}
-        rewindTarget={rewindTarget}
-        rewindRemovedCount={rewindRemovedCount}
-        onCancelRewind={onCancelRewind}
-        attachmentNotice={attachmentNotice}
-      />
+      {variant === "capsule" ? notices : null}
       {pickers.mentionPickerOpen ? (
         <MentionPicker
           id={pickers.mentionListboxId}
@@ -514,15 +534,16 @@ export const Composer = memo(function Composer({
             <textarea
               ref={textareaRef}
               value={draft}
-              onChange={(event) =>
+              onChange={(event) => {
+                if (variant === "bar") dismissError();
                 updateDraft(
                   event.target.value,
                   (event.nativeEvent as InputEvent).inputType === "insertFromPaste"
                     ? "paste"
                     : "type",
                   event.target.selectionStart,
-                )
-              }
+                );
+              }}
               onSelect={(event) => {
                 const { selectionStart, selectionEnd } = event.currentTarget;
                 setSelection([selectionStart, selectionEnd]);
@@ -608,6 +629,7 @@ export const Composer = memo(function Composer({
           </div>
         )}
       </ComposerShell>
+      {variant === "bar" ? notices : null}
     </fieldset>
   );
 });

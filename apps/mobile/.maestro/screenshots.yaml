@@ -106,6 +106,37 @@ tags:
     timeout: 10000
 - tapOn: "Home"
 
+# With the server gone, what is loaded stays under one line, which leaves once it answers again.
+- evalScript: ${output.api = http.get(TANGOW_API_CONTROL_URL + "/down")}
+- assertTrue: ${output.api.ok}
+- extendedWaitUntil:
+    visible: "Oh no, can't reach the server"
+    timeout: 20000
+- assertVisible: "Researcher.*"
+- takeScreenshot: "04c-unreachable-loaded"
+# Opened without a server, every tab says so in place of its content.
+- launchApp:
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Oh no, can't reach the server"
+    timeout: 20000
+- assertVisible: "Try again"
+- assertNotVisible: "Create"
+- takeScreenshot: "04d-unreachable-home"
+- tapOn: "Your turn.*"
+- assertVisible: "Oh no, can't reach the server"
+- takeScreenshot: "04e-unreachable-your-turn"
+- tapOn: "Library"
+- assertVisible: "Oh no, can't reach the server"
+- tapOn: "Home"
+- evalScript: ${output.api = http.get(TANGOW_API_CONTROL_URL + "/up")}
+- assertTrue: ${output.api.ok}
+- extendedWaitUntil:
+    visible: "Researcher.*"
+    timeout: 20000
+- assertNotVisible: "Oh no, can't reach the server"
+
 # The person's own uploads stay out of the Library; the widget the Writer bot built is shelved.
 - tapOn: "Library"
 - extendedWaitUntil:

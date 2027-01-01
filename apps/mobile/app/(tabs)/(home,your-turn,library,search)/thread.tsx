@@ -262,6 +262,7 @@ import {
 import { pinnedJumpOffset } from "../../../lib/pinned-jump";
 import { reactionPopKey, useReactionPops } from "../../../lib/reaction-pop";
 import { threadRefreshDelayMs } from "../../../lib/refresh";
+import { serverMessage } from "../../../lib/server-error";
 import { isViewedRunLine, originSession } from "../../../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../../../lib/shared-bot";
 import { closeSheet, openSheet } from "../../../lib/sheet";
@@ -665,7 +666,9 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const drawnRows = useRef<ReadonlyMap<string, ThreadRow>>(new Map());
   const liveView = useMemo((): ThreadView => {
     const projected = projectThreadView(snap?.entries ?? [], {
+      // A failed run still shows in the box above the composer here, not as a line in the thread.
       rendersNothing: (item) =>
+        item.kind === "failure" ||
         drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)),
       progress: snap?.layer,
       imageStacks: true,
@@ -1139,6 +1142,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     });
   }
 
+  /** The server answered: the line that said it could not be reached goes by itself. */
+  function clearUnreachable() {
+    setError((shown) => (shown === t("Oh no, can't reach the server") ? null : shown));
+  }
+
   async function refresh() {
     if (!botId && !groupId) return;
     const targetBotId = botId;
@@ -1150,6 +1158,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! },
       ),
     );
+    clearUnreachable();
     if (
       !shouldApplyMobileThreadRefresh({
         requestEpoch: epoch,
@@ -1179,6 +1188,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         around: { entryId: target.messageId },
       }),
     ]);
+    clearUnreachable();
     const snap = threadEntriesOf(response);
     // The epoch check drops a jump that raced a conversation clear (or a bot switch); the
     // generation check drops an older same-thread jump that finished after a newer one.
@@ -1309,17 +1319,15 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     historyEpoch.current += 1;
     const abort = new AbortController();
     void (async () => {
-      // Pending search jumps load the around-page separately; avoid replacing it with latest.
+      // Pending search jumps load the around-page separately, and say themselves what failed;
+      // avoid replacing it with latest.
       const next = messageId
         ? await rpc<MobileThreadResponse>(
             "threads/get",
             groupId ? { groupId } : { botId: botId! },
-          ).catch((err: Error) => {
-            setError(err.message);
-            return null;
-          })
+          ).catch(() => null)
         : await refresh().catch((err: Error) => {
-            setError(err.message);
+            setError(serverMessage(err) || t("Oh no, can't reach the server"));
             return null;
           });
       if (abort.signal.aborted) return;
@@ -1418,7 +1426,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     let left = false;
     void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : t("Could not open message"));
+        setError(serverMessage(err) || t("Could not open message"));
       })
       .finally(() => {
         if (!left) setSettledThread(groupId ?? botId ?? null);
@@ -4425,6 +4433,7 @@ function SessionSheet({
         ? projectThreadView(entries, {
             rendersNothing: (item) =>
               drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)) ||
+              item.kind === "failure" ||
               isViewedRunLine(item, session.runId),
           }).rows
         : [],

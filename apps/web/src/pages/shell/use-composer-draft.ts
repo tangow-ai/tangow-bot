@@ -4,8 +4,6 @@ import { attachmentsForThread, inferAttachmentMimeType } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { copyableMessageText } from "../../lib/message-text";
 import { revokePendingAttachmentPreviews } from "../../lib/pending-attachments";
-import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../../lib/run-error-storage";
-import { threadRunError } from "../../lib/thread-events";
 import type { MessageItem } from "../../lib/thread-items";
 import type { PendingAttachment } from "./layout";
 import type { Roster } from "./use-roster";
@@ -18,35 +16,22 @@ import type { ThreadViewState } from "./use-thread-view";
 export function useComposerDraft({ roster, thread }: { roster: Roster; thread: ThreadViewState }) {
   const { t } = useLingui();
   const { active, groupId, inGroup, activeBotId, activeGroupId } = roster;
-  const { activeSnapshot, view, rowIndexOf, resolveTranscriptMemberName, personOf } = thread;
+  const { view, rowIndexOf, resolveTranscriptMemberName, personOf } = thread;
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const [replyTarget, setReplyTarget] = useState<MessageItem | null>(null);
   const [rewindTarget, setRewindTarget] = useState<MessageItem | null>(null);
   const [rewindArtifacts, setRewindArtifacts] = useState<{ id: string; name: string }[]>([]);
-  // `key` re-seeds the composer draft: once when rewind starts, again when a failed send
-  // has to hand the typed text back.
-  const [rewindDraft, setRewindDraft] = useState<{
-    key: string;
-    text: string;
-    linkPreviewRemoved?: boolean;
-  } | null>(null);
+  // `key` seeds the composer draft when rewind starts.
+  const [rewindDraft, setRewindDraft] = useState<{ key: string; text: string } | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [dismissedRunErrorIds, setDismissedRunErrorIds] =
-    useState<ReadonlySet<string>>(readSeenRunErrorIds);
   const activePendingAttachments = useMemo(
     () => attachmentsForThread(pendingAttachments, inGroup ? groupId : active?.id),
     [active?.id, groupId, inGroup, pendingAttachments],
   );
   const activeReplyTarget = replyTarget && rowIndexOf.has(replyTarget.id) ? replyTarget : null;
   const activeRewindTarget = rewindTarget && rowIndexOf.has(rewindTarget.id) ? rewindTarget : null;
-  const runError = threadRunError(activeSnapshot, dismissedRunErrorIds);
-  const displayedRunError = !sendError ? runError : null;
-  const displayedRunErrorId = displayedRunError ? (activeSnapshot?.run?.id ?? null) : null;
-  const handleRunErrorPresented = useCallback((runId: string) => {
-    rememberSeenRunErrorId(runId);
-  }, []);
   const replyTargetName = activeReplyTarget
     ? activeReplyTarget.role === "user"
       ? (activeReplyTarget.agent?.name ?? personOf(activeReplyTarget)?.name ?? t`You`)
@@ -126,17 +111,6 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
     setSendError(null);
   }, [active?.id, groupId, inGroup, cancelRewind]);
 
-  function dismissComposerError() {
-    // The strip shows one message at a time, so only dismiss the run failure when it is the
-    // one on screen; otherwise a live run would be silenced before it has even failed.
-    const failedRunId = displayedRunErrorId;
-    setSendError(null);
-    if (failedRunId) {
-      rememberSeenRunErrorId(failedRunId);
-      setDismissedRunErrorIds((current) => new Set(current).add(failedRunId));
-    }
-  }
-
   return {
     pendingAttachments,
     setPendingAttachments,
@@ -153,16 +127,11 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
     rewindArtifacts,
     setRewindArtifacts,
     rewindDraft,
-    setRewindDraft,
     rewindRemovedCount,
     startRewind,
     cancelRewind,
     sendError,
     setSendError,
-    displayedRunError,
-    displayedRunErrorId,
-    handleRunErrorPresented,
-    dismissComposerError,
   };
 }
 

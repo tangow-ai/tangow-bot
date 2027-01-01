@@ -2586,8 +2586,8 @@ msgstr "Ошибка {when}"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "Не удалось отправить сообщение"
+msgid "Argh, your message didn't send"
+msgstr "Ну вот, сообщение не отправилось"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
@@ -3452,6 +3452,58 @@ msgstr "Каталога моделей нет."
 #: src/pages/bot-page/routine-copy.ts:27
 msgid "No model connected"
 msgstr "Модель не подключена"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Connect a model"
+msgstr "Подключить модель"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Sign in again"
+msgstr "Войти снова"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Change model"
+msgstr "Сменить модель"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "Ну вот, нужно снова войти в аккаунт модели"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, this model has no usage left"
+msgstr "Ну вот, лимит модели закончился"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, this model isn't available"
+msgstr "Хм, эта модель недоступна"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot's computer isn't responding"
+msgstr "Хм, компьютер бота не отвечает"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, the model isn't responding"
+msgstr "Хм, модель пока не отвечает"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot stopped partway through"
+msgstr "Ну вот, бот остановился на полпути"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Details"
+msgstr "Подробности"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "Сеанс истёк"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "Лимит исчерпан"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "Модель недоступна"
 
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"

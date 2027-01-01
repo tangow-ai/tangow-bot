@@ -4,6 +4,7 @@ import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@t
 import { lockBotVisibility, writeBotSharing } from "./bot-visibility.js";
 import type { Prisma, PrismaClient } from "./client.js";
 import { followUpSourceRole } from "./messages.js";
+import { routineReadsWakes } from "./sessions.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 
 export { PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
@@ -150,7 +151,7 @@ export async function readsWakes(
       where: { id: run.routineId },
       select: { internal: true, untrustedPrompt: true },
     });
-    return Boolean(routine && (routine.internal || !routine.untrustedPrompt));
+    return routine !== null && routineReadsWakes(routine);
   }
   return false;
 }

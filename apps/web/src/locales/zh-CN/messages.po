@@ -2586,8 +2586,8 @@ msgstr "{when}失败"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "发送消息失败"
+msgid "Argh, your message didn't send"
+msgstr "哎呀，这条消息没发出去"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
@@ -3452,6 +3452,58 @@ msgstr "没有可用的模型目录。"
 #: src/pages/bot-page/routine-copy.ts:27
 msgid "No model connected"
 msgstr "未连接模型"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Connect a model"
+msgstr "连接模型"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Sign in again"
+msgstr "重新登录"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Change model"
+msgstr "更换模型"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "呃，模型账号登录过期了"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, this model has no usage left"
+msgstr "哎呀，这个模型的额度用完了"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, this model isn't available"
+msgstr "哎呀，这个模型用不了"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot's computer isn't responding"
+msgstr "呃，Bot 的电脑没反应"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, the model isn't responding"
+msgstr "呃，模型那边没回应"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot stopped partway through"
+msgstr "哎呀，Bot 做到一半停了"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Details"
+msgstr "详情"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "登录已过期"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "额度已用完"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "模型不可用"
 
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
