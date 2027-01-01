@@ -965,7 +965,7 @@ it("settles nothing with a choice kept before the voice has said the card", asyn
 });
 
 it("settles nothing with a no said before the voice spoke of the draft, whose turn ends after", async () => {
-  const { push, replied, taken, enqueue, run, prisma } = await cardWaiting("draft");
+  const { push, replied, taken, enqueue, prisma } = await cardWaiting("draft");
   push({ type: "speech" });
   replied(approve);
   push({ type: "turn", role: "person", turnId: "no", text: "No" });
@@ -973,7 +973,7 @@ it("settles nothing with a no said before the voice spoke of the draft, whose tu
   await vi.waitFor(() =>
     expect(taken).toContainEqual({ type: "turn", role: "voice", text: "Understood." }),
   );
-  expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
+  expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "intended" }]);
   expect(enqueue).not.toHaveBeenCalled();
 });
 
@@ -982,7 +982,7 @@ it("settles nothing with a no that follows a failed request from a turn that had
     if (input.text === "And the date") throw new Error("Refused");
     return sendVoiceMessage(deps, actor, input);
   });
-  const { replied, request, heard, answers, taken, enqueue, run, prisma } = data;
+  const { replied, request, heard, answers, taken, enqueue, prisma } = data;
   replied(approve);
   request("more", "And the date", "mail");
   await vi.waitFor(() => expect(answers.at(-1)).toEqual(["more", "The message was not sent."]));
@@ -992,7 +992,7 @@ it("settles nothing with a no that follows a failed request from a turn that had
   await vi.waitFor(() =>
     expect(taken).toContainEqual({ type: "turn", role: "voice", text: "Understood." }),
   );
-  expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
+  expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "intended" }]);
   expect(enqueue).not.toHaveBeenCalled();
 });
 
