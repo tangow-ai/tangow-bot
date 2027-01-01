@@ -26,6 +26,7 @@ describe("classifyRunFailure", () => {
     ["refused key", "401 Unauthorized: invalid api key", "model_sign_in"],
     ["key refused by the provider's API", "xai API error (401): Unauthorized", "model_sign_in"],
     ["mistyped key", "Incorrect API key provided: fake-key.", "model_sign_in"],
+    ["key Google refuses", "400 API key not valid. Please pass a valid API key.", "model_sign_in"],
     [
       "plan limit",
       "You have hit your ChatGPT usage limit (go plan). Try again in ~43000 min.",
@@ -62,6 +63,11 @@ describe("classifyRunFailure", () => {
     [
       "model the provider does not have",
       '404 {"error":{"message":"No such model","code":"model_not_found"}}',
+      "model_unavailable",
+    ],
+    [
+      "model Anthropic does not have",
+      '404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-example"}}',
       "model_unavailable",
     ],
     [

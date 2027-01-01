@@ -28,7 +28,8 @@ opens the run. A silent, queued, running or cancelled run draws nothing.
 A failed run is a log line, not a card: no box, a 44 pt row with
 `xmark.circle.fill` in `destructive`, the routine's name (`rowName` 500, never
 truncated) and, muted, the reason in plain words ("No model connected",
-"Computer unavailable", "Model error"). Consecutive failures of one routine
+"Sign-in expired", "No usage left", "Model unavailable", "Computer
+unavailable", "Model error"). Consecutive failures of one routine
 fold onto the newest, which adds "# failures since <time>" (`time`, tabular,
 with the weekday when the first failed on another day) and opens the newest
 failed run. Hidden runs do not break a fold; anything shown between two
