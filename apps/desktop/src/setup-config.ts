@@ -320,6 +320,14 @@ export function accessHeaders(
   };
 }
 
+export function accessRequestUrlPatterns(origin: string): string[] {
+  const { protocol, hostname, port } = new URL(origin);
+  const secure = protocol === "https:";
+  // Electron treats an omitted port as a wildcard.
+  const authority = `${hostname}:${port || (secure ? "443" : "80")}`;
+  return [`${protocol}//${authority}/*`, `${secure ? "wss" : "ws"}://${authority}/*`];
+}
+
 /**
  * `redirect: "manual"` makes Chromium reject a redirect instead of returning it,
  * so a 3xx never reaches the response branch and only this message identifies it.
