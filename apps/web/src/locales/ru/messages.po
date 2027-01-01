@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · приостановлено"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:252
-#: src/pages/shell/transcript.tsx:469
+#: src/pages/shell/transcript.tsx:473
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} работает"
 
@@ -986,7 +986,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "По умолчанию боты действуют, не спрашивая. Добавляйте исключение только в том случае, если вы хотите сначала просмотреть тип действия."
 
-#: src/pages/shell/transcript.tsx:470
+#: src/pages/shell/transcript.tsx:474
 msgid "Bots are working"
 msgstr "Боты работают"
 
@@ -2302,7 +2302,7 @@ msgstr "Скачивание…"
 msgid "Draft skill"
 msgstr "Черновик навыка"
 
-#: src/pages/shell/shell-main.tsx:176
+#: src/pages/shell/shell-main.tsx:185
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2720,7 +2720,7 @@ msgstr "Изображение {n} из {total}, от {sender}"
 msgid "Image, from {sender}"
 msgstr "Изображение, от {sender}"
 
-#: src/pages/shell/shell-main.tsx:179
+#: src/pages/shell/shell-main.tsx:188
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2912,7 +2912,7 @@ msgstr "Слушать"
 msgid "Listening"
 msgstr "Прослушивание"
 
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:519
 msgid "Load earlier messages"
 msgstr "Загрузить более ранние сообщения"
 
@@ -2941,7 +2941,7 @@ msgstr "Загрузка инструментов…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:519
 msgid "Loading…"
 msgstr "Загрузка…"
 
@@ -3388,7 +3388,7 @@ msgstr "Нет триггера"
 msgid "No usage in this period."
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:201
+#: src/pages/shell/shell-main.tsx:210
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -4627,7 +4627,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Научить задачу"
 
-#: src/pages/shell/shell-main.tsx:290
+#: src/pages/shell/shell-main.tsx:304
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Обучение в процессе. Прекратите обучение, прежде чем отправлять новое сообщение."
 
@@ -5145,3 +5145,7 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/shell/shell-main.tsx:275
+msgid "Your voice and {name}’s replies go through {company}."
+msgstr "Ваш голос и ответы {name} проходят через {company}."

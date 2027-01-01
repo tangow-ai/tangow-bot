@@ -23,7 +23,7 @@ import { MessageActionsSheet } from "./message-actions-sheet";
 import { MessageHoverActions, UserMessageActions } from "./message-hover-actions";
 import { SessionView } from "./session-view";
 import type { RowContext } from "./thread-row";
-import { isBubbleRow, RowMarker, rowChrome, ThreadRowBody } from "./thread-row";
+import { isBubbleRow, RowMarker, rowChrome, SystemLine, ThreadRowBody } from "./thread-row";
 import { useBubbleLongPress } from "./use-bubble-long-press";
 import type { PrepareJump } from "./use-mounted-rows";
 import { KeepPlace, useMountedRows } from "./use-mounted-rows";
@@ -121,6 +121,8 @@ type TranscriptProps = {
   voiceReady: boolean;
   speakingMessageId: string | null;
   onSpeak: (message: MessageItem) => void;
+  /** Where the voice goes, said at the end of the thread. It is never part of the conversation. */
+  voiceNotice?: string;
 };
 
 /** Your own message sits at the end; a bot's, or someone else's in a group, at the start. */
@@ -321,6 +323,7 @@ export const Transcript = memo(function Transcript({
   voiceReady,
   speakingMessageId,
   onSpeak,
+  voiceNotice,
 }: TranscriptProps) {
   const { t } = useLingui();
   const showSteps = useDebugMode();
@@ -337,6 +340,7 @@ export const Transcript = memo(function Transcript({
       followingRef,
       rows,
       running,
+      voiceNotice,
       start,
       placedAt,
       pendingJump,
@@ -552,6 +556,11 @@ export const Transcript = memo(function Transcript({
             ),
         ) ? (
           <ActiveBotGlyph bots={workingBots} label={workingLabel} startedAt={workingStartedAt} />
+        ) : null}
+        {voiceNotice ? (
+          <SystemLine role="status" className="text-balance wrap-anywhere">
+            {voiceNotice}
+          </SystemLine>
         ) : null}
       </div>
       <JumpToLatest atEnd={atEnd} onJump={jumpToLatest} />

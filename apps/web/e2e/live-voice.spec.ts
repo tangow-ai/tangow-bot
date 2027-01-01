@@ -1218,3 +1218,133 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
     .toEqual([{ id: "call", text: expect.stringMatching(/done/i) }]);
   expect((await liveVoice(page)).connection).toBe("connected");
 });
+
+async function expectNoticePlaced(page: Page, notice: Locator, where: string) {
+  const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+  await expect
+    .poll(async () => {
+      const [line, composer] = await Promise.all([
+        boxOf(notice),
+        boxOf(page.getByTestId("composer-bar")),
+      ]);
+      return composer.y - (line.y + line.height);
+    }, where)
+    .toBeGreaterThanOrEqual(8);
+  const [line, pill, composer] = await Promise.all([
+    boxOf(notice),
+    boxOf(page.getByTestId("voice-pill")),
+    boxOf(page.getByTestId("composer-bar")),
+  ]);
+  expect(line.y - (pill.y + pill.height), where).toBeGreaterThanOrEqual(8);
+  expect(line.x, where).toBeGreaterThanOrEqual(composer.x);
+  expect(line.x + line.width, where).toBeLessThanOrEqual(composer.x + composer.width);
+  expect(await notice.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  expect(await notice.evaluate((element) => element.nextElementSibling)).toBeNull();
+}
+
+test("the first voice says where it goes, until the bot's first reply", async ({
+  page,
+}, testInfo) => {
+  await answerScriptedVoice(page);
+  await signup(page, `voice-notice-${Date.now()}@tangow.test`, "password12", "Voice Notice");
+  await completeOnboarding(page);
+  await rpc(page, "voice/connect", { provider: "scripted-relay", apiKey: "fake-relay-voice-key" });
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const sent: string[] = [];
+  page.on("request", (request) => sent.push(request.postData() ?? ""));
+  const disc = page.getByTestId("open-voice");
+  const end = page.getByTestId("voice-pill").getByRole("button").last();
+  const notice = page.getByRole("status").filter({ hasText: /Relay Labs|Scripted/ });
+  const connection = async () => (await liveVoice(page)).connection;
+
+  for (const [locale, name, text] of [
+    ["en", "Dan", "Your voice and Dan’s replies go through Relay Labs."],
+    ["fr", "Dan", "Votre voix et les réponses de Dan passent par Relay Labs."],
+    [
+      "fr",
+      "Maximilien de la Tour",
+      "Votre voix et les réponses de Maximilien de la Tour passent par Relay Labs.",
+    ],
+    ["en", "Dan", "Your voice and Dan’s replies go through Relay Labs."],
+  ] as const) {
+    await rpc(page, "bots/update", { botId: chief!.id, name });
+    await page.evaluate((value) => localStorage.setItem("tangow.uiLocale", value), locale);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.reload();
+    // Held open, as while the browser asks for the microphone.
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/rpc/voice/live", (route) => answered.then(() => route.continue()), {
+      times: 1,
+    });
+    await disc.click();
+    await expect(notice).toHaveText(text);
+    expect(await connection()).toBeUndefined();
+    answer();
+    await expect.poll(connection).toBe("connected");
+    const shot = `voice-notice-${locale}${name === "Dan" ? "" : "-long-name"}`;
+    await expectNoticePlaced(page, notice, shot);
+    await captureBothThemes(page, testInfo, shot);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoticePlaced(page, notice, `${shot}, phone`);
+    await captureBothThemes(page, testInfo, `${shot}-phone`);
+  }
+  await end.click();
+  await expect(notice).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.reload();
+  await disc.click();
+  await expect(notice).toBeVisible();
+  await expect.poll(connection).toBe("connected");
+  const words = { turnId: "turn", text: "Water the ferns" };
+  await providerSends(page, [
+    { type: "speech" },
+    { type: "turn", role: "person", ...words },
+    { type: "request", id: "call", ...words },
+  ]);
+  await expect(page.getByTestId("message-user-bubble")).toHaveText(words.text);
+  await expect(page.getByTestId("message-bot-bubble").last()).toContainText(/done/i, {
+    timeout: 30_000,
+  });
+  await expect(notice).toHaveCount(0);
+  await captureBothThemes(page, testInfo, "voice-notice-gone");
+
+  await end.click();
+  await page.reload();
+  await disc.click();
+  await expect.poll(connection).toBe("connected");
+  await expect(notice).toHaveCount(0);
+
+  await rpc(page, "voice/connect", { provider: "scripted", apiKey: "fake-scripted-voice-key" });
+  await rpc(page, "voice/setLive", { provider: "scripted" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await showThread(
+    page,
+    Array.from({ length: 20 }, (_, index) => ({
+      id: `line-${index}`,
+      ts: at(index),
+      type: "bot.text" as const,
+      botId: chief!.id,
+      payload: {
+        blocks: [{ kind: "text", text: `Line ${index}: ${"a long answer ".repeat(12)}` }],
+      },
+    })),
+    { run: null },
+  );
+  await expect(page.getByText("Line 19:")).toBeInViewport();
+  await page.getByTestId("transcript").hover();
+  await page.mouse.wheel(0, -900);
+  await expect(page.getByText("Line 19:")).not.toBeInViewport();
+  await disc.click();
+  await expect(notice).toHaveText("Your voice and Dan’s replies go through Scripted.");
+  await expect.poll(connection).toBe("connected");
+  await expectNoticePlaced(page, notice, "long thread, phone");
+  await captureBothThemes(page, testInfo, "voice-notice-long-thread-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expectNoticePlaced(page, notice, "long thread");
+  await captureBothThemes(page, testInfo, "voice-notice-long-thread");
+  expect(sent.filter((body) => /go through|passent par/.test(body))).toEqual([]);
+});

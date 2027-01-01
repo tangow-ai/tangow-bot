@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · en pause"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:252
-#: src/pages/shell/transcript.tsx:469
+#: src/pages/shell/transcript.tsx:473
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} travaille"
 
@@ -986,7 +986,7 @@ msgstr "Bots"
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Par défaut, les bots agissent sans demander. Ajoutez une exception seulement si vous voulez valider un type d'action au préalable."
 
-#: src/pages/shell/transcript.tsx:470
+#: src/pages/shell/transcript.tsx:474
 msgid "Bots are working"
 msgstr "Les bots travaillent"
 
@@ -2302,7 +2302,7 @@ msgstr "Téléchargement…"
 msgid "Draft skill"
 msgstr "Brouillon de compétence"
 
-#: src/pages/shell/shell-main.tsx:176
+#: src/pages/shell/shell-main.tsx:185
 msgid "Drop files to attach"
 msgstr "Déposez des fichiers pour les joindre"
 
@@ -2720,7 +2720,7 @@ msgstr "Image {n} sur {total}, de {sender}"
 msgid "Image, from {sender}"
 msgstr "Image, de {sender}"
 
-#: src/pages/shell/shell-main.tsx:179
+#: src/pages/shell/shell-main.tsx:188
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr "Images, PDF, texte, CSV ou JSON, jusqu'à {ATTACHMENT_MAX_MB} Mo chacun"
 
@@ -2912,7 +2912,7 @@ msgstr "Écouter"
 msgid "Listening"
 msgstr "Écoute"
 
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:519
 msgid "Load earlier messages"
 msgstr "Charger les messages précédents"
 
@@ -2941,7 +2941,7 @@ msgstr "Chargement des outils…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:519
 msgid "Loading…"
 msgstr "Chargement…"
 
@@ -3388,7 +3388,7 @@ msgstr "Aucun déclencheur"
 msgid "No usage in this period."
 msgstr "Aucune utilisation sur cette période."
 
-#: src/pages/shell/shell-main.tsx:201
+#: src/pages/shell/shell-main.tsx:210
 msgid "Nobody works here. Yet."
 msgstr "Personne ne bosse ici. Pour l'instant."
 
@@ -4627,7 +4627,7 @@ msgstr "Prendre la main"
 msgid "Teach a task"
 msgstr "Apprendre une tâche"
 
-#: src/pages/shell/shell-main.tsx:290
+#: src/pages/shell/shell-main.tsx:304
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Apprentissage en cours. Arrêtez l'apprentissage avant d'envoyer un nouveau message."
 
@@ -5145,3 +5145,7 @@ msgstr "À toi"
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
+
+#: src/pages/shell/shell-main.tsx:275
+msgid "Your voice and {name}’s replies go through {company}."
+msgstr "Votre voix et les réponses de {name} passent par {company}."
