@@ -50,6 +50,10 @@ arrangement belongs in a primitive.
 - Nothing loops except the avatar of a bot that is working, the marks of a
   background task that is still running and the bars of an open voice.
 - Every visible word is UI: if it can be removed, remove it.
+- A failure is one plain line: a mild exclamation of today's speech, what broke,
+  and the button that repairs it when there is one. Each language says it its own
+  way, never a translation, with no joke, blame or second sentence. The technical
+  text exists in debug mode only, and nothing outside it hints that it does.
 
 ## Parts
 

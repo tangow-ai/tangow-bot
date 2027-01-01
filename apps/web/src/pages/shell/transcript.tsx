@@ -21,6 +21,7 @@ import { placeHoverPill } from "./hover-pill-placement";
 import { JumpToLatest } from "./jump-to-latest";
 import { MessageActionsSheet } from "./message-actions-sheet";
 import { MessageHoverActions, UserMessageActions } from "./message-hover-actions";
+import { useRunFailureCopy } from "./run-failure-line";
 import { SessionView } from "./session-view";
 import type { RowContext } from "./thread-row";
 import { isBubbleRow, RowMarker, rowChrome, SystemLine, ThreadRowBody } from "./thread-row";
@@ -116,6 +117,7 @@ type TranscriptProps = {
   onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
+  failureFix?: RowContext["failureFix"];
   /** Switches to a space, then opens a path in it. */
   onOpenSpaceChat?: (spaceId: string, path: string) => void;
   voiceReady: boolean;
@@ -184,13 +186,15 @@ const TranscriptRow = memo(function TranscriptRow({
   // failure lines (they stack like a log).
   const spacingClass = row.chained
     ? " -mt-3.5"
-    : !row.firstOfGroup
-      ? isBubbleRow(item) && previous && isBubbleRow(previous.item)
-        ? " -mt-2.75"
-        : " -mt-1.5"
-      : chrome === "aside" && prevChrome === "aside"
-        ? " -mt-3.5"
-        : "";
+    : row.cutsReply
+      ? " -mt-2.75"
+      : !row.firstOfGroup
+        ? isBubbleRow(item) && previous && isBubbleRow(previous.item)
+          ? " -mt-2.75"
+          : " -mt-1.5"
+        : chrome === "aside" && prevChrome === "aside"
+          ? " -mt-3.5"
+          : "";
   return (
     <>
       {row.marker ? <RowMarker marker={row.marker} now={new Date(today)} /> : null}
@@ -319,6 +323,7 @@ export const Transcript = memo(function Transcript({
   backgroundTasks,
   onOpenBackgroundTask,
   onOpenIntegrations,
+  failureFix,
   onOpenSpaceChat,
   voiceReady,
   speakingMessageId,
@@ -327,6 +332,7 @@ export const Transcript = memo(function Transcript({
 }: TranscriptProps) {
   const { t } = useLingui();
   const showSteps = useDebugMode();
+  const failureCopy = useRunFailureCopy();
   const [sessionTarget, setSessionTarget] = useState<SessionViewTarget | null>(null);
   const { rows, rowOf } = view;
   const { start, placedAt, pendingJump, mount, mountAll } = useMountedRows({
@@ -438,6 +444,7 @@ export const Transcript = memo(function Transcript({
       backgroundTasks: tasksByMessage,
       onOpenBackgroundTask,
       onOpenIntegrations,
+      failureFix,
       onOpenSpaceChat,
       messageOfEntry: (entryId) => messageByEntry.get(entryId),
     }),
@@ -463,10 +470,17 @@ export const Transcript = memo(function Transcript({
       tasksByMessage,
       onOpenBackgroundTask,
       onOpenIntegrations,
+      failureFix,
       onOpenSpaceChat,
       messageByEntry,
     ],
   );
+  // Said once as it arrives, never for what the thread already held.
+  const newFailure = rows.findLast(
+    ({ item, settled }) => item.kind === "failure" && !settled && arrived.has(item.id),
+  )?.item;
+  const failedMember =
+    inGroup && newFailure?.kind === "failure" ? memberName?.(newFailure.botId) : undefined;
   const workingBotName = workingBots.length === 1 ? workingBots[0]?.name : undefined;
   const workingFallback = `${
     workingBotName != null && workingBotName !== ""
@@ -563,6 +577,14 @@ export const Transcript = memo(function Transcript({
           </SystemLine>
         ) : null}
       </div>
+      <span role="status" className="sr-only">
+        {newFailure?.kind === "failure" ? (
+          <span key={newFailure.id}>
+            {failedMember ? `${failedMember}: ` : null}
+            {failureCopy.sentence(newFailure.failure)}
+          </span>
+        ) : null}
+      </span>
       <JumpToLatest atEnd={atEnd} onJump={jumpToLatest} />
       <MessageActionsSheet
         message={sheetMessage}

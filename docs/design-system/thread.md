@@ -28,7 +28,8 @@ opens the run. A silent, queued, running or cancelled run draws nothing.
 A failed run is a log line, not a card: no box, a 44 pt row with
 `xmark.circle.fill` in `destructive`, the routine's name (`rowName` 500, never
 truncated) and, muted, the reason in plain words ("No model connected",
-"Computer unavailable", "Model error"). Consecutive failures of one routine
+"Sign-in expired", "No usage left", "Model unavailable", "Computer
+unavailable", "Model error"). Consecutive failures of one routine
 fold onto the newest, which adds "# failures since <time>" (`time`, tabular,
 with the weekday when the first failed on another day) and opens the newest
 failed run. Hidden runs do not break a fold; anything shown between two
@@ -42,6 +43,31 @@ classified by the core, never the raw error. Web renders the message in
 `thread-row.tsx` and the line as `RoutineFailureLine` in
 `apps/web/src/pages/shell/routine-run-line.tsx`, with `lucide-react`'s
 `CircleX`.
+
+On web and desktop the failure's repair, when it has one, is the same button as
+on a failed run's line, under the routine's name.
+
+## Failed run line
+
+On web and desktop, a run that failed leaves a line where its reply would have
+ended, and it stays there: `CircleX` in `destructive`, one sentence in `rowName`
+500, then under it, aligned on the sentence, the `quickReply` button that repairs
+it. A spent or unavailable model opens that bot's model choice, an expired
+sign-in and a missing model open Connections, and nothing else has a button. A
+missing model is a step to take, not a breakdown: no cross, no exclamation. Only
+the bot's owner sees the button.
+
+Only the newest run a bot ended keeps its red cross and button. Once the bot ends
+another run, completed or failed, the earlier line turns `mutedForeground` at 400
+and loses its button; a stopped run changes nothing. This holds for a routine's
+line too. A line that cut a reply sits 3 px under its bubble. In a group the line
+carries the bot's avatar and name, unless the reply it cut already does.
+
+Debug mode adds "Details" under the line: the original error, whole, in a `mono`
+block that scrolls past about ten lines, with Copy on the same row. A screen
+reader hears the sentence when the failure arrives, never when a conversation
+opens. `packages/core` decides `settled` and `cutsReply` on the row;
+`apps/web/src/pages/shell/run-failure-line.tsx` draws it.
 
 ## A skill in the conversation
 

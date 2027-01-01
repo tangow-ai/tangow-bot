@@ -146,7 +146,7 @@ msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# модель} few {# модели} many {# моделей} other {# модели}}"
 
 #. placeholder {0}: routines.length
-#: src/pages/bot-page/routine-copy.ts:63
+#: src/pages/bot-page/routine-copy.ts:66
 msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# задача} few {# задачи} many {# задач} other {# задачи}}"
 
@@ -168,12 +168,12 @@ msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# версия} few {# версии} many {# версий} other {# версии}}"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:81
+#: src/pages/shell/use-composer-draft.ts:71
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
 msgstr "{0} (макс. {ATTACHMENT_MAX_COUNT} вложений)"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:85
+#: src/pages/shell/use-composer-draft.ts:75
 msgid "{0} (over 10 MiB)"
 msgstr "{0} (более 10 МБ)"
 
@@ -283,7 +283,7 @@ msgstr ""
 msgid "{botName}’s computer"
 msgstr "Компьютер {botName}"
 
-#: src/pages/bot-page/routine-copy.ts:71
+#: src/pages/bot-page/routine-copy.ts:74
 msgid "{count} · next {next}"
 msgstr "{count} · следующая {next}"
 
@@ -299,12 +299,12 @@ msgstr ""
 msgid "{enabled} of {total}"
 msgstr "{enabled} из {total}"
 
-#: src/pages/shell/routine-run-line.tsx:25
+#: src/pages/shell/routine-run-line.tsx:31
 msgid "{failures, plural, one {# failure since {since}} other {# failures since {since}}}"
 msgstr ""
 
 #: src/pages/shell/message-view.tsx:417
-#: src/pages/shell/thread-row.tsx:374
+#: src/pages/shell/thread-row.tsx:433
 msgid "{from} handed the thread to {to}"
 msgstr ""
 
@@ -327,7 +327,7 @@ msgstr "{name}: ошибка"
 msgid "{name} finished"
 msgstr "{name}: завершено"
 
-#: src/pages/shell/voice-pill.tsx:111
+#: src/pages/shell/voice-pill.tsx:104
 msgid "{name} is waiting for you"
 msgstr "{name} ждёт вас"
 
@@ -353,7 +353,7 @@ msgstr ""
 msgid "{remaining} left · bot is watching, not acting"
 msgstr "Осталось: {remaining} · бот наблюдает, но не действует"
 
-#: src/pages/bot-page/routine-copy.ts:58
+#: src/pages/bot-page/routine-copy.ts:61
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · следующая {next}"
 
@@ -370,12 +370,12 @@ msgstr ""
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {# инструмент} few {# инструмента} many {# инструментов} other {# инструмента}}"
 
-#: src/pages/bot-page/routine-copy.ts:43
+#: src/pages/bot-page/routine-copy.ts:46
 msgid "{what} · paused"
 msgstr "{what} · приостановлено"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:252
-#: src/pages/shell/transcript.tsx:473
+#: src/pages/quick-bar/QuickBarPage.tsx:249
+#: src/pages/shell/transcript.tsx:487
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} работает"
 
@@ -463,7 +463,7 @@ msgstr "Подтверждения действий"
 #. placeholder {0}: bot.name
 #. placeholder {0}: menuSection?.name ?? t`Direct messages`
 #. placeholder {0}: server.name
-#: src/pages/bot-page/BotPage.tsx:354
+#: src/pages/bot-page/BotPage.tsx:361
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
 #: src/pages/shell/shell-overlays.tsx:471
@@ -483,12 +483,12 @@ msgstr "Активный"
 msgid "Active: {0}"
 msgstr "Активна: {0}"
 
-#: src/pages/bot-page/BotPage.tsx:101
+#: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/bot-page/RoutineDetail.tsx:193
 msgid "Activity"
 msgstr "Активность"
 
-#: src/pages/bot-page/BotPage.tsx:276
+#: src/pages/bot-page/BotPage.tsx:283
 msgid "Activity, last run failed"
 msgstr "Активность, последний запуск не удался"
 
@@ -509,11 +509,11 @@ msgstr "Добавить"
 msgid "Add a model in Settings to use this."
 msgstr "Чтобы использовать это, добавьте модель в настройках."
 
-#: src/pages/bot-page/routine-copy.ts:87
+#: src/pages/bot-page/routine-copy.ts:90
 msgid "Add a run time for this one-shot."
 msgstr "Добавьте время выполнения для разового запуска."
 
-#: src/pages/bot-page/routine-copy.ts:85
+#: src/pages/bot-page/routine-copy.ts:88
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr "Добавьте расписание, вебхук, GitHub или триггер сообщения."
 
@@ -652,7 +652,7 @@ msgstr ""
 msgid "Answer"
 msgstr "Ответ"
 
-#: src/pages/shell/composer.tsx:400
+#: src/pages/shell/composer.tsx:394
 msgid "Answer {answerName}…"
 msgstr ""
 
@@ -733,7 +733,7 @@ msgstr "Какие приложения читать ночью"
 msgid "Apps this bot can use"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:390
+#: src/pages/bot-page/BotPage.tsx:397
 #: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "Архивировать"
@@ -754,10 +754,18 @@ msgstr "В архиве. Чат, память и файлы сохраняютс
 msgid "Archiving…"
 msgstr ""
 
+#: src/pages/shell/run-failure-line.tsx:20
+msgid "Argh, this model has no usage left"
+msgstr "Ну вот, лимит модели закончился"
+
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
 #: src/pages/shell/use-thread-send.ts:294
 msgid "Argh, your message didn't send"
 msgstr "Ну вот, сообщение не отправилось"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "Ну вот, нужно снова войти в аккаунт модели"
 
 #: src/pages/custom-apps/AppEditor.tsx:116
 #: src/pages/custom-apps/AppEditor.tsx:117
@@ -926,14 +934,14 @@ msgid "Booting live desktop…"
 msgstr "Загрузка рабочего стола…"
 
 #. placeholder {0}: bot?.name
-#: src/pages/shell/side-panel.tsx:307
+#: src/pages/shell/side-panel.tsx:308
 msgid "Booting up {0}’s computer"
 msgstr "Загрузка компьютера {0}"
 
 #: src/pages/shell/message-view.tsx:405
 #: src/pages/shell/message-view.tsx:406
-#: src/pages/shell/thread-row.tsx:365
-#: src/pages/shell/thread-row.tsx:366
+#: src/pages/shell/thread-row.tsx:424
+#: src/pages/shell/thread-row.tsx:425
 msgid "bot"
 msgstr "бот"
 
@@ -942,8 +950,9 @@ msgstr "бот"
 #: src/pages/shell/library.tsx:201
 #: src/pages/shell/message-view.tsx:290
 #: src/pages/shell/message-view.tsx:509
-#: src/pages/shell/thread-row.tsx:333
-#: src/pages/shell/use-composer-draft.ts:48
+#: src/pages/shell/thread-row.tsx:326
+#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/use-composer-draft.ts:38
 msgid "Bot"
 msgstr "Бот"
 
@@ -956,7 +965,7 @@ msgstr "Бот"
 msgid "Bot name"
 msgstr "Имя бота"
 
-#: src/pages/shell/side-panel.tsx:431
+#: src/pages/shell/side-panel.tsx:432
 msgid "Bot screen"
 msgstr "Экран бота"
 
@@ -986,7 +995,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "По умолчанию боты действуют, не спрашивая. Добавляйте исключение только в том случае, если вы хотите сначала просмотреть тип действия."
 
-#: src/pages/shell/transcript.tsx:474
+#: src/pages/shell/transcript.tsx:488
 msgid "Bots are working"
 msgstr "Боты работают"
 
@@ -1045,11 +1054,11 @@ msgstr "Отмена"
 msgid "Cancel dictation"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:156
+#: src/pages/shell/composer-notices.tsx:105
 msgid "Cancel edit"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:137
+#: src/pages/shell/composer-notices.tsx:86
 msgid "Cancel reply"
 msgstr "Отменить ответ"
 
@@ -1075,6 +1084,10 @@ msgstr ""
 #: src/pages/shell/shell-overlays.tsx:500
 msgid "Change icon"
 msgstr ""
+
+#: src/pages/shell/run-failure-line.tsx:35
+msgid "Change model"
+msgstr "Сменить модель"
 
 #: src/pages/AccountProfileSettings.tsx:223
 msgid "Change password"
@@ -1105,7 +1118,8 @@ msgstr "Настройки канала"
 msgid "Channels"
 msgstr "Каналы"
 
-#: src/pages/bot-page/BotPage.tsx:169
+#: src/pages/bot-page/BotPage.tsx:172
+#: src/pages/bot-page/BotPage.tsx:176
 msgid "Chat"
 msgstr ""
 
@@ -1191,7 +1205,7 @@ msgstr "Очистить"
 msgid "Clear {0}’s conversation?"
 msgstr "Очистить диалог {0}?"
 
-#: src/pages/bot-page/BotPage.tsx:385
+#: src/pages/bot-page/BotPage.tsx:392
 #: src/pages/BotContextMenu.tsx:224
 #: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
@@ -1216,7 +1230,7 @@ msgstr "Очистка…"
 #: src/pages/MessagingSettingsOverlay.tsx:379
 #: src/pages/PeerMessagesOverlay.tsx:157
 #: src/pages/PeerMessagesOverlay.tsx:160
-#: src/pages/shell/session-view.tsx:102
+#: src/pages/shell/session-view.tsx:104
 #: src/pages/shell/thread-header.tsx:220
 #: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:195
@@ -1224,7 +1238,7 @@ msgstr "Очистка…"
 msgid "Close"
 msgstr "Закрыть"
 
-#: src/pages/shell/side-panel.tsx:408
+#: src/pages/shell/side-panel.tsx:409
 msgid "Close computer"
 msgstr "Закрыть компьютер"
 
@@ -1252,8 +1266,8 @@ msgstr "Закрыть настройки обмена сообщениями"
 msgid "Close model settings"
 msgstr "Закрыть настройки модели"
 
-#: src/pages/bot-page/BotPage.tsx:182
-#: src/pages/shell/side-panel.tsx:167
+#: src/pages/bot-page/BotPage.tsx:189
+#: src/pages/shell/side-panel.tsx:168
 msgid "Close panel"
 msgstr "Закрыть панель"
 
@@ -1317,7 +1331,7 @@ msgstr "Компьютер"
 msgid "Computer failed to boot"
 msgstr "Компьютер не смог загрузиться"
 
-#: src/pages/shell/side-panel.tsx:458
+#: src/pages/shell/side-panel.tsx:459
 msgid "Computer is asleep"
 msgstr "Компьютер спит"
 
@@ -1333,7 +1347,7 @@ msgstr "Компьютер остановлен"
 msgid "Computer recovered"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:28
+#: src/pages/bot-page/routine-copy.ts:31
 msgid "Computer unavailable"
 msgstr "Компьютер недоступен"
 
@@ -1369,6 +1383,10 @@ msgstr "Подключить"
 #: src/pages/onboarding-integrations.tsx:138
 msgid "Connect {name}"
 msgstr "Подключить {name}"
+
+#: src/pages/shell/run-failure-line.tsx:33
+msgid "Connect a model"
+msgstr "Подключить модель"
 
 #: src/pages/bot-page/SettingDetails.tsx:100
 msgid "Connect account"
@@ -1458,11 +1476,12 @@ msgstr "Продолжить"
 msgid "Continue in Background"
 msgstr "Продолжить в фоне"
 
-#: src/pages/shell/thread-row.tsx:451
+#: src/pages/shell/thread-row.tsx:510
 msgid "Conversation cleared"
 msgstr ""
 
 #: src/pages/ExternalAgentsSettings.tsx:255
+#: src/pages/shell/run-failure-line.tsx:152
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "Скопировано"
@@ -1472,6 +1491,7 @@ msgstr "Скопировано"
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
 #: src/pages/shell/message-hover-actions.tsx:170
+#: src/pages/shell/run-failure-line.tsx:152
 msgid "Copy"
 msgstr "Копировать"
 
@@ -1479,7 +1499,7 @@ msgstr "Копировать"
 msgid "Copy {label}"
 msgstr ""
 
-#: src/pages/shell/session-view.tsx:202
+#: src/pages/shell/session-view.tsx:204
 msgid "Copy diagnostic"
 msgstr "Скопировать диагностику"
 
@@ -1712,7 +1732,7 @@ msgid "Could not load the Library."
 msgstr "Не удалось загрузить библиотеку."
 
 #: src/pages/PeerMessagesOverlay.tsx:172
-#: src/pages/shell/session-view.tsx:116
+#: src/pages/shell/session-view.tsx:118
 msgid "Could not load this chat."
 msgstr "Не удалось загрузить этот чат."
 
@@ -2093,7 +2113,7 @@ msgstr ""
 
 #: src/pages/AccountMemory.tsx:309
 #: src/pages/AccountMemory.tsx:361
-#: src/pages/bot-page/BotPage.tsx:398
+#: src/pages/bot-page/BotPage.tsx:405
 #: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:718
@@ -2192,11 +2212,15 @@ msgstr "Настольное приложение"
 msgid "Desktop update"
 msgstr "Обновление настольного приложения"
 
+#: src/pages/shell/run-failure-line.tsx:144
+msgid "Details"
+msgstr "Подробности"
+
 #: src/pages/shell/composer-dictation.tsx:335
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:558
+#: src/pages/shell/composer.tsx:549
 msgid "Dictating"
 msgstr ""
 
@@ -2249,7 +2273,7 @@ msgstr "Отключение…"
 msgid "Dismiss"
 msgstr "Закрыть"
 
-#: src/pages/shell/composer-notices.tsx:120
+#: src/pages/shell/composer-notices.tsx:69
 msgid "Dismiss error"
 msgstr "Закрыть ошибку"
 
@@ -2306,11 +2330,11 @@ msgstr "Скачивание…"
 msgid "Draft skill"
 msgstr "Черновик навыка"
 
-#: src/pages/shell/shell-main.tsx:196
+#: src/pages/shell/shell-main.tsx:208
 msgid "Drop files to attach"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:376
+#: src/pages/bot-page/BotPage.tsx:383
 #: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "Дублировать"
@@ -2323,7 +2347,7 @@ msgstr "Модель каждого бота"
 msgid "Earlier message"
 msgstr "Предыдущее сообщение"
 
-#: src/pages/shell/thread-row.tsx:448
+#: src/pages/shell/thread-row.tsx:507
 msgid "Earlier messages summarized"
 msgstr ""
 
@@ -2354,7 +2378,7 @@ msgid "Editing"
 msgstr ""
 
 #. placeholder {0}: rewindRemovedCount ?? 0
-#: src/pages/shell/composer-notices.tsx:152
+#: src/pages/shell/composer-notices.tsx:101
 msgid "Editing message from {rewindTime} · {0} messages after it will be removed"
 msgstr ""
 
@@ -2372,7 +2396,7 @@ msgstr "Электронная почта"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:207
+#: src/pages/shell/voice-pill.tsx:200
 msgid "End voice"
 msgstr "Завершить голосовой режим"
 
@@ -2452,7 +2476,7 @@ msgstr ""
 msgid "Expand {0}"
 msgstr "Развернуть {0}"
 
-#: src/pages/bot-page/BotPage.tsx:380
+#: src/pages/bot-page/BotPage.tsx:387
 msgid "Export"
 msgstr "Экспорт"
 
@@ -2477,13 +2501,13 @@ msgid "Extra high"
 msgstr "Очень высокий"
 
 #: src/pages/bot-page/BotActivity.tsx:399
-#: src/pages/bot-page/routine-copy.ts:47
+#: src/pages/bot-page/routine-copy.ts:50
 #: src/pages/run-status-label.ts:19
-#: src/pages/shell/routine-run-line.tsx:48
+#: src/pages/shell/routine-run-line.tsx:55
 msgid "Failed"
 msgstr "Ошибка"
 
-#: src/pages/bot-page/routine-copy.ts:47
+#: src/pages/bot-page/routine-copy.ts:50
 msgid "Failed {when}"
 msgstr "Ошибка {when}"
 
@@ -2573,7 +2597,7 @@ msgstr ""
 msgid "Fullscreen"
 msgstr "Полноэкранный"
 
-#: src/pages/shell/thread-row.tsx:400
+#: src/pages/shell/thread-row.tsx:459
 msgid "FYI"
 msgstr "К сведению"
 
@@ -2699,7 +2723,23 @@ msgstr ""
 msgid "How to check"
 msgstr "Как проверить"
 
-#: src/pages/shell/side-panel.tsx:507
+#: src/pages/shell/run-failure-line.tsx:26
+msgid "Huh, the model isn't responding"
+msgstr "Хм, модель пока не отвечает"
+
+#: src/pages/shell/run-failure-line.tsx:22
+msgid "Huh, this model isn't available"
+msgstr "Хм, эта модель недоступна"
+
+#: src/pages/shell/run-failure-line.tsx:28
+msgid "Huh, your bot stopped partway through"
+msgstr "Ну вот, бот остановился на полпути"
+
+#: src/pages/shell/run-failure-line.tsx:24
+msgid "Huh, your bot's computer isn't responding"
+msgstr "Хм, компьютер бота не отвечает"
+
+#: src/pages/shell/side-panel.tsx:508
 msgid "I’m done"
 msgstr "Готово"
 
@@ -2724,7 +2764,7 @@ msgstr "Изображение {n} из {total}, от {sender}"
 msgid "Image, from {sender}"
 msgstr "Изображение, от {sender}"
 
-#: src/pages/shell/shell-main.tsx:199
+#: src/pages/shell/shell-main.tsx:211
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2817,7 +2857,7 @@ msgstr "Сохранить память"
 msgid "key"
 msgstr "ключ"
 
-#: src/pages/bot-page/BotPage.tsx:103
+#: src/pages/bot-page/BotPage.tsx:106
 msgid "Knowledge"
 msgstr "Знание"
 
@@ -2916,7 +2956,7 @@ msgstr "Слушать"
 msgid "Listening"
 msgstr "Прослушивание"
 
-#: src/pages/shell/transcript.tsx:519
+#: src/pages/shell/transcript.tsx:533
 msgid "Load earlier messages"
 msgstr "Загрузить более ранние сообщения"
 
@@ -2944,8 +2984,8 @@ msgstr "Загрузка инструментов…"
 #: src/App.tsx:89
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
-#: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:519
+#: src/pages/shell/session-view.tsx:125
+#: src/pages/shell/transcript.tsx:533
 msgid "Loading…"
 msgstr "Загрузка…"
 
@@ -3048,7 +3088,7 @@ msgid "Mentions only"
 msgstr "Только упоминания"
 
 #: src/pages/bot-page/BotActivity.tsx:410
-#: src/pages/shell/composer.tsx:403
+#: src/pages/shell/composer.tsx:397
 #: src/pages/shell/message-view.tsx:93
 #: src/pages/shell/message-view.tsx:327
 msgid "Message"
@@ -3059,7 +3099,7 @@ msgstr "Сообщение"
 msgid "Message"
 msgstr "Сообщение"
 
-#: src/pages/shell/composer.tsx:402
+#: src/pages/shell/composer.tsx:396
 msgid "Message {activeName}"
 msgstr "Сообщение {activeName}"
 
@@ -3067,11 +3107,11 @@ msgstr "Сообщение {activeName}"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:463
+#: src/pages/shell/composer.tsx:454
 msgid "Message composer"
 msgstr "Поле сообщения"
 
-#: src/pages/shell/thread-row.tsx:450
+#: src/pages/shell/thread-row.tsx:509
 msgid "Message edited"
 msgstr ""
 
@@ -3079,17 +3119,17 @@ msgstr ""
 msgid "Message event"
 msgstr "Событие сообщения"
 
-#: src/pages/shell/thread-row.tsx:402
-#: src/pages/shell/thread-row.tsx:441
+#: src/pages/shell/thread-row.tsx:461
+#: src/pages/shell/thread-row.tsx:500
 msgid "Message from {peer}"
 msgstr "Сообщение от {peer}"
 
-#: src/pages/shell/composer.tsx:636
+#: src/pages/shell/composer.tsx:627
 msgid "Message…"
 msgstr "Сообщение…"
 
-#: src/pages/shell/thread-row.tsx:402
-#: src/pages/shell/thread-row.tsx:441
+#: src/pages/shell/thread-row.tsx:461
+#: src/pages/shell/thread-row.tsx:500
 msgid "Messaged {peer}"
 msgstr "Отправлено сообщение {peer}"
 
@@ -3132,7 +3172,7 @@ msgstr "минуты"
 msgid "Model"
 msgstr "Модель"
 
-#: src/pages/bot-page/routine-copy.ts:29
+#: src/pages/bot-page/routine-copy.ts:32
 msgid "Model error"
 msgstr "Ошибка модели"
 
@@ -3147,6 +3187,10 @@ msgstr "Варианты модели"
 #: src/pages/usage-settings.tsx:217
 msgid "Model spend uses your provider keys."
 msgstr "Расходы на модель оплачиваются ключами вашего провайдера."
+
+#: src/pages/bot-page/routine-copy.ts:30
+msgid "Model unavailable"
+msgstr "Модель недоступна"
 
 #: src/pages/model-settings/use-model-settings.ts:236
 msgid "Model updated."
@@ -3188,7 +3232,7 @@ msgstr "Переместите их в свою общую память."
 msgid "Move to"
 msgstr "Переместить в"
 
-#: src/pages/shell/voice-pill.tsx:184
+#: src/pages/shell/voice-pill.tsx:177
 msgid "Mute microphone"
 msgstr "Выключить микрофон"
 
@@ -3228,7 +3272,7 @@ msgstr ""
 msgid "Needs takeover"
 msgstr "Требуется передача управления"
 
-#: src/pages/shell/side-panel.tsx:350
+#: src/pages/shell/side-panel.tsx:351
 msgid "Needs you"
 msgstr "Требуется ваше участие"
 
@@ -3357,6 +3401,7 @@ msgid "No model catalog is available."
 msgstr "Каталога моделей нет."
 
 #: src/pages/bot-page/routine-copy.ts:27
+#: src/pages/shell/run-failure-line.tsx:16
 msgid "No model connected"
 msgstr "Модель не подключена"
 
@@ -3384,7 +3429,7 @@ msgstr "Командных диалогов пока нет."
 msgid "No tools available."
 msgstr "Нет доступных инструментов."
 
-#: src/pages/bot-page/routine-copy.ts:37
+#: src/pages/bot-page/routine-copy.ts:40
 msgid "No trigger"
 msgstr "Нет триггера"
 
@@ -3392,7 +3437,11 @@ msgstr "Нет триггера"
 msgid "No usage in this period."
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:221
+#: src/pages/bot-page/routine-copy.ts:29
+msgid "No usage left"
+msgstr "Лимит исчерпан"
+
+#: src/pages/shell/shell-main.tsx:233
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3464,7 +3513,7 @@ msgstr "Авторизация OAuth отменена."
 msgid "OAuth connection failed"
 msgstr "Соединение OAuth не удалось"
 
-#: src/pages/bot-page/routine-copy.ts:77
+#: src/pages/bot-page/routine-copy.ts:80
 #: src/pages/bot-page/RoutineTriggers.tsx:104
 #: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
@@ -3520,7 +3569,7 @@ msgstr "Открыть на весь экран"
 msgid "Open in full window"
 msgstr "Открыть в полном окне"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:268
+#: src/pages/quick-bar/QuickBarPage.tsx:265
 msgid "Open in Tangow"
 msgstr ""
 
@@ -3707,7 +3756,7 @@ msgstr ""
 msgid "Provider"
 msgstr "Поставщик"
 
-#: src/pages/shell/thread-row.tsx:398
+#: src/pages/shell/thread-row.tsx:457
 msgid "Question"
 msgstr "Вопрос"
 
@@ -3847,7 +3896,7 @@ msgstr "Обновить экран"
 msgid "Refreshing…"
 msgstr "Обновление…"
 
-#: src/pages/shell/side-panel.tsx:497
+#: src/pages/shell/side-panel.tsx:498
 msgid "Release"
 msgstr "Освободить управление"
 
@@ -3956,11 +4005,11 @@ msgstr "Ответить"
 msgid "Reply in several short messages"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:134
+#: src/pages/shell/composer-notices.tsx:83
 msgid "Replying to {replyName}"
 msgstr "Ответ на {replyName}"
 
-#: src/pages/shell/thread-row.tsx:396
+#: src/pages/shell/thread-row.tsx:455
 msgid "Request"
 msgstr "Запрос"
 
@@ -3998,7 +4047,7 @@ msgstr "Сброс…"
 msgid "Restart to update"
 msgstr "Перезапустить для обновления"
 
-#: src/pages/bot-page/BotPage.tsx:364
+#: src/pages/bot-page/BotPage.tsx:371
 #: src/pages/MemoryLines.tsx:143
 #: src/pages/shell/sidebar-footer.tsx:82
 #: src/pages/shell/sidebar-footer.tsx:113
@@ -4028,11 +4077,11 @@ msgstr "Восстановить несохранённый текст"
 msgid "Restoring your workspace"
 msgstr "Восстановление вашего рабочего пространства"
 
-#: src/pages/shell/thread-row.tsx:397
+#: src/pages/shell/thread-row.tsx:456
 msgid "Result"
 msgstr "Результат"
 
-#: src/pages/shell/voice-pill.tsx:175
+#: src/pages/shell/voice-pill.tsx:168
 msgid "Resume"
 msgstr "Продолжить"
 
@@ -4056,7 +4105,7 @@ msgstr "Повторить"
 
 #: src/App.tsx:224
 #: src/pages/PeerMessagesOverlay.tsx:178
-#: src/pages/shell/session-view.tsx:118
+#: src/pages/shell/session-view.tsx:120
 msgid "Retry now"
 msgstr "Повторить попытку сейчас"
 
@@ -4129,7 +4178,7 @@ msgstr "Задачу создал {by}"
 msgid "Routine updated"
 msgstr "Задача обновлена"
 
-#: src/pages/bot-page/BotPage.tsx:102
+#: src/pages/bot-page/BotPage.tsx:105
 #: src/pages/shell/command-palette.tsx:171
 msgid "Routines"
 msgstr "Задачи"
@@ -4146,7 +4195,7 @@ msgstr "Запуск"
 msgid "Run at"
 msgstr "Запустить в"
 
-#: src/pages/bot-page/routine-copy.ts:89
+#: src/pages/bot-page/routine-copy.ts:92
 msgid "Run time must be in the future."
 msgstr "Время выполнения должно быть в будущем."
 
@@ -4193,7 +4242,7 @@ msgstr "Сохранить в памяти"
 msgid "Saved"
 msgstr "Сохранено"
 
-#: src/pages/shell/thread-row.tsx:507
+#: src/pages/shell/thread-row.tsx:566
 msgid "Saved for the team"
 msgstr ""
 
@@ -4277,7 +4326,7 @@ msgstr ""
 #: src/components/ask/QuestionCard.tsx:205
 #: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:527
+#: src/pages/shell/composer.tsx:518
 msgid "Send"
 msgstr "Отправить"
 
@@ -4342,7 +4391,7 @@ msgstr "Сделать основным ботом"
 msgid "Set up"
 msgstr "Настроить"
 
-#: src/pages/bot-page/BotPage.tsx:104
+#: src/pages/bot-page/BotPage.tsx:107
 #: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:379
 #: src/pages/SettingsOverlay.tsx:184
@@ -4368,7 +4417,7 @@ msgstr "Настройки: Использование"
 msgid "Setup help"
 msgstr "Помощь по настройке"
 
-#: src/pages/bot-page/BotPage.tsx:371
+#: src/pages/bot-page/BotPage.tsx:378
 #: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr ""
@@ -4433,10 +4482,18 @@ msgstr "Показать пароль"
 msgid "Sign in"
 msgstr "Войти"
 
+#: src/pages/shell/run-failure-line.tsx:34
+msgid "Sign in again"
+msgstr "Войти снова"
+
 #: src/pages/Auth.tsx:213
 #: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "Зарегистрироваться"
+
+#: src/pages/bot-page/routine-copy.ts:28
+msgid "Sign-in expired"
+msgstr "Сеанс истёк"
 
 #: src/pages/BotContextMenu.tsx:168
 msgid "Silence notifications"
@@ -4479,7 +4536,7 @@ msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:194
 #: src/components/integrations/IntegrationSetup.tsx:244
-#: src/pages/shell/side-panel.tsx:504
+#: src/pages/shell/side-panel.tsx:505
 msgid "Skip"
 msgstr "Пропустить"
 
@@ -4489,7 +4546,7 @@ msgid "Skipped"
 msgstr ""
 
 #. placeholder {0}: skipped.join(", ")
-#: src/pages/shell/use-composer-draft.ts:101
+#: src/pages/shell/use-composer-draft.ts:91
 msgid "Skipped {0}"
 msgstr "Пропущен {0}"
 
@@ -4537,7 +4594,7 @@ msgstr "Запуск"
 msgid "Starting…"
 msgstr "Запуск…"
 
-#: src/pages/shell/thread-row.tsx:399
+#: src/pages/shell/thread-row.tsx:458
 msgid "Status"
 msgstr "Статус"
 
@@ -4550,9 +4607,9 @@ msgid "Steps"
 msgstr "Шаги"
 
 #: src/pages/bot-page/BotActivity.tsx:472
-#: src/pages/shell/composer.tsx:409
-#: src/pages/shell/side-panel.tsx:366
-#: src/pages/shell/side-panel.tsx:371
+#: src/pages/shell/composer.tsx:403
+#: src/pages/shell/side-panel.tsx:367
+#: src/pages/shell/side-panel.tsx:372
 msgid "Stop"
 msgstr "Остановить"
 
@@ -4621,7 +4678,7 @@ msgstr "Переключение…"
 msgid "System"
 msgstr "Системная"
 
-#: src/pages/shell/side-panel.tsx:482
+#: src/pages/shell/side-panel.tsx:483
 msgid "Take control"
 msgstr ""
 
@@ -4631,7 +4688,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Научить задачу"
 
-#: src/pages/shell/shell-main.tsx:315
+#: src/pages/shell/shell-main.tsx:328
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Обучение в процессе. Прекратите обучение, прежде чем отправлять новое сообщение."
 
@@ -4759,7 +4816,7 @@ msgstr "К:"
 #: src/pages/PeerMessagesOverlay.tsx:207
 #: src/pages/shell/image-viewer.tsx:265
 #: src/pages/shell/library.tsx:148
-#: src/pages/shell/thread-row.tsx:127
+#: src/pages/shell/thread-row.tsx:136
 msgid "Today"
 msgstr "Сегодня"
 
@@ -4967,7 +5024,7 @@ msgstr "Просматривать, создавать и изменять ва�
 #: src/pages/ProvidersSettings.tsx:251
 #: src/pages/ProvidersSettings.tsx:253
 #: src/pages/settings-sections.ts:43
-#: src/pages/shell/composer.tsx:424
+#: src/pages/shell/composer.tsx:418
 #: src/pages/shell/message-view.tsx:380
 #: src/pages/SpeechServices.tsx:99
 #: src/pages/SpeechServices.tsx:111
@@ -5096,14 +5153,14 @@ msgstr "Ежегодно {date} в {time}"
 #: src/pages/PeerMessagesOverlay.tsx:208
 #: src/pages/shell/image-viewer.tsx:266
 #: src/pages/shell/library.tsx:149
-#: src/pages/shell/thread-row.tsx:128
+#: src/pages/shell/thread-row.tsx:137
 msgid "Yesterday"
 msgstr ""
 
 #: src/components/DraftCard.tsx:53
 #: src/pages/Shell.tsx:296
 #: src/pages/shell/message-view.tsx:509
-#: src/pages/shell/use-composer-draft.ts:47
+#: src/pages/shell/use-composer-draft.ts:37
 msgid "You"
 msgstr "Вы"
 
@@ -5120,7 +5177,7 @@ msgid "You don't have access to a space."
 msgstr "У вас нет доступа ни к одному пространству."
 
 #: src/pages/ComputerSettingsPanel.tsx:122
-#: src/pages/shell/side-panel.tsx:354
+#: src/pages/shell/side-panel.tsx:355
 msgid "You have control"
 msgstr "Вы управляете"
 
@@ -5150,6 +5207,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:286
+#: src/pages/shell/shell-main.tsx:299
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Ваш голос и ответы {name} проходят через {company}."

@@ -151,8 +151,8 @@ passing under it.
 - Menus, the account menu included, are `menu` at radius 14 with rows of 8;
   the palette is `list` at radius 20 with rows of 14 (`rounded-card`), the
   selected row on `sidebarAccent`, as in menus.
-- A run failure sits above the composer on a 44 px `destructive` tint at 8%,
-  `rounded-full`, never as a block in the thread.
+- On iPhone, a run failure sits above the composer on a 44 px `destructive` tint
+  at 8%, `rounded-full`. On web it is a [line in the thread](thread.md#failed-run-line).
 - Phone width on web and iPhone screens outside the thread take the same
   chrome: round buttons and capsules on `control`, lists and groups on the
   ambient light. On web the bot list is the sidebar itself, as its own page,
