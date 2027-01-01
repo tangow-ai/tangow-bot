@@ -460,6 +460,17 @@ it.each([
     },
   ],
   [
+    "after the voice kept the answer and the card refused a request",
+    ({ replied, heard, request }) => {
+      replied("Which day?");
+      heard("kept", "Monday.");
+      replied("Monday, noted.");
+      request("mail", "Write a mail to the reader");
+      replied("What is the subject?");
+      request("day", "Test");
+    },
+  ],
+  [
     "that continues the sentence before the question",
     ({ replied, request }) => {
       replied("Which day?");
@@ -476,7 +487,9 @@ it.each([
     await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     speak(data);
-    await vi.waitFor(() => expect(answers[1]).toEqual(["day", "Which day? Answer on the screen."]));
+    await vi.waitFor(() =>
+      expect(answers.at(-1)).toEqual(["day", "Which day? Answer on the screen."]),
+    );
     expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
     expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
   },
