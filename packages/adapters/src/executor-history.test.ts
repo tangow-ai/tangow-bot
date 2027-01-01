@@ -1365,6 +1365,28 @@ describe("external messaging history", () => {
     text,
   });
 
+  it("does not post a failure when the native channel transcript ends at message_user", async () => {
+    const source = {
+      type: "user.message",
+      payload: { source: "channel", blocks: [channelPost("channel-1", "Any news?")] },
+    };
+    const { finalized } = await fixture({
+      page: chain(0, [source]),
+      source,
+      run: { trigger: "messaging", sourceMessageId: "e-0" },
+      runtime: async function* () {
+        yield {
+          type: "transcript",
+          entries: [{ kind: "controller", turn: 0, name: "message_user" }],
+          unverifiedCalls: 0,
+        };
+        yield { type: "done" };
+      },
+    }).execute();
+    expect(finalized).toMatchObject({ outcome: "completed", blocks: [], result: "" });
+    expect(finalized).not.toHaveProperty("publicBlocks");
+  });
+
   it("keeps only the latest 200 matching posts in external messaging", async () => {
     const posts = Array.from({ length: 250 }, (_, i) => ({
       type: "user.message",

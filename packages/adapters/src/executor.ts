@@ -7391,8 +7391,9 @@ ${JSON.stringify(openQuestions.map(({ id, request }) => ({ id, question: request
               resumeFromCheckpoint: takeoverResume?.checkpoint,
               script,
               allowSilentEmpty: allowSilentEmpty || messagingChannelRun,
-              // A group channel run is told to finish silently; a reminder would push it to post.
-              freeTextIsPrivate: freeTextIsPrivate && !messagingChannelRun,
+              // Suppress model reminders in group channels. The scripted runtime has no
+              // reminders and needs the actual delivery rule to post its channel reply.
+              freeTextIsPrivate: freeTextIsPrivate && (scripted || !messagingChannelRun),
               runRecap: recapRequested,
               emptyResponseText,
               executeTool: scripted
@@ -7647,7 +7648,8 @@ ${JSON.stringify(openQuestions.map(({ id, request }) => ({ id, question: request
                   ? undefined
                   : nativeTranscriptText(nativeSteps, {
                       allowSilentEmpty: allowSilentEmpty || messagingChannelRun,
-                      freeTextIsPrivate: freeTextIsPrivate && !messagingChannelRun,
+                      // Replay cannot nudge the model. A channel post already delivered the reply.
+                      freeTextIsPrivate,
                       runRecap: recapRequested,
                       emptyResponseText,
                     });
