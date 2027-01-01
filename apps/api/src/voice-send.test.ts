@@ -904,6 +904,33 @@ it("answers a Gemini call that joins a run before it ends, and keeps the questio
   await vi.waitFor(() => expect(answers).toEqual([question, joined, ["third", "Planned."]]));
 });
 
+it("sends both sentences said during a run when Gemini makes their calls together after it", async () => {
+  const { written, answers, sent, finish, says, calls, prisma } = await geminiConversation();
+  says("user", "a", "Good morning.");
+  says("user", "b", "Water the ferns.");
+  calls("first");
+  const run = await sent(2);
+  says("user", "c", "Buy some milk.");
+  says("user", "d", "Call the garage.");
+  await finish(run.id, [{ kind: "text", text: "Watered." }]);
+  await vi.waitFor(() => expect(answers).toEqual([["first", "Watered."]]));
+  calls("second");
+  calls("third");
+  await vi.waitFor(async () => expect(await prisma.run.count()).toBe(2));
+  expect(await written()).toEqual([
+    ["user.message", "Good morning."],
+    ["user.message", "Water the ferns."],
+    ["user.message", "Buy some milk.\nCall the garage."],
+  ]);
+  const next = await prisma.run.findFirstOrThrow({
+    where: { id: { not: run.id } },
+    include: { task: true },
+  });
+  expect(next.task.prompt).toContain("Buy some milk.\nCall the garage.");
+  await finish(next.id, [{ kind: "text", text: "Both done." }]);
+  await vi.waitFor(() => expect(answers.slice(1)).toEqual([["second", "Both done."]]));
+});
+
 it("refuses a Gemini call for a secret said aloud, even when its card closed before the call", async () => {
   const data = await geminiConversation();
   const { owner, bot, ask, answers, sent, written, taken, says, calls, prisma } = data;
