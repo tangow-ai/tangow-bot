@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · paused"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:490
+#: src/pages/shell/transcript.tsx:491
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} is working"
 
@@ -995,7 +995,7 @@ msgstr "Bots"
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 
-#: src/pages/shell/transcript.tsx:491
+#: src/pages/shell/transcript.tsx:492
 msgid "Bots are working"
 msgstr "Bots are working"
 
@@ -2330,7 +2330,7 @@ msgstr "Downloading…"
 msgid "Draft skill"
 msgstr "Draft skill"
 
-#: src/pages/shell/shell-main.tsx:210
+#: src/pages/shell/shell-main.tsx:220
 msgid "Drop files to attach"
 msgstr "Drop files to attach"
 
@@ -2764,7 +2764,7 @@ msgstr "Image {n} of {total}, from {sender}"
 msgid "Image, from {sender}"
 msgstr "Image, from {sender}"
 
-#: src/pages/shell/shell-main.tsx:213
+#: src/pages/shell/shell-main.tsx:223
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 
@@ -2956,7 +2956,7 @@ msgstr "Listen"
 msgid "Listening"
 msgstr "Listening"
 
-#: src/pages/shell/transcript.tsx:536
+#: src/pages/shell/transcript.tsx:537
 msgid "Load earlier messages"
 msgstr "Load earlier messages"
 
@@ -2985,7 +2985,7 @@ msgstr "Loading tools…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:536
+#: src/pages/shell/transcript.tsx:537
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -3441,7 +3441,7 @@ msgstr "No usage in this period."
 msgid "No usage left"
 msgstr "No usage left"
 
-#: src/pages/shell/shell-main.tsx:235
+#: src/pages/shell/shell-main.tsx:245
 msgid "Nobody works here. Yet."
 msgstr "Nobody works here. Yet."
 
@@ -4688,7 +4688,7 @@ msgstr "Take control"
 msgid "Teach a task"
 msgstr "Teach a task"
 
-#: src/pages/shell/shell-main.tsx:331
+#: src/pages/shell/shell-main.tsx:341
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Teaching in progress. Stop teaching before sending a new message."
 
@@ -5166,7 +5166,7 @@ msgid "Yesterday"
 msgstr "Yesterday"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:299
+#: src/pages/Shell.tsx:301
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:37
 msgid "You"
@@ -5215,6 +5215,6 @@ msgstr "Your turn"
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 
-#: src/pages/shell/shell-main.tsx:301
+#: src/pages/shell/shell-main.tsx:311
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Your voice and {name}’s replies go through {company}."
