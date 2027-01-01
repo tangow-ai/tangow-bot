@@ -36,6 +36,7 @@ type StoredEffect = {
 
 function fixture({
   trigger = "user",
+  externalAgentRunId,
   parentBotId = null as string | null,
   routineId = null as string | null,
   routineNotify = false,
@@ -54,6 +55,7 @@ function fixture({
   runtimeRun,
 }: {
   trigger?: string;
+  externalAgentRunId?: string;
   parentBotId?: string | null;
   routineId?: string | null;
   routineNotify?: boolean;
@@ -82,6 +84,7 @@ function fixture({
     userId: "user-1",
     status,
     trigger,
+    externalAgentRunId,
     routineId,
     clientNonce,
     requireToolApproval,
@@ -779,15 +782,17 @@ describe("report_issue", () => {
     impact: "workaround",
   };
 
-  async function reportOnce(feedback?: FeedbackProvider) {
+  async function reportOnce(feedback?: FeedbackProvider, externalAgentRunId?: string) {
     let offered = false;
     let result: unknown;
     const f = fixture({
       secrets: ["sk-live-123"],
       feedback,
+      externalAgentRunId,
+      trigger: externalAgentRunId ? "follow_up" : "user",
       async *runtimeRun(request) {
         offered = request.tools.some((tool) => tool.name === "report_issue");
-        if (offered) {
+        if (offered || externalAgentRunId) {
           yield { type: "tool", name: "report_issue", args: report, executionId: "feedback-1" };
           result = await request.executeTool!("report_issue", report, "feedback-1");
         }
@@ -801,6 +806,14 @@ describe("report_issue", () => {
 
   it("is offered only when the deployment has somewhere to file it", async () => {
     expect((await reportOnce()).offered).toBe(false);
+  });
+
+  it("hides feedback and refuses a direct call from an external agent's continuation", async () => {
+    const deliver = vi.fn<FeedbackProvider["deliver"]>();
+    const { offered, result } = await reportOnce({ deliver }, "root");
+    expect(deliver).not.toHaveBeenCalled();
+    expect(offered).toBe(false);
+    expect(result).toMatchObject({ error: expect.any(String) });
   });
 
   it("files a masked issue and keeps the outcome on the call's effect", async () => {

@@ -5,11 +5,12 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { HarnessAuthAction, HarnessAuthState } from "@tangow/contracts";
+import { CLAUDE_SIGN_IN_REQUIRED } from "@tangow/contracts";
 import { findNewestUserModelCredential } from "@tangow/db";
 import type { ModelAccess } from "./harness-registry.js";
 import { parseModelSecret } from "./pi-oauth.js";
 
-export const SIGN_IN_REQUIRED = "Connect Claude in Connections.";
+export const SIGN_IN_REQUIRED = CLAUDE_SIGN_IN_REQUIRED;
 const failed = "Could not sign in to Claude Code. Try again.";
 const LOGIN_MS = 5 * 60_000;
 

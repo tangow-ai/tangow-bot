@@ -1,0 +1,316 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Italien, niveau A2 : série de 47 jours, 860 mots, 15 minutes sur 20 au 12 mars.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "hstack",
+        "spacing": 18,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "zstack",
+            "width": 108,
+            "height": 108,
+            "children": [
+              {
+                "type": "circle",
+                "width": 98,
+                "height": 98,
+                "stroke": "fill",
+                "strokeWidth": 10
+              },
+              {
+                "type": "circle",
+                "width": 98,
+                "height": 98,
+                "trim": [0, 0.75],
+                "rotate": -90,
+                "stroke": "success",
+                "strokeWidth": 10,
+                "accent": true
+              },
+              {
+                "type": "vstack",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "15",
+                    "size": 32,
+                    "weight": "bold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "text",
+                    "value": "/ 20 min",
+                    "size": 12,
+                    "color": "muted"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "vstack",
+            "align": "leading",
+            "spacing": 8,
+            "width": "fill",
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 8,
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Italien",
+                    "size": 17,
+                    "weight": "semibold",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "text",
+                    "value": "A2",
+                    "size": 12,
+                    "weight": "bold",
+                    "color": "foreground",
+                    "padding": {
+                      "top": 2,
+                      "bottom": 2,
+                      "leading": 7,
+                      "trailing": 7
+                    },
+                    "background": "fill",
+                    "radius": 8
+                  }
+                ]
+              },
+              {
+                "type": "hstack",
+                "spacing": 6,
+                "children": [
+                  {
+                    "type": "icon",
+                    "name": "flame",
+                    "size": 18,
+                    "color": "warning"
+                  },
+                  {
+                    "type": "text",
+                    "value": "47 jours",
+                    "size": 22,
+                    "weight": "bold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "value": "860 mots appris",
+                "size": 14,
+                "color": "foreground"
+              },
+              {
+                "type": "text",
+                "value": "Au 12 mars",
+                "size": 11,
+                "color": "muted"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Italien, niveau A2 : série de 47 jours, 860 mots, 15 minutes sur 20 au 12 mars.",
+        "background": "card",
+        "tree": {
+          "type": "hstack",
+          "spacing": 18,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "zstack",
+              "width": 108,
+              "height": 108,
+              "children": [
+                {
+                  "type": "circle",
+                  "width": 98,
+                  "height": 98,
+                  "stroke": "fill",
+                  "strokeWidth": 10,
+                  "trim": [0, 1],
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "circle",
+                  "width": 98,
+                  "height": 98,
+                  "trim": [0, 0.75],
+                  "rotate": -90,
+                  "stroke": "success",
+                  "strokeWidth": 10,
+                  "accent": true,
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "center",
+                  "children": [
+                    {
+                      "size": 32,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "15",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "/ 20 min",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "spacing": 0,
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "vstack",
+              "align": "leading",
+              "spacing": 8,
+              "width": "fill",
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "children": [
+                    {
+                      "size": 17,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Italien",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 12,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "A2",
+                      "padding": {
+                        "top": 2,
+                        "bottom": 2,
+                        "leading": 7,
+                        "trailing": 7
+                      },
+                      "background": "fill",
+                      "radius": 8,
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 6,
+                  "children": [
+                    {
+                      "type": "path",
+                      "width": 18,
+                      "height": 18,
+                      "viewBox": [24, 24],
+                      "d": "M12 3Q13 7 16 9.5 19 12 19 15C19 18.866 15.866 22 12 22 8.134 22 5 18.866 5 15 5 13.918 5.351 12.865 6 12 6 13.381 7.119 14.5 8.5 14.5 9.881 14.5 11 13.381 11 12 11 10 9.5 9 9.5 7Q9.5 5 12 3",
+                      "stroke": "warning",
+                      "strokeWidth": 1.5,
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 22,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "47 jours",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 14,
+                  "weight": "regular",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "860 mots appris",
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Au 12 mars",
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "leading"
+            }
+          ],
+          "align": "center",
+          "frameAlign": "center"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

@@ -8,6 +8,7 @@ export type McpGrantResult =
   | {
       status: 200;
       grantId: string;
+      clientName: string | null;
       userId: string;
       spaceId: string;
       email: string;
@@ -107,14 +108,14 @@ export async function isIdentityAdmitted(
 export async function admitCredential(
   deps: McpAdmissionDeps,
   credential: McpCredential,
-): Promise<{ result: McpAdmission; grantId?: string; email?: string }> {
+): Promise<{ result: McpAdmission; grantId?: string; email?: string; clientName?: string | null }> {
   const { prisma, config } = deps;
   const { userId, referenceId } = credential;
   if (!userId || !referenceId) return { result: "denied" };
   const [client, membership, grant, user] = await Promise.all([
     prisma.oauthClient.findUnique({
       where: { clientId: credential.clientId },
-      select: { disabled: true },
+      select: { disabled: true, name: true },
     }),
     prisma.spaceMember.findFirst({
       where: { spaceId: referenceId, userId, space: { deletingAt: null } },
@@ -138,7 +139,7 @@ export async function admitCredential(
     },
     mcpOAuthUrls(config.authUrl).resource,
   );
-  return { result, grantId: grant?.id, email: user?.email };
+  return { result, grantId: grant?.id, email: user?.email, clientName: client?.name };
 }
 
 export function createMcpGrants(prisma: PrismaClient, config: McpGrantsConfig): McpGrants {
@@ -149,7 +150,7 @@ export function createMcpGrants(prisma: PrismaClient, config: McpGrantsConfig): 
       try {
         const row = await prisma.oauthAccessToken.findUnique({ where: { token: digest(token) } });
         if (!row) return { status: 401 };
-        const { result, grantId, email } = await admitCredential(
+        const { result, grantId, email, clientName } = await admitCredential(
           { prisma, config },
           {
             clientId: row.clientId,
@@ -174,6 +175,7 @@ export function createMcpGrants(prisma: PrismaClient, config: McpGrantsConfig): 
         return {
           status: 200,
           grantId,
+          clientName: clientName ?? null,
           userId: row.userId,
           spaceId: row.referenceId,
           email,

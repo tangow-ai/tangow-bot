@@ -1,0 +1,10 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "layout": null,
+    "later": []
+  },
+  "expected": {
+    "errors": ["later: Omit later when clearing. Send content when it becomes useful instead."]
+  }
+}

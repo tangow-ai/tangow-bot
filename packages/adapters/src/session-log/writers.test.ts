@@ -45,12 +45,12 @@ import { PostgresSessionLog } from "./postgres.js";
 const SPACE = "space_writers";
 const USER = "user_writers";
 
-async function seedBot(prisma: PrismaClient, name: string) {
+async function seedBot(prisma: PrismaClient, name: string, userId = USER) {
   const bot = await prisma.bot.create({
-    data: { spaceId: SPACE, userId: USER, name, color: "#00C46A" },
+    data: { spaceId: SPACE, userId, name, color: "#00C46A" },
   });
   const thread = await prisma.thread.create({
-    data: { spaceId: SPACE, userId: USER, botId: bot.id },
+    data: { spaceId: SPACE, userId, botId: bot.id },
   });
   return { bot, threadId: thread.id, sessionId: thread.sessionId as SessionId };
 }
@@ -82,6 +82,27 @@ async function seedRun(
       ...started,
     },
   });
+}
+
+async function seedRoutineRun(prisma: PrismaClient, trigger: string, untrustedPrompt: boolean) {
+  const owner = await seedBot(prisma, `Ended before start ${trigger} ${untrustedPrompt}`);
+  const routine = await prisma.routine.create({
+    data: {
+      spaceId: SPACE,
+      userId: USER,
+      botId: owner.bot.id,
+      name: "Digest",
+      prompt: "Sum up the day.",
+      crons: ["0 9 * * *"],
+      timezone: "UTC",
+      untrustedPrompt,
+    },
+  });
+  const run = await seedRun(prisma, owner.bot.id, owner.threadId, {
+    trigger,
+    routineId: routine.id,
+  });
+  return { owner, run };
 }
 
 const SCHEDULED_AT = "2026-10-11T07:00:00.000Z";
@@ -204,6 +225,7 @@ describe("session log writers", () => {
     } as unknown as Parameters<typeof messageBot>[0];
     const request = { bot_id: helper.bot.id, message: "Chart Q3", deliveryKey: "call-1" };
 
+    await prisma.thread.update({ where: { id: asker.threadId }, data: { unread: true } });
     await messageBot(deps, askerRun, asker.bot, request);
     const replayed = await messageBot(deps, askerRun, asker.bot, request);
     const helperRun = await prisma.run.findFirstOrThrow({ where: { botId: helper.bot.id } });
@@ -215,6 +237,9 @@ describe("session log writers", () => {
       deliveryKey: "call-2",
     });
 
+    expect(await prisma.thread.findUniqueOrThrow({ where: { id: asker.threadId } })).toMatchObject({
+      unread: true,
+    });
     const askerLog = await log.readTail(asker.sessionId);
     const helperLog = await log.readTail(helper.sessionId);
     const [requestSent, resultReceived] = askerLog;
@@ -284,14 +309,17 @@ describe("session log writers", () => {
   it("names a connected agent from another owner as an agent peer on both sides", async () => {
     const { prisma } = database;
     const asker = await seedBot(prisma, "Concierge");
-    const helper = await seedBot(prisma, "Partner");
+    const owner = await prisma.user.create({
+      data: { id: "partner", name: "Partner", email: "partner@tangow.test" },
+    });
+    const helper = await seedBot(prisma, "Partner", owner.id);
     const askerRun = await seedRun(prisma, asker.bot.id, asker.threadId);
     for (const [bot, address] of [
       [asker.bot, "+15550000001"],
       [helper.bot, "+15550000002"],
     ] as const) {
       await prisma.messagingIdentity.create({
-        data: { provider: "sendblue", address, userId: USER, spaceId: SPACE, botId: bot.id },
+        data: { provider: "sendblue", address, userId: bot.userId, spaceId: SPACE, botId: bot.id },
       });
     }
     await prisma.agentConnection.create({
@@ -309,6 +337,11 @@ describe("session log writers", () => {
       deliveryKey: "call-agent",
     });
 
+    expect(
+      await prisma.thread.count({
+        where: { id: { in: [asker.threadId, helper.threadId] }, unread: true },
+      }),
+    ).toBe(0);
     const [sent] = await log.readTail(asker.sessionId);
     const [received] = await log.readTail(helper.sessionId);
     expect([sent!, received!].map(shape)).toEqual([
@@ -1039,7 +1072,18 @@ describe("session log writers", () => {
       expect(
         (await log.readTail(opened.sessionId)).filter((entry) => entry.type === "run.finished"),
       ).toHaveLength(1);
-      expect(projectThreadItems(main)).toEqual([]);
+      expect(projectThreadItems(main)).toEqual(
+        scenario === "failed"
+          ? [
+              expect.objectContaining({
+                kind: "failure",
+                runId: run.id,
+                failure: "other",
+                error: "Connection interrupted",
+              }),
+            ]
+          : [],
+      );
       expect(
         (await prisma.thread.findUniqueOrThrow({ where: { id: owner.threadId } })).unread,
       ).toBe(false);
@@ -1083,6 +1127,9 @@ describe("session log writers", () => {
           ? { effect: { id: "effect-cancelled", kind: "spawn_bot", proposal: { name: "Scout" } } }
           : {}),
       });
+      expect(
+        await prisma.thread.findUniqueOrThrow({ where: { id: owner.threadId } }),
+      ).toMatchObject({ unread: true });
       const before = projectThreadView(await log.readTail(owner.sessionId));
       expect(before.waiting).toEqual({
         runId: run.id,
@@ -1126,6 +1173,61 @@ describe("session log writers", () => {
       }),
     ]);
     expect(projectThreadItems(main)).toEqual([]);
+  });
+
+  it.each([
+    { from: "the person's own routine", trigger: "routine", untrustedPrompt: false, private: true },
+    { from: "someone else's words", trigger: "routine", untrustedPrompt: true, private: false },
+    { from: "a webhook", trigger: "webhook", untrustedPrompt: false, private: false },
+  ])(
+    "shows a run from $from that failed before its log opened as a failed line, once",
+    async ({ trigger, untrustedPrompt, private: readsWakes }) => {
+      const { owner, run } = await seedRoutineRun(database.prisma, trigger, untrustedPrompt);
+      await database.prisma.run.update({ where: { id: run.id }, data: { status: "failed" } });
+      const fail = () =>
+        database.prisma.$transaction((tx) =>
+          appendRunFinishedInTransaction(tx, run.id, {
+            status: "failed",
+            error: "Connect a model in Settings before running bots.",
+          }),
+        );
+      await fail();
+      await fail();
+      const main = await log.readTail(owner.sessionId);
+      expect(projectThreadItems(main)).toMatchObject([
+        {
+          kind: "routine",
+          name: "Digest",
+          runId: run.id,
+          finished: { status: "failed", failure: "missing_model" },
+        },
+      ]);
+      // A reply a helper sends later reads this to know whether it may use personal memory.
+      const started = main.flatMap((entry) =>
+        entry.type === "routine.started" ? [entry.payload] : [],
+      );
+      expect(started).toEqual([expect.objectContaining({ trigger })]);
+      expect(started[0]?.readsWakes ?? false).toBe(readsWakes);
+    },
+  );
+
+  it("shows a message from outside the app that failed before its log opened as a failed line", async () => {
+    const { prisma } = database;
+    const owner = await seedBot(prisma, "Messaging failed before start");
+    const run = await seedRun(prisma, owner.bot.id, owner.threadId, { trigger: "messaging" });
+    await prisma.run.update({ where: { id: run.id }, data: { status: "failed" } });
+    await prisma.$transaction((tx) =>
+      appendRunFinishedInTransaction(tx, run.id, { status: "failed", error: "fetch failed" }),
+    );
+    expect(projectThreadItems(await log.readTail(owner.sessionId))).toMatchObject([
+      { kind: "failure", runId: run.id, failure: "other", error: "fetch failed" },
+    ]);
+  });
+
+  it("leaves no line for a routine cancelled before its log opened", async () => {
+    const { owner, run } = await seedRoutineRun(database.prisma, "routine", false);
+    await database.prisma.$transaction((tx) => cancelRunsInTransaction(tx, [run], new Date()));
+    expect(await log.readTail(owner.sessionId)).toEqual([]);
   });
 
   it.each([true, false])(

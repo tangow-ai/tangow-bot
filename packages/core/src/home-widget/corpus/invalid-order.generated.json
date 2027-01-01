@@ -1,0 +1,36 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ",
+    "layout": {
+      "tree": {
+        "type": "text",
+        "value": "Départ"
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z",
+    "later": [
+      {
+        "at": "2026-03-12T08:30:00Z",
+        "layout": {
+          "tree": {
+            "type": "text",
+            "value": "Départ"
+          }
+        }
+      },
+      {
+        "at": "2026-03-12T09:25:00+01:00",
+        "layout": {
+          "tree": {
+            "type": "text",
+            "value": "Départ"
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "errors": ["later[1].at: Schedule frames in order at least 5 minutes apart, starting from now."]
+  }
+}

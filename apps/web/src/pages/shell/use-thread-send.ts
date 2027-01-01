@@ -130,7 +130,7 @@ export function useThreadSend({
       const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
       const rewindMessageId = activeRewindTarget?.id;
       const replyToMessageId = activeReplyTarget
-        ? messageIdOf(viewRef.current, activeReplyTarget)
+        ? (activeReplyTarget.drawing?.messageId ?? messageIdOf(viewRef.current, activeReplyTarget))
         : undefined;
       // Not tied to the edited message: a retry comes after the server has already removed it.
       const restoredArtifactIds = rewindArtifacts.map((item) => item.id);

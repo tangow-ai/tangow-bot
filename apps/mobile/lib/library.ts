@@ -1,7 +1,10 @@
-import type { LibraryArtifact } from "@tangow/contracts";
+import type { HomeWidgetLibrary, LibraryArtifact } from "@tangow/contracts";
 import { groupLibraryShelves, libraryPreviewFamily, opensInReader } from "@tangow/core";
+import { homeWidgetShelf } from "@tangow/core/home-widget";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
+import type { HomeCard } from "./home-widgets";
+import { t } from "./i18n";
 import { opensPdfInApp } from "./pdf-preview";
 
 /** The filter's value for every space at once; any other value is a space id. */
@@ -24,8 +27,16 @@ export function resolveLibraryFilter(saved: string | null, spaceIds: readonly st
 /** One row of the Library list. */
 export type LibraryItem =
   | { type: "space"; key: string; name: string }
-  | { type: "title"; key: string; title: string; count: number; icon: string | null }
-  | { type: "shelf"; key: string; entries: LibraryEntry[] }
+  | {
+      type: "title";
+      key: string;
+      title: string;
+      count: number;
+      icon: string | null;
+      primary?: HomeWidgetLibrary["primaryBot"];
+    }
+  | { type: "ideas"; key: string; primary: NonNullable<HomeWidgetLibrary["primaryBot"]> }
+  | { type: "shelf"; key: string; entries: (LibraryEntry | HomeCard)[] }
   | { type: "retry"; key: string; spaceId: string; name: string };
 
 /** What the screen shows: loads in flight, all failed, nothing yet, or the list. */
@@ -46,12 +57,30 @@ export function libraryView(
   spaces: readonly LibrarySpace[],
   loads: LibraryLoads,
   titles: { other: string; bots: string },
+  library?: HomeWidgetLibrary | null,
 ): LibraryView {
   const shown = spaces.filter((space) => filter === ALL_SPACES || space.id === filter);
   const named = shown.length > 1;
   // A space not in `spaces.list` answers with the default space's objects: the first read wins.
   const seen = new Set<string>();
   const items: LibraryItem[] = [];
+  const widgets = homeWidgetShelf(library, filter === ALL_SPACES ? undefined : filter);
+  if (widgets) {
+    const { primary, cards } = widgets;
+    items.push(
+      {
+        type: "title",
+        key: "widgets:title",
+        title: t("iOS widgets"),
+        icon: null,
+        count: cards.length,
+        primary,
+      },
+      cards.length
+        ? { type: "shelf", key: "widgets", entries: cards }
+        : { type: "ideas", key: "widgets:ideas", primary },
+    );
+  }
   let loading = false;
   let failed = 0;
   for (const space of shown) {
@@ -91,7 +120,8 @@ export function libraryView(
       items.push({ type: "shelf", key: `shelf:${space.id}:${shelf.key}`, entries: shelf.bots });
     }
   }
-  if (items.some((item) => item.type === "shelf")) return { status: "ready", items };
+  if (items.some((item) => item.type === "shelf" || item.type === "ideas"))
+    return { status: "ready", items };
   if (loading) return { status: "loading" };
   if (failed > 0 && failed === shown.length) return { status: "error" };
   return failed > 0 ? { status: "ready", items } : { status: "empty" };

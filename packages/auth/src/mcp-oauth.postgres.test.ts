@@ -15,7 +15,7 @@ import {
   SCOPE,
 } from "./mcp-oauth.test-support.js";
 
-const EVERY_SCOPE = "offline_access tangow:configure tangow:memory";
+const EVERY_SCOPE = "offline_access tangow:memory tangow:chat tangow:configure";
 const databaseUrl = process.env.DATABASE_URL;
 const withDatabase = process.env.VERIFY_DATABASE === "1" && databaseUrl ? describe : describe.skip;
 
@@ -522,6 +522,14 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     expect(shown).toMatchObject({
       space: { id: user.spaceId },
       scopes: ["tangow:memory"],
+    });
+    const { tokens } = await h.connect(user, client, undefined, false, {
+      scope: "offline_access tangow:chat",
+    });
+    expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({
+      status: 200,
+      spaceId: user.spaceId,
+      scopes: ["tangow:chat"],
     });
     const configure = await start(EVERY_SCOPE);
     expect(configure.startsWith(`${ORIGIN}/oauth/space`)).toBe(true);

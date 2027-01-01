@@ -1,0 +1,401 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Colis au 12 mars : la lampe est livrée aujourd'hui entre 14 h et 16 h, le livre est expédié, les chaussures sont en préparation.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 12,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "width": "fill",
+            "children": [
+              {
+                "type": "text",
+                "value": "Mes colis",
+                "size": 17,
+                "weight": "bold",
+                "color": "foreground"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "au 12 mars",
+                "size": 12,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 10,
+            "width": "fill",
+            "children": [
+              {
+                "type": "icon",
+                "name": "lamp-desk",
+                "size": 22,
+                "color": "success",
+                "width": 28,
+                "accent": true
+              },
+              {
+                "type": "vstack",
+                "align": "leading",
+                "spacing": 2,
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Lampe",
+                    "size": 16,
+                    "weight": "semibold",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "text",
+                    "value": "Livraison le 12 mars",
+                    "size": 12,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "14 h – 16 h",
+                "size": 20,
+                "weight": "bold",
+                "design": "rounded",
+                "color": "success",
+                "accent": true
+              }
+            ]
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "hstack",
+            "spacing": 10,
+            "width": "fill",
+            "children": [
+              {
+                "type": "icon",
+                "name": "book",
+                "size": 18,
+                "color": "foreground",
+                "width": 28
+              },
+              {
+                "type": "text",
+                "value": "Livre",
+                "size": 15,
+                "color": "foreground"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "Expédié",
+                "size": 14,
+                "weight": "medium",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 10,
+            "width": "fill",
+            "children": [
+              {
+                "type": "icon",
+                "name": "footprints",
+                "size": 18,
+                "color": "muted",
+                "width": 28
+              },
+              {
+                "type": "text",
+                "value": "Chaussures",
+                "size": 15,
+                "color": "foreground"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "En préparation",
+                "size": 14,
+                "color": "muted"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Colis au 12 mars : la lampe est livrée aujourd'hui entre 14 h et 16 h, le livre est expédié, les chaussures sont en préparation.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 12,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "width": "fill",
+              "children": [
+                {
+                  "size": 17,
+                  "weight": "bold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Mes colis",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 12,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "au 12 mars",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 10,
+              "width": "fill",
+              "children": [
+                {
+                  "type": "zstack",
+                  "width": 28,
+                  "accent": true,
+                  "children": [
+                    {
+                      "type": "path",
+                      "width": 22,
+                      "height": 22,
+                      "viewBox": [24, 24],
+                      "d": "M10.293 2.293C10.683 1.903 11.317 1.903 11.707 2.293L14.207 4.793 20.201 6.02C20.562 6.094 20.852 6.36 20.958 6.712 21.064 7.065 20.967 7.447 20.707 7.707L13.707 14.707C13.447 14.967 13.065 15.064 12.712 14.958 12.36 14.852 12.094 14.562 12.02 14.201L10.793 8.207 8.293 5.707C7.903 5.317 7.903 4.683 8.293 4.293Z M14.207 4.793L10.793 8.207 M3 20C3 18.895 3.895 18 5 18H9C10.105 18 11 18.895 11 20V21C11 21.552 10.552 22 10 22H4C3.448 22 3 21.552 3 21Z M9.086 6.5L4.293 11.293C3.984 11.602 3.911 12.076 4.113 12.463L7 18",
+                      "stroke": "success",
+                      "strokeWidth": 1.8333333333333333,
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 16,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Lampe",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Livraison le 12 mars",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 20,
+                  "weight": "bold",
+                  "color": "success",
+                  "design": "rounded",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "14 h – 16 h",
+                  "accent": true,
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "divider",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 10,
+              "width": "fill",
+              "children": [
+                {
+                  "type": "zstack",
+                  "width": 28,
+                  "children": [
+                    {
+                      "type": "path",
+                      "width": 18,
+                      "height": 18,
+                      "viewBox": [24, 24],
+                      "d": "M4 19.5V4.5C4 3.119 5.119 2 6.5 2H19C19.552 2 20 2.448 20 3V21C20 21.552 19.552 22 19 22H6.5C5.119 22 4 20.881 4 19.5 4 18.119 5.119 17 6.5 17H20",
+                      "stroke": "foreground",
+                      "strokeWidth": 1.5,
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Livre",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 14,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Expédié",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 10,
+              "width": "fill",
+              "children": [
+                {
+                  "type": "zstack",
+                  "width": 28,
+                  "children": [
+                    {
+                      "type": "path",
+                      "width": 18,
+                      "height": 18,
+                      "viewBox": [24, 24],
+                      "d": "M4 16V13.62C4 11.5 2.97 10.5 3 8 3.03 5.28 4.49 2 7.5 2 9.37 2 10 3.8 10 5.5 10 8.61 8 11.16 8 14.18V16C8 17.105 7.105 18 6 18 4.895 18 4 17.105 4 16Z M20 20V17.62C20 15.5 21.03 14.5 21 12 20.97 9.28 19.51 6 16.5 6 14.63 6 14 7.8 14 9.5 14 12.61 16 15.16 16 18.18V20C16 21.105 16.895 22 18 22 19.105 22 20 21.105 20 20Z M16 17H20 M4 13H8",
+                      "stroke": "muted",
+                      "strokeWidth": 1.5,
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Chaussures",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 14,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "En préparation",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

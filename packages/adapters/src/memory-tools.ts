@@ -80,6 +80,7 @@ export function memoryToolUnavailable(
     userReplied?: boolean;
   },
 ): boolean {
+  if (name === "remember" && (run.originTrigger ?? run.trigger) === "external_agent") return true;
   if (name === "remember" && run.channelRemember !== undefined) return !run.channelRemember;
   if (run.memoryDisabled) return name === "remember" || name.startsWith("scratchpad_");
   return (

@@ -17,6 +17,7 @@ import { querySpaceSearch } from "../../../lib/search";
 import { mobileSearchDestination } from "../../../lib/search-destination";
 import { serverMessage } from "../../../lib/server-error";
 import { sharedWithMe } from "../../../lib/shared-bot";
+import { openChat } from "../../../lib/tab-navigation";
 
 export default function SearchTab() {
   const tokens = mobileTokens();
@@ -141,14 +142,14 @@ export default function SearchTab() {
         renderItem={({ item }) => (
           <SearchRow
             hit={item}
-            onPress={() =>
-              router.push(
-                mobileSearchDestination(
-                  item,
-                  sharedWithMe(bots.find((bot) => bot.id === item.botId)),
-                ),
-              )
-            }
+            onPress={() => {
+              const to = mobileSearchDestination(
+                item,
+                sharedWithMe(bots.find((bot) => bot.id === item.botId)),
+              );
+              if (to.pathname === "/bot-routine") router.push(to);
+              else openChat(to);
+            }}
           />
         )}
       />

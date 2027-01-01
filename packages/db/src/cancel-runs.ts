@@ -7,6 +7,17 @@ import { Prisma } from "./client.js";
 import type { ThreadEvents } from "./events.js";
 import { appendRunFinishedInTransaction } from "./sessions.js";
 
+/** After locking the threads, hold the root until this successor commits or stop_work wins. */
+export async function canContinueExternalAgentRun(
+  tx: Prisma.TransactionClient,
+  rootId: string | null | undefined,
+): Promise<boolean> {
+  if (!rootId) return true;
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM runs WHERE id = ${rootId} AND "externalAgentStoppedAt" IS NULL FOR SHARE`;
+  return rows.length > 0;
+}
+
 /**
  * Close the logs of runs about to be cancelled. It goes before the status flips: the log takes no
  * entry for a cancelled run. The runs' threads lock first, in id order, so two cancels that share

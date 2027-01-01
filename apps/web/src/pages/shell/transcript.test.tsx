@@ -142,6 +142,38 @@ const text = (selector: string) =>
   [...document.querySelectorAll(selector)].map((element) => element.textContent);
 
 describe("the transcript", () => {
+  it("credits each agent once per group and lets the person reply or copy without editing", async () => {
+    const entries = ["Relay", "Relay", "Desk", undefined].map((name, seq) =>
+      SessionEntrySchema.parse({
+        ...helperSession[0],
+        id: `request-${seq}`,
+        seq,
+        parentId: seq ? `request-${seq - 1}` : null,
+        payload: {
+          source: name ? "channel" : "app",
+          agent: name ? { name } : undefined,
+          blocks: [{ kind: "text", text: `Request ${seq}` }],
+        },
+      }),
+    );
+    const onReply = vi.fn();
+    await renderThread(entries, { onReply });
+    expect(text("[data-message-id]")).toEqual([
+      "Request 0",
+      "Request 1via Relay",
+      "Request 2via Desk",
+      "Request 3",
+    ]);
+    const first = container.querySelector('[data-message-id="request-0"]')!;
+    expect(first.querySelector('[aria-label="Edit and resend"]')).toBeNull();
+    expect(first.querySelector('[aria-label="Copy"]')).toBeTruthy();
+    await act(async () => first.querySelector<HTMLButtonElement>('[aria-label="Reply"]')!.click());
+    expect(onReply).toHaveBeenCalledWith(expect.objectContaining({ id: "request-0" }));
+    expect(
+      container.querySelector('[data-message-id="request-3"] [aria-label="Edit and resend"]'),
+    ).toBeTruthy();
+  });
+
   it("draws a reply as its bubble with nothing for the run or its helper, and a rewind divider", async () => {
     await renderThread(17);
 

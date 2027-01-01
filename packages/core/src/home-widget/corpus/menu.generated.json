@@ -1,0 +1,366 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Dîners : lundi soupe de courge, mardi pâtes au pesto, mercredi curry de pois chiches, jeudi restes, vendredi pizza maison.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 5,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "padding": {
+              "bottom": 3
+            },
+            "children": [
+              {
+                "type": "icon",
+                "name": "utensils",
+                "size": 13,
+                "weight": "semibold",
+                "color": "warning"
+              },
+              {
+                "type": "text",
+                "value": "Dîners de la semaine",
+                "size": 13,
+                "weight": "semibold",
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Lun",
+                "size": 15,
+                "color": "muted",
+                "width": 44,
+                "frameAlign": "leading"
+              },
+              {
+                "type": "text",
+                "value": "Soupe de courge",
+                "size": 15,
+                "weight": "medium",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Mar",
+                "size": 15,
+                "color": "muted",
+                "width": 44,
+                "frameAlign": "leading"
+              },
+              {
+                "type": "text",
+                "value": "Pâtes au pesto",
+                "size": 15,
+                "weight": "medium",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Mer",
+                "size": 15,
+                "color": "muted",
+                "width": 44,
+                "frameAlign": "leading"
+              },
+              {
+                "type": "text",
+                "value": "Curry de pois chiches",
+                "size": 15,
+                "weight": "medium",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Jeu",
+                "size": 15,
+                "color": "muted",
+                "width": 44,
+                "frameAlign": "leading"
+              },
+              {
+                "type": "text",
+                "value": "Restes",
+                "size": 15,
+                "weight": "medium",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Ven",
+                "size": 15,
+                "color": "muted",
+                "width": 44,
+                "frameAlign": "leading"
+              },
+              {
+                "type": "text",
+                "value": "Pizza maison",
+                "size": 15,
+                "weight": "medium",
+                "color": "foreground"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Dîners : lundi soupe de courge, mardi pâtes au pesto, mercredi curry de pois chiches, jeudi restes, vendredi pizza maison.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 5,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "padding": {
+                "top": 0,
+                "bottom": 3,
+                "leading": 0,
+                "trailing": 0
+              },
+              "children": [
+                {
+                  "type": "path",
+                  "width": 13,
+                  "height": 13,
+                  "viewBox": [24, 24],
+                  "d": "M3 2V9C3 10.1 3.9 11 5 11H9C10.105 11 11 10.105 11 9V2 M7 2V22 M21 15V2C18.239 2 16 4.239 16 7V13C16 14.1 16.9 15 18 15H21ZM21 15V22",
+                  "stroke": "warning",
+                  "strokeWidth": 1.3541666666666667,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "semibold",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Dîners de la semaine",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Lun",
+                  "width": 44,
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 15,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Soupe de courge",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Mar",
+                  "width": 44,
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 15,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Pâtes au pesto",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Mer",
+                  "width": 44,
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 15,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Curry de pois chiches",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Jeu",
+                  "width": 44,
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 15,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Restes",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Ven",
+                  "width": 44,
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 15,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Pizza maison",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

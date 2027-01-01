@@ -16,8 +16,8 @@ import {
 import type { Prisma, PrismaClient } from "@tangow/db";
 import {
   appendSessionEntryInTransaction,
+  canContinueExternalAgentRun,
   loadBotMessageContext,
-  markThreadsUnread,
   personSpaces,
   sharedWithFilter,
   threadEntryByNonce,
@@ -236,6 +236,35 @@ export async function appendBotMessageInTransaction(
   });
 }
 
+/** Keep a late delivery in the conversation without restarting a stopped request. */
+export async function queueBotMessageRun(
+  tx: Prisma.TransactionClient,
+  scope: { spaceId: string; threadId: string; botId: string; userId: string },
+  sourceMessageId: string,
+  message: { from: { id: string; name: string }; text: string; intent?: BotMessageIntent },
+) {
+  const delivered = await loadBotMessageContext(tx, sourceMessageId);
+  const externalAgentRunId = delivered?.externalAgentRunId;
+  if (!(await canContinueExternalAgentRun(tx, externalAgentRunId))) return null;
+  const prompt = buildBotMessageWakePrompt({
+    ...message,
+    repliesToRequest: delivered?.repliesToRequest,
+  });
+  const task = await tx.task.create({ data: { ...scope, prompt, status: "queued" } });
+  const run = await tx.run.create({
+    data: {
+      ...scope,
+      taskId: task.id,
+      status: "queued",
+      trigger: "bot_message",
+      externalAgentRunId,
+      sourceMessageId,
+    },
+    select: { id: true },
+  });
+  return run.id;
+}
+
 /** A target this run cannot reach, as opposed to a delivery that may succeed on a retry. */
 function unreachable(error: string) {
   return { ok: false as const, error, unreachable: true as const };
@@ -356,6 +385,8 @@ export async function messageBot(
           botId: run.botId,
           userId: run.userId,
           status: options?.allowTerminalSource ? { in: ["completed", "failed"] } : "running",
+          // A stop can settle the return while delivery waits for the thread locks.
+          ...(options?.allowTerminalSource ? { botOutcomeReturnedAt: null } : {}),
         },
         select: {
           id: true,
@@ -383,8 +414,7 @@ export async function messageBot(
         !(await exchangeOpenedBy(tx, run.sourceMessageId, run.botId));
 
       // Both sides in one transaction so a failed notify cannot leave one delivered and the other
-      // blank. The delivery is the recipient's prompt, but it is still unread peer activity.
-      await markThreadsUnread(tx, [run.threadId, targetThreadId]);
+      // blank. Only a reply to the person marks their conversation unread.
       const receivedId = randomUUID();
       await appendBotMessageInTransaction(tx, {
         sender: {
@@ -413,40 +443,15 @@ export async function messageBot(
           stillAddressable.userId === run.userId &&
           stillAddressable.visibility === "private",
       });
-      // Read back as the woken run reads it: only the recipient's log knows what it asked for.
-      const delivered = await loadBotMessageContext(tx, receivedId);
-      // The recipient runs in its own space, as when the person talks to it there.
-      const task = await tx.task.create({
-        data: {
-          spaceId: target.spaceId,
-          botId: target.id,
-          threadId: targetThreadId,
-          userId: run.userId,
-          prompt: buildBotMessageWakePrompt({
-            from: sender,
-            text: message,
-            intent,
-            repliesToRequest: delivered?.repliesToRequest,
-          }),
-          status: "queued",
-        },
-      });
-      const nextRun = await tx.run.create({
-        data: {
-          spaceId: target.spaceId,
-          botId: target.id,
-          threadId: targetThreadId,
-          taskId: task.id,
-          userId: run.userId,
-          status: "queued",
-          trigger: "bot_message",
-          sourceMessageId: receivedId,
-        },
-        select: { id: true },
-      });
+      const runId = await queueBotMessageRun(
+        tx,
+        { spaceId: target.spaceId, botId: target.id, threadId: targetThreadId, userId: run.userId },
+        receivedId,
+        { from: sender, text: message, intent },
+      );
       return {
         ok: true as const,
-        runId: nextRun.id,
+        runId,
         targetEventSeq: await threadEventSeq(tx, targetThreadId),
         senderEventSeq: await threadEventSeq(tx, run.threadId),
       };
@@ -461,10 +466,11 @@ export async function messageBot(
   await deps.events.notify(run.threadId, committed.senderEventSeq).catch((error) => {
     getLogger().error("bot message sender echo notification", error);
   });
-  await deps.jobs.enqueue(runContinueJob(committed.runId)).catch((error) => {
-    // The queued run is durable; the job reconciler repairs a missed wake.
-    getLogger().error("bot message enqueue", error);
-  });
+  if (committed.runId)
+    await deps.jobs.enqueue(runContinueJob(committed.runId)).catch((error) => {
+      // The queued run is durable; the job reconciler repairs a missed wake.
+      getLogger().error("bot message enqueue", error);
+    });
   return {
     ok: true as const,
     botId: target.id,
