@@ -194,6 +194,22 @@ describe("the transcript", () => {
     expect(snaps).not.toHaveBeenCalled();
   });
 
+  it("brings the line about a stopped voice into view only for someone already at the end", async () => {
+    const following = { current: true };
+    const snaps = vi.fn();
+    Element.prototype.scrollTo = snaps;
+    await renderThread(9, { followingRef: following });
+    snaps.mockClear();
+    await renderThread(9, { followingRef: following, voiceLine: "Voice stopped." });
+    expect(snaps).toHaveBeenCalledTimes(1);
+
+    following.current = false;
+    await renderThread(9, { followingRef: following });
+    snaps.mockClear();
+    await renderThread(9, { followingRef: following, voiceLine: "Voice stopped." });
+    expect(snaps).not.toHaveBeenCalled();
+  });
+
   it("holds a jump to a reply's parent against the next row, then follows a scroll back down", async () => {
     const following = { current: true };
     const scrollRef = createRef<HTMLDivElement>();
