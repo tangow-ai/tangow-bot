@@ -16,7 +16,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { FileText, Link, MessageSquare, Repeat } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { rpc } from "../../lib/rpc";
 import { userInitials } from "../../lib/user-initials";
 import { CouldNotLoad } from "../bot-page/page-kit";
@@ -78,6 +78,7 @@ export function CommandPalette({
     hits: [],
   });
   const [attempt, setAttempt] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const modKey = commandModifierKey();
   const query = search.trim();
@@ -87,7 +88,9 @@ export function CommandPalette({
   const hits = allHits.filter((hit) => hit.kind !== "conversation");
 
   useEffect(() => {
-    if (!open) setSearch("");
+    if (open) return;
+    setSearch("");
+    setFound({ query: "", hits: [] });
   }, [open]);
 
   const chats = useMemo(() => {
@@ -234,6 +237,7 @@ export function CommandPalette({
         data-testid="command-palette"
       >
         <CommandInput
+          ref={input}
           value={search}
           onValueChange={setSearch}
           placeholder={t`Search bots, chats, settings`}
@@ -301,13 +305,24 @@ export function CommandPalette({
               ))}
             </CommandGroup>
           ) : null}
-          {failed ? (
+        </CommandList>
+        {failed ? (
+          // The list takes every Enter as a choice of its own, even one pressed on Retry.
+          <div
+            role="alert"
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.stopPropagation();
+            }}
+          >
             <CouldNotLoad
-              onRetry={() => setAttempt((count) => count + 1)}
+              onRetry={() => {
+                setAttempt((count) => count + 1);
+                input.current?.focus();
+              }}
               className="py-6 text-center text-meta"
             />
-          ) : null}
-        </CommandList>
+          </div>
+        ) : null}
       </Command>
     </CommandDialog>
   );
