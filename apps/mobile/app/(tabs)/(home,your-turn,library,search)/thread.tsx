@@ -666,7 +666,9 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const drawnRows = useRef<ReadonlyMap<string, ThreadRow>>(new Map());
   const liveView = useMemo((): ThreadView => {
     const projected = projectThreadView(snap?.entries ?? [], {
+      // A failed run still shows in the box above the composer here, not as a line in the thread.
       rendersNothing: (item) =>
+        item.kind === "failure" ||
         drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)),
       progress: snap?.layer,
       imageStacks: true,
@@ -4422,6 +4424,7 @@ function SessionSheet({
         ? projectThreadView(entries, {
             rendersNothing: (item) =>
               drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)) ||
+              item.kind === "failure" ||
               isViewedRunLine(item, session.runId),
           }).rows
         : [],

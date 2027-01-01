@@ -763,6 +763,16 @@ export const ThreadItemSchema = z.discriminatedUnion("kind", [
       .object({ outcome: RunOutcome, durationMs: z.number().int().nonnegative() })
       .nullable(),
   }),
+  /** A run that failed, where its reply would have ended. */
+  z.object({
+    kind: z.literal("failure"),
+    ...itemBase,
+    runId: Id,
+    botId: Id,
+    failure: RunFailureKind,
+    /** The original error text: technical, untranslated, for debug mode only. */
+    error: z.string(),
+  }),
   z.object({
     kind: z.literal("routine"),
     ...itemBase,

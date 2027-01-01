@@ -1,7 +1,13 @@
 import { i18n } from "@lingui/core";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/web";
-import type { BackgroundTask, GroupPerson, MessageBlock, ThreadItem } from "@tangow/contracts";
+import type {
+  BackgroundTask,
+  GroupPerson,
+  MessageBlock,
+  RunFailureKind,
+  ThreadItem,
+} from "@tangow/contracts";
 import { isLinkPreviewCard } from "@tangow/contracts";
 import type { RoutineItem, SkillSourceBlock, ThreadRow, WaitingCard } from "@tangow/core";
 import {
@@ -37,6 +43,7 @@ import { LinkPreviewRow } from "./block-views";
 import { threadJumpLocation } from "./layout";
 import { MessageView, skillLine, useLinkMentions } from "./message-view";
 import { RoutineFailureLine } from "./routine-run-line";
+import { RunFailureLine } from "./run-failure-line";
 
 type PeerBot = (botId: string) =>
   | {
@@ -75,6 +82,8 @@ export type RowContext = {
   onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
+  /** What repairs a bot's failure, when something does and this person can. */
+  failureFix?: (botId: string, failure: RunFailureKind) => (() => void) | undefined;
   /** Switches to a space, then opens a path in it. */
   onOpenSpaceChat?: (spaceId: string, path: string) => void;
   messageOfEntry: (entryId: string) => MessageItem | undefined;
@@ -194,10 +203,18 @@ function itemBody(
             item={item}
             count={row.routine.count}
             since={row.routine.since}
+            settled={row.settled}
+            onFix={
+              item.finished?.failure
+                ? context.failureFix?.(item.botId, item.finished.failure)
+                : undefined
+            }
             onOpen={() => openRoutineRun(context, item)}
           />
         </BotSide>
       ) : null;
+    case "failure":
+      return <FailureRow item={item} row={row} context={context} />;
     case "handoff":
       return <HandoffLine item={item} context={context} />;
     case "botMessage":
@@ -280,6 +297,48 @@ function MessageRowView({
       arrivesLive={arrivesLive}
       imageStack={imageStack}
     />
+  );
+}
+
+/** In a group the line says whose run failed, unless the reply it cut already does, just above. */
+function FailureRow({
+  item,
+  row,
+  context,
+}: {
+  item: ItemOf<"failure">;
+  row: ThreadRow;
+  context: RowContext;
+}) {
+  const { t } = useLingui();
+  const { inGroup } = context;
+  const named = inGroup && !row.cutsReply;
+  return (
+    <MessageRow
+      avatar={
+        // Level with the sentence, under the name.
+        <div className="pt-6.5">
+          <BotAvatar {...avatarLookup(context.peerBot)(item.botId)} size={32} />
+        </div>
+      }
+      author={
+        <span dir="auto">
+          {context.memberName?.(item.botId) ?? context.peerBot(item.botId)?.name ?? t`Bot`}
+        </span>
+      }
+      hasAvatarColumn={inGroup}
+      showAuthor={named}
+      showAvatar={named}
+      className="items-start"
+    >
+      <div className={inGroup ? "ps-3" : undefined}>
+        <RunFailureLine
+          item={item}
+          settled={row.settled}
+          onFix={context.failureFix?.(item.botId, item.failure)}
+        />
+      </div>
+    </MessageRow>
   );
 }
 
