@@ -7773,9 +7773,19 @@ async function computerScreenToolResult(
   return finish ? finish(result) : result;
 }
 
+type NotifyingRun = {
+  id: string;
+  spaceId: string;
+  userId: string;
+  botId: string;
+  threadId: string;
+  trigger: string;
+  sourceMessageId: string | null;
+};
+
 export async function runNotificationsEnabled(
   prisma: PrismaClient,
-  run: { spaceId: string; userId: string; botId: string; threadId: string },
+  run: NotifyingRun,
   opts?: {
     /** A subscribed routine (`notify === true`) pages regardless of the bot's own
         notifyOnFinish preference — the user opted into this routine specifically. */
@@ -7802,10 +7812,15 @@ export async function runNotificationsEnabled(
       },
     },
   });
-  // The person is talking with this bot. A routine they subscribed to still pages: the voice
-  // does not speak it.
+  // A live voice says what comes of the person's own messages, so their runs stay silent while
+  // it is on. A run that started by itself is not spoken and notifies as usual.
   const liveUntil = source?.thread.liveVoiceUntil;
-  if (!opts?.forceEnabled && liveUntil && liveUntil > new Date()) return false;
+  if (
+    liveUntil &&
+    liveUntil > new Date() &&
+    (run.trigger === "user" || (await followUpSourceRole(prisma, run)) === "user")
+  )
+    return false;
   // A group its person silenced stays quiet, even for a routine they subscribed to.
   return notificationsEnabled({
     groupId: source?.thread.groupId ?? null,
@@ -7865,7 +7880,7 @@ export async function notificationAvatar(
 
 async function notifyRun(
   deps: ExecutorDeps,
-  run: { spaceId: string; userId: string; botId: string; threadId: string },
+  run: NotifyingRun,
   message: NotificationMessage,
   opts?: { forceEnabled?: boolean },
 ) {

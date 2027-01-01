@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { i18n } from "../../lib/i18n";
 import type { BrowserNotifications } from "./use-browser-notifications";
-import { useBrowserNotifications } from "./use-browser-notifications";
+import { useBrowserNotifications, voiceOnBot } from "./use-browser-notifications";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -60,4 +60,12 @@ it("shows nothing for the bot whose voice is on, outside a group", () => {
   voiceOnBot.current = undefined;
   expect(notify("Ada")).toBe(3);
   act(() => root.unmount());
+});
+
+it.each([
+  ["on", "Ada"],
+  ["opening", undefined],
+  ["paused", undefined],
+] as const)("names the voice's bot only while it is on: %s", (phase, named) => {
+  expect(voiceOnBot({ phase, bot: { id: "Ada" } })).toBe(named);
 });

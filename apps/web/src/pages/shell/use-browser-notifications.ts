@@ -13,6 +13,13 @@ type PendingBrowserNotification = {
   groupNotification: boolean;
 };
 
+/** The bot whose desktop notifications a live voice replaces: none while it opens or is paused. */
+export function voiceOnBot(
+  live: { phase: "opening" | "on" | "paused"; bot?: { id: string } } | null,
+) {
+  return live?.phase === "on" ? live.bot?.id : undefined;
+}
+
 /**
  * Notifies the browser when a run the person is not watching finishes, and
  * holds notifications back until the permission prompt is answered.

@@ -29,7 +29,7 @@ import { BotsSidebar } from "./shell/sidebar";
 import type { RailState } from "./shell/sidebar-rail";
 import { SidebarRail } from "./shell/sidebar-rail";
 import { resolveSpaceRoute, spaceChatPaths, spaceOfRoute } from "./shell/space-column";
-import { useBrowserNotifications } from "./shell/use-browser-notifications";
+import { useBrowserNotifications, voiceOnBot } from "./shell/use-browser-notifications";
 import { useComposerDraft } from "./shell/use-composer-draft";
 import { useComposerMentions } from "./shell/use-composer-mentions";
 import { useComputerControl } from "./shell/use-computer-control";
@@ -184,7 +184,7 @@ export function ShellPage() {
     covered: Boolean(dialogs.top) || panels.panelCoversColumn,
     away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
   });
-  voiceOnBotRef.current = voice.live?.phase === "on" ? voice.live.bot?.id : undefined;
+  voiceOnBotRef.current = voiceOnBot(voice.live);
   const voiceLineText = useVoiceLineText(voice.line);
   const send = useThreadSend({
     roster,

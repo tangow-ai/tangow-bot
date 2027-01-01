@@ -327,14 +327,21 @@ it("logs an opening that times out, but not one the person leaves", async () => 
 });
 
 it("saves the live date on the thread, and clears it when the voice ends", async () => {
-  const saved = async () =>
-    (await db.prisma.thread.findUniqueOrThrow({ where: { botId } })).liveVoiceUntil;
+  const saved = async (id = botId) =>
+    (await db.prisma.thread.findUniqueOrThrow({ where: { botId: id } })).liveVoiceUntil;
+  const other = await workerFixture(db.prisma).seedBot(actor.spaceId, null, actor.userId);
+  await db.prisma.thread.update({
+    where: { botId: other.id },
+    data: { liveVoiceUntil: new Date(0) },
+  });
   const { start, sessions } = fixture(db.prisma);
   const reader = await start();
   await reader.read();
   await vi.waitFor(async () => expect((await saved())?.getTime()).toBeGreaterThan(Date.now()));
+  expect(await saved(other.id)).toEqual(new Date(0));
   await sessions.shutdown();
   expect(await saved()).toBeNull();
+  expect(await saved(other.id)).toEqual(new Date(0));
 });
 
 it("renews the live date at each heartbeat", async () => {
