@@ -52,6 +52,7 @@
       "expo-sharing",
       "./plugins/with-worklets-headers",
       "./plugins/with-scene-lifecycle",
+      "./plugins/with-widget-avatars",
       [
         "expo-speech-recognition",
         {

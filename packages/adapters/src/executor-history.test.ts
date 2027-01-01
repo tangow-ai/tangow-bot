@@ -18,6 +18,7 @@ import {
   SessionId as SessionIdSchema,
 } from "@tangow/contracts";
 import { projectInferenceTurns, projectThreadItems } from "@tangow/core";
+import { HOME_WIDGET_GUIDE, HOME_WIDGET_ICONS } from "@tangow/core/home-widget";
 import type { PrismaClient } from "@tangow/db";
 import {
   appendSessionEntryInTransaction,
@@ -153,6 +154,9 @@ function fixture(
     groupMembers?: Array<{ id: string; name: string }>;
     /** The bot is its owner's primary bot. */
     primary?: boolean;
+    iphone?: boolean;
+    /** Someone else's message was steered into the run. */
+    steeredByOthers?: boolean;
     compaction?: boolean;
     model?: { provider: string; id: string };
     botModel?: { modelProvider: string; modelId: string; thinkingLevel: string | null };
@@ -198,7 +202,20 @@ function fixture(
       ...log.sessionEntry,
       findUnique: vi.fn(async () => options.source ?? null),
     },
-    steeringMessage: { findMany: async () => [] },
+    steeringMessage: {
+      findMany: async () =>
+        options.steeredByOthers
+          ? [
+              {
+                messageId: "e-9",
+                runId: RUN,
+                untrusted: true,
+                claimedAt: null,
+                message: { seq: 9 },
+              },
+            ]
+          : [],
+    },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
     run: {
@@ -234,6 +251,7 @@ function fixture(
       findFirst: vi.fn(async () => ({ visibility: "private" })),
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.botId,
+        spaceId: "space-1",
         userId: "user-1",
         visibility: options.visibility,
         parentBotId: options.parentBotId,
@@ -255,9 +273,13 @@ function fixture(
     thread: {
       findUniqueOrThrow: vi.fn(async () =>
         options.groupMembers
-          ? { id: run.threadId, botId: null, groupId: "group-1" }
-          : { id: run.threadId, botId: BOT, groupId: null },
+          ? { id: run.threadId, botId: null, groupId: "group-1", spaceId: "space-1" }
+          : { id: run.threadId, botId: BOT, groupId: null, userId: "user-1", spaceId: "space-1" },
       ),
+    },
+    homeWidget: options.database?.homeWidget ?? {
+      findUnique: async () => null,
+      findMany: async () => [],
     },
     chatGroup: {
       findUnique: vi.fn(async () => ({
@@ -279,7 +301,12 @@ function fixture(
     },
     routine: { findUnique: vi.fn(async () => null), findFirst: async () => null },
     connection: { findMany: vi.fn(async () => []) },
-    user: { findUnique: async () => (options.primary ? { primaryBotId: BOT } : null) },
+    user: {
+      findUnique: async () => ({
+        primaryBotId: options.primary ? BOT : null,
+        homeWidgets: options.iphone ? [{ id: "default" }] : [],
+      }),
+    },
     spaceMember: {
       findFirst: async () => ({ spaceId: run.spaceId }),
       findMany: async () => [],
@@ -1247,6 +1274,77 @@ describe("wake_me_at for the primary bot", () => {
   it("is neither offered nor described in a group", async () => {
     await expect(offered([])).resolves.toEqual({ tool: false, prompt: false });
   });
+});
+
+describe("home widget access", () => {
+  it.each([true, false])(
+    "offers a single drawing guide in a personal chat (primary: %s)",
+    async (primary) => {
+      const request = await fixture({ primary, iphone: true }).request();
+      const names = request.tools.map((tool) => tool.name);
+      expect(names).toEqual(
+        expect.arrayContaining(["save_home_widget", "list_home_widgets", "delete_home_widget"]),
+      );
+      expect(names.includes("set_home_widget")).toBe(primary);
+      const text = request.tools.map((tool) => tool.description).join("\n");
+      expect(text.split(HOME_WIDGET_GUIDE)).toHaveLength(2);
+      expect(JSON.stringify(request.tools).split(HOME_WIDGET_ICONS)).toHaveLength(2);
+      // Claude Code cuts longer descriptions without an error.
+      expect(Math.max(...request.tools.map((tool) => tool.description.length))).toBeLessThan(4_096);
+      expect(text.includes("set_home_widget")).toBe(primary);
+      expect(request.instructions.includes("<home_widget>")).toBe(primary);
+    },
+  );
+
+  it.each([true, false])(
+    "lets their own bot save widgets in a group, never the default one (primary: %s)",
+    async (primary) => {
+      const request = await fixture({ primary, iphone: true, groupMembers: [] }).request();
+      const names = request.tools.map((tool) => tool.name);
+      expect(names).toEqual(
+        expect.arrayContaining(["save_home_widget", "list_home_widgets", "delete_home_widget"]),
+      );
+      const text = request.tools.map((tool) => tool.description).join("\n");
+      expect(text.split(HOME_WIDGET_GUIDE)).toHaveLength(2);
+      expect(names.join() + text + request.prompt + request.instructions).not.toMatch(
+        /set_home_widget|<home_widget>/,
+      );
+    },
+  );
+
+  it.each([
+    ["someone without the iPhone app", { iphone: false }],
+    ["another person in a group", { groupMembers: [], run: { userId: "other" } }],
+    ["a webhook", { run: { trigger: "webhook", requireToolApproval: false } }],
+    ["an external message", { run: { trigger: "messaging" } }],
+    ["another person", { run: { userId: "other" } }],
+    ["another space", { run: { spaceId: "other" } }],
+    ["a run steered by someone else", { steeredByOthers: true }],
+    ["an external agent", { run: { trigger: "external_agent", externalAgentRunId: RUN } }],
+    ["work an external agent started", { run: { trigger: "follow_up", externalAgentRunId: RUN } }],
+  ] satisfies [string, Parameters<typeof fixture>[0]][])(
+    "withholds state and rejects a direct call from %s",
+    async (_, options) => {
+      let result: unknown;
+      const request = await fixture({
+        primary: true,
+        iphone: true,
+        ...options,
+        runtime: async function* (request) {
+          result = await request.executeTool!(
+            "save_home_widget",
+            { title: "Plants", layout: null },
+            "clear",
+          );
+          yield { type: "done" };
+        },
+      }).request();
+      expect(JSON.stringify(request.tools)).not.toContain("home_widget");
+      expect(request.prompt).not.toContain("<home_widget>");
+      expect(request.instructions).not.toContain("<home_widget>");
+      expect(result).toMatchObject({ error: expect.stringContaining("unavailable") });
+    },
+  );
 });
 
 describe("external messaging history", () => {
@@ -2649,6 +2747,7 @@ describe("interactive executor sessions with durable history", () => {
       database: prisma,
       run,
       primary: true,
+      iphone: true,
       dataDir,
       runtime: async function* (request) {
         remembered = await request.executeTool!(
@@ -2675,6 +2774,8 @@ describe("interactive executor sessions with durable history", () => {
     const remember = request.tools.find((tool) => tool.name === "remember")!;
     expect(Object.hasOwn(remember.inputSchema.properties as object, "about")).toBe(!untrusted);
     expect(f.allSpaces()).toBe(ownStart);
+    expect(request.tools.some((tool) => tool.name === "set_home_widget")).toBe(!untrusted);
+    expect(request.tools.some((tool) => tool.name === "delete_home_widget")).toBe(!untrusted);
     expect
       .soft(skill)
       .toMatchObject(

@@ -29,7 +29,7 @@ import {
   UserAvatar,
   UserBubble,
 } from "@tangow/ui-web";
-import { BookOpen, Clock, Loader2 } from "lucide-react";
+import { BookOpen, Clock, Loader2, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useMemo, useRef } from "react";
 import { WidgetBlockView } from "./widget-block";
@@ -90,6 +90,13 @@ export function previewMessageText(message: { blocks: readonly MessageBlock[] })
     return t`Attachment`;
   }
   return t`Message`;
+}
+
+export function deletedWidgetLine(title: string): MessageRowMeta {
+  return {
+    label: t`Widget deleted · ${title}`,
+    icon: <Trash2 aria-hidden className="size-3.5 shrink-0" />,
+  };
 }
 
 export function skillLine(

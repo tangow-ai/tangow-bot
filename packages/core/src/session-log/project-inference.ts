@@ -394,7 +394,8 @@ function triggerContext(trigger: SessionRunTrigger): string | undefined {
 /**
  * What a user message can reply to: an earlier user message, a bot's words outside a run, or a
  * bot's run by any of its entries, so a reply to the run's message or an answer to its question
- * quotes the whole run. A routine's own entries quote its final words, which the thread shows as its message.
+ * quotes the whole run unless it targets one iPhone drawing. A routine's own entries quote
+ * its final words, which the thread shows as its message.
  */
 function replyTargets(
   chain: readonly SessionEntry[],
@@ -412,7 +413,12 @@ function replyTargets(
   }
   const targets = new Map<string, ReplyTarget>();
   for (const entry of chain) {
-    if (entry.type === "user.message" || entry.type === "bot.text") {
+    if (
+      entry.type === "user.message" ||
+      entry.type === "bot.text" ||
+      (entry.type === "assistant.text" &&
+        entry.payload.blocks.some((block) => block.kind === "widget" && block.homeWidgetId))
+    ) {
       const role = entry.type === "user.message" ? "user" : "bot";
       targets.set(entry.id, {
         role,
@@ -431,7 +437,7 @@ function replyTargets(
 
 /**
  * The quote a person's reply carries in its own turn's prompt, from the entries it replies to:
- * the replied-to entry and the rest of its run.
+ * the replied-to entry alone for an iPhone drawing, otherwise the run it belongs to.
  */
 export function replyContextOf(
   message: ThreadEntryOf<"user.message">,

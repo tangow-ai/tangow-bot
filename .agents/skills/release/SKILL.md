@@ -114,6 +114,13 @@ npx eas-cli@latest build --platform ios --profile production --local --output bu
 npx eas-cli@latest submit --platform ios --profile production --path builds/tangow-production.ipa --wait
 ```
 
+When a release adds a new iOS extension target, its first production build needs
+a person with the Apple login to run
+`npx eas-cli@latest credentials:configure-build -p ios -e production` once from
+`apps/mobile`, reusing the existing distribution certificate and replacing nothing.
+Until then the build stops with "Credentials are not set up": stop and ask for
+this step rather than working around it.
+
 Before building, move an existing `builds/tangow-production.ipa` into an ignored
 backup location so a failed build cannot be mistaken for a fresh artifact.
 Require the new IPA to be nonempty before submission. Inspect its

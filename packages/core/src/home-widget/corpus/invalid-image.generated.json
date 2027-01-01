@@ -1,0 +1,18 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ",
+    "layout": {
+      "tree": {
+        "type": "image",
+        "src": "remote"
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "errors": [
+      "layout.tree.type: Use one of vstack, hstack, zstack, text, rect, capsule, circle, path, spacer, divider, progress, stat, steps, facts, icon."
+    ]
+  }
+}

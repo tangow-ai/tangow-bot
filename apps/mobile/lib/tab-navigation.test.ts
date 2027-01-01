@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { redirectSystemPath } from "../app/+native-intent";
 import {
+  chatAction,
   chatRoute,
   clearPendingChat,
   coversTabs,
@@ -94,6 +95,40 @@ describe("tab navigation state", () => {
 
 describe("native chat links", () => {
   afterEach(clearPendingChat);
+
+  it("stacks a link over another conversation, whose draft stays, and reuses the same one", () => {
+    const params = { botId: "writer" };
+    const root = {
+      routes: [
+        {
+          name: "(tabs)",
+          state: {
+            routes: [
+              {
+                name: "(home)",
+                state: { routes: [{ name: "index" }, { name: "thread", params }] },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    expect(chatAction(root, { pathname: "/thread", params }, "navigate")).toBe("navigate");
+    for (const to of [
+      { pathname: "/thread", params: { botId: "other" } },
+      { pathname: "/group-thread", params: { groupId: "team", botId: "writer" } },
+    ] as const) {
+      expect(chatAction(root, to, "navigate")).toBe("push");
+    }
+  });
+
+  it("keeps a requested widget change for the primary tab", () => {
+    const to = { pathname: "/thread", params: { botId: "chief", editWidget: "Add rain" } } as const;
+    expect(chatRoute(undefined, to, "chief")).toEqual({
+      screen: "(primary)",
+      params: { screen: "index", params: { editWidget: "Add rain" } },
+    });
+  });
 
   it("keeps a cold message link for the inbox and replaces it on the next tap", () => {
     expect(

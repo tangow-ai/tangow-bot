@@ -7,6 +7,7 @@ import { createHomeStyles } from "../../components/home/styles";
 import { HomeTabBar } from "../../components/home/tab-bar";
 import { native, useThemedStyles } from "../../lib/native";
 import {
+  chatAction,
   chatRoute,
   clearPendingChat,
   coversTabs,
@@ -40,7 +41,7 @@ function TabsGate() {
       });
     } else {
       if (coversTabs(root)) router.dismissAll();
-      router[pending.via](route as Href);
+      router[chatAction(root, pending.to, pending.via)](route as Href);
     }
     clearPendingChat();
   }, [pending, ready, hasSession, waiting, primaryId, navigation, router]);

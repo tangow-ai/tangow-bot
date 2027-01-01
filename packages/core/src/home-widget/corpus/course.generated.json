@@ -1,0 +1,637 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Volume hebdomadaire des 6 dernières semaines : 18, 22, 25, 20, 28 puis 31 km, pour un objectif de 35 km. Course le 5 avril.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 6,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "width": "fill",
+            "children": [
+              {
+                "type": "text",
+                "value": "Semi-marathon",
+                "size": 14,
+                "weight": "semibold",
+                "color": "foreground"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "icon",
+                "name": "flag",
+                "size": 12,
+                "color": "muted"
+              },
+              {
+                "type": "text",
+                "value": " 5 avril",
+                "size": 13,
+                "weight": "semibold",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "value": "31 km la dernière semaine · objectif 35",
+            "size": 12,
+            "color": "muted"
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "hstack",
+            "align": "bottom",
+            "spacing": 6,
+            "width": "fill",
+            "children": [
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "18",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "height": 26,
+                    "width": "fill",
+                    "fill": "#F9731666"
+                  },
+                  {
+                    "type": "text",
+                    "value": "S1",
+                    "size": 10,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "22",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "height": 31,
+                    "width": "fill",
+                    "fill": "#F9731666"
+                  },
+                  {
+                    "type": "text",
+                    "value": "S2",
+                    "size": 10,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "25",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "height": 36,
+                    "width": "fill",
+                    "fill": "#F9731666"
+                  },
+                  {
+                    "type": "text",
+                    "value": "S3",
+                    "size": 10,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "20",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "height": 29,
+                    "width": "fill",
+                    "fill": "#F9731666"
+                  },
+                  {
+                    "type": "text",
+                    "value": "S4",
+                    "size": 10,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "28",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "height": 40,
+                    "width": "fill",
+                    "fill": "#F9731666"
+                  },
+                  {
+                    "type": "text",
+                    "value": "S5",
+                    "size": 10,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "31",
+                    "size": 11,
+                    "weight": "bold",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "height": 44,
+                    "width": "fill",
+                    "fill": "#F97316",
+                    "accent": true
+                  },
+                  {
+                    "type": "text",
+                    "value": "S6",
+                    "size": 10,
+                    "weight": "bold",
+                    "color": "foreground"
+                  }
+                ]
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "35",
+                    "size": 11,
+                    "weight": "bold",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "height": 50,
+                    "width": "fill",
+                    "fill": "#F9731614",
+                    "stroke": "#F97316",
+                    "strokeWidth": 1.5
+                  },
+                  {
+                    "type": "text",
+                    "value": "Obj.",
+                    "size": 10,
+                    "color": "muted"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Volume hebdomadaire des 6 dernières semaines : 18, 22, 25, 20, 28 puis 31 km, pour un objectif de 35 km. Course le 5 avril.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 6,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "width": "fill",
+              "children": [
+                {
+                  "size": 14,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Semi-marathon",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "path",
+                  "width": 12,
+                  "height": 12,
+                  "viewBox": [24, 24],
+                  "d": "M4 22V4C4 3.685 4.148 3.389 4.4 3.2 5.439 2.421 6.702 2 8 2 11 2 13 4 15.333 4Q17.333 4 18.4 3.2C18.703 2.973 19.108 2.936 19.447 3.106 19.786 3.275 20 3.621 20 4V14C20 14.315 19.852 14.611 19.6 14.8 18.561 15.579 17.298 16 16 16 13 16 11 14 8 14 6.524 14 5.1 14.544 4 15.528",
+                  "stroke": "muted",
+                  "strokeWidth": 1.0,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": " 5 avril",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "size": 12,
+              "weight": "regular",
+              "color": "muted",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "31 km la dernière semaine · objectif 35",
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "bottom",
+              "spacing": 6,
+              "width": "fill",
+              "children": [
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "width": "fill",
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "18",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "height": 26,
+                      "width": "fill",
+                      "fill": "#F9731666",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 10,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "S1",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "width": "fill",
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "22",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "height": 31,
+                      "width": "fill",
+                      "fill": "#F9731666",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 10,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "S2",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "width": "fill",
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "25",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "height": 36,
+                      "width": "fill",
+                      "fill": "#F9731666",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 10,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "S3",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "width": "fill",
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "20",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "height": 29,
+                      "width": "fill",
+                      "fill": "#F9731666",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 10,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "S4",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "width": "fill",
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "28",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "height": 40,
+                      "width": "fill",
+                      "fill": "#F9731666",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 10,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "S5",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "width": "fill",
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "31",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "height": 44,
+                      "width": "fill",
+                      "fill": "#F97316",
+                      "accent": true,
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 10,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "S6",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "width": "fill",
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "35",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "height": 50,
+                      "width": "fill",
+                      "fill": "#F9731614",
+                      "stroke": "#F97316",
+                      "strokeWidth": 1.5,
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 10,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Obj.",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                }
+              ],
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

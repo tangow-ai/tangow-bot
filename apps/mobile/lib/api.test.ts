@@ -24,6 +24,8 @@ import {
   MAX_MOBILE_RPC_RESPONSE_BYTES,
   mergeMobileSnapshot,
   passwordResetCapabilities,
+  refreshHomeWidgetLibrary,
+  requestHomeWidget,
   requestPasswordReset,
   resetApiBase,
   rpc,
@@ -38,6 +40,7 @@ import {
   signUp,
   subscribeThread,
 } from "./api.js";
+import { homeWidgetLibrary } from "./home-widgets.js";
 import { resumeLiveNotifications } from "./live-notifications.js";
 import { serverMessage } from "./server-error.js";
 import {
@@ -70,6 +73,26 @@ describe("mobile API authentication", () => {
     vi.mocked(SecureStore.deleteItemAsync).mockReset();
     vi.mocked(resumeLiveNotifications).mockClear();
     await restoreSessionToken("");
+  });
+
+  it("sends a single new-widget request in the primary space and tolerates a missing shelf on refocus", async () => {
+    const sends: RequestInit[] = [];
+    vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+      if (url.endsWith("/homeWidget/library")) return new Response("Not found", { status: 404 });
+      if (!url.endsWith("/threads/send")) throw new Error("Unexpected RPC");
+      sends.push(options);
+      return jsonResponse({ json: {} });
+    });
+    await requestHomeWidget({ botId: "scout", spaceId: "personal", name: "Scout" });
+    await refreshHomeWidgetLibrary();
+    expect(homeWidgetLibrary.state()).toEqual({ kind: "ready", value: null });
+    expect(sends).toHaveLength(1);
+    expect(sends[0]?.headers).toMatchObject({ "x-tangow-space-id": "personal" });
+    expect(JSON.parse(String(sends[0]?.body)).json).toMatchObject({
+      botId: "scout",
+      text: "I’d like a new iOS widget.",
+      clientNonce: expect.any(String),
+    });
   });
 
   it("shows legacy notes without a records endpoint but surfaces a failed records read", async () => {
