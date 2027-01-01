@@ -125,12 +125,14 @@ html[data-surface="quick-bar"] #root {
 .rk-voice-name {
   @apply min-w-0 overflow-hidden whitespace-nowrap scroll-fade-e scroll-fade-e-4;
   --scroll-fade-reveal: 1px;
-  &:dir(rtl) {
-    --scroll-fade-mask: linear-gradient(
-      to left,
-      #000 calc(100% - var(--scroll-fade-e, 0px)),
-      transparent
-    );
+  @supports (animation-timeline: scroll()) {
+    &:dir(rtl) {
+      --scroll-fade-mask: linear-gradient(
+        to left,
+        #000 calc(100% - var(--scroll-fade-e, 0px)),
+        transparent
+      );
+    }
   }
   @supports not (animation-timeline: scroll()) {
     --scroll-fade-mask: none;
