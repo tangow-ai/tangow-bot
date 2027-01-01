@@ -1104,7 +1104,8 @@ test("the pill travels between its places, closes as the voice ends, only jumps 
   await end.click();
   await expect(closing).toHaveCount(1);
   await page.getByTestId("open-voice").click();
-  await expect(closing).toHaveCount(0);
+  // Read once: a retry would outlast the closing and pass without the restart stopping it.
+  expect(await closing.count()).toBe(0);
   await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
 
   await page.setViewportSize({ width: 1440, height: 844 });
