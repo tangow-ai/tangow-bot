@@ -87,6 +87,8 @@ export type ThreadViewOptions = {
    * they never become the viewer's `waiting`.
    */
   othersRun?: (runId: string) => boolean;
+  /** What `ThreadEntries.endedRuns` holds. */
+  endedRuns?: EndedRuns;
 };
 
 const SHOWN_NOTES: ReadonlySet<string> = new Set(["skill.learnt", "system.note"]);
@@ -139,7 +141,7 @@ export function projectThreadView(
 ): ThreadView {
   const chain = onChain(entries);
   const projected = projectThread(chain, options.othersRun);
-  const lastEnded = lastEndedRuns(chain);
+  const lastEnded = lastEndedRuns(chain, options.endedRuns);
   const drawn = applyProgressLayer(projected.items, options.progress ?? new Map()).filter(
     (item) => !options.rendersNothing?.(item),
   );
@@ -187,7 +189,10 @@ export function projectThreadView(
       ...(previewMessageId ? { previewMessageId } : {}),
       ...(imageStack ? { imageStack } : {}),
       ...((line || item.kind === "failure") && settles(item, lastEnded) ? { settled: true } : {}),
-      ...(item.kind === "failure" && above?.kind === "message" && isRunReply(above, item.runId)
+      ...(item.kind === "failure" &&
+      !shows &&
+      above?.kind === "message" &&
+      isRunReply(above, item.runId)
         ? { cutsReply: true }
         : {}),
     });
@@ -210,20 +215,28 @@ export function projectThreadView(
 }
 
 /** Each bot's newest run that completed or failed. A cancelled run settles nothing. */
-function lastEndedRuns(entries: readonly ThreadEntry[]): ReadonlyMap<string, string> {
-  const last = new Map<string, string>();
+type EndedRuns = ReadonlyMap<string, { runId: string; seq: number }>;
+
+function lastEndedRuns(entries: readonly ThreadEntry[], known: EndedRuns = new Map()): EndedRuns {
+  const last = new Map(known);
   for (const entry of entries) {
-    if (entry.type !== "run.recap" && entry.type !== "routine.finished") continue;
+    if (
+      entry.type !== "run.recap" &&
+      entry.type !== "run.finished" &&
+      entry.type !== "routine.finished"
+    )
+      continue;
     const { status } = entry.type === "run.recap" ? entry.payload.outcome : entry.payload;
-    if (status !== "cancelled") last.set(entry.botId, entry.runId);
+    if (status !== "cancelled" && entry.seq > (last.get(entry.botId)?.seq ?? -1))
+      last.set(entry.botId, { runId: entry.runId, seq: entry.seq });
   }
   return last;
 }
 
-function settles(item: ThreadItem, lastEnded: ReadonlyMap<string, string>): boolean {
+function settles(item: ThreadItem, lastEnded: EndedRuns): boolean {
   if (item.kind !== "failure" && item.kind !== "routine") return false;
   const last = lastEnded.get(item.botId);
-  return last !== undefined && last !== item.runId;
+  return last !== undefined && last.runId !== item.runId;
 }
 
 function isRunReply(item: MessageItem, runId: string): boolean {
@@ -340,6 +353,8 @@ export type ThreadEntries = {
   olderCursor: EntryId | null;
   cursor?: number;
   layer: ProgressLayer;
+  /** Once a page of history took the place of the thread's end: the runs that ended after it. */
+  endedRuns?: EndedRuns;
 };
 
 export function threadEntriesOf<S extends { progress: readonly ProductEvent[] }>(
@@ -413,6 +428,7 @@ export function withEntriesAround<S extends ThreadEntries>(
     ...held,
     entries: mergeEntries(page.entries, joinsHeld(newer, page.entries) ? newer : landed),
     olderCursor: page.olderCursor,
+    endedRuns: lastEndedRuns(onChain(held.entries), held.endedRuns),
   };
 }
 

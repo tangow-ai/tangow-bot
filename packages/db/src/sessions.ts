@@ -789,7 +789,7 @@ export async function appendRunFinishedInTransaction(
   const started = logged.find((entry) => entry.type === "run.started");
   if (logged.some((entry) => entry.type === "run.finished")) return;
   if (!started?.botId) {
-    if (!run || run.parentRunId || !run.sessionId || run.trigger === "messaging") return;
+    if (!run || run.parentRunId || !run.sessionId) return;
     const session = await tx.conversationSession.findUnique({
       where: { id: run.sessionId },
       select: { kind: true },

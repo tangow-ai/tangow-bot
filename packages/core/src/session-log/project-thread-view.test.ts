@@ -1104,7 +1104,7 @@ describe("projectThreadView rows", () => {
 });
 
 describe("projectThreadView failed runs", () => {
-  const LIMIT = "You have hit your ChatGPT usage limit (go plan). Try again in ~42977 min.";
+  const LIMIT = "You have hit your ChatGPT usage limit (go plan). Try again in ~43000 min.";
   const log = (...entries: Record<string, unknown>[]) =>
     entries.map((entry, seq) =>
       toThreadEntry(
@@ -1178,6 +1178,48 @@ describe("projectThreadView failed runs", () => {
     ]);
   });
 
+  it("shows a run that answered in the thread itself by its own end, once, and lets it settle", () => {
+    const finished = (runId: string, status: string) => ({
+      type: "run.finished",
+      botId: "bot_ada",
+      runId,
+      payload: ended(runId, status).payload.outcome,
+    });
+    expect(failures(log(finished("run_1", "failed")))).toEqual([["run_1", undefined, undefined]]);
+    expect(failures(log(finished("run_1", "failed"), ended("run_1", "failed")))).toHaveLength(1);
+    expect(failures(log(ended("run_1", "failed"), finished("run_2", "completed")))).toEqual([
+      ["run_1", true, undefined],
+    ]);
+  });
+
+  it("keeps an old failure settled when a jump leaves out the runs that ended since", () => {
+    const entries = log(
+      said("Plan it."),
+      ended("run_1", "failed"),
+      said("Again."),
+      said("Thanks."),
+      ended("run_2", "completed"),
+    );
+    const held: ThreadEntries = {
+      entries: entries.slice(3),
+      olderCursor: "fail-3" as EntryId,
+      layer: new Map(),
+    };
+    const jumped = withEntriesAround(
+      held,
+      { entries: entries.slice(0, 2), olderCursor: null },
+      entries.at(-1),
+    );
+    expect(jumped.entries.map((entry) => entry.id)).toEqual(["fail-0", "fail-1"]);
+    const settled = (endedRuns: typeof jumped.endedRuns, shown = jumped.entries) =>
+      projectThreadView(shown, { endedRuns }).rows.findLast((row) => row.item.kind === "failure")
+        ?.settled;
+    expect(settled(jumped.endedRuns)).toBe(true);
+    // A failure that lands while the page shows is the newest: it is the one to fix.
+    const landed = log(...Array(5).fill(said("…")), ended("run_3", "failed")).slice(-1);
+    expect(settled(jumped.endedRuns, [...jumped.entries, ...landed])).toBeUndefined();
+  });
+
   it("ties the line to the reply it cut, not to another run's", () => {
     expect(failures(log(replied("run_1"), ended("run_1", "failed")))).toEqual([
       ["run_1", undefined, true],
@@ -1185,6 +1227,9 @@ describe("projectThreadView failed runs", () => {
     expect(failures(log(replied("run_1"), ended("run_2", "failed")))).toEqual([
       ["run_2", undefined, undefined],
     ]);
+    // Hours later a time marker stands between them.
+    const late = { ...ended("run_1", "failed"), ts: "2026-10-10T15:00:00.000Z" };
+    expect(failures(log(replied("run_1"), late))).toEqual([["run_1", undefined, undefined]]);
   });
 });
 

@@ -475,6 +475,8 @@ export const Transcript = memo(function Transcript({
   const newFailure = rows.findLast(
     ({ item, settled }) => item.kind === "failure" && !settled && arrived.has(item.id),
   )?.item;
+  const failedMember =
+    inGroup && newFailure?.kind === "failure" ? memberName?.(newFailure.botId) : undefined;
   const workingBotName = workingBots.length === 1 ? workingBots[0]?.name : undefined;
   const workingFallback = `${
     workingBotName != null && workingBotName !== ""
@@ -568,7 +570,10 @@ export const Transcript = memo(function Transcript({
       </div>
       <span role="status" className="sr-only">
         {newFailure?.kind === "failure" ? (
-          <span key={newFailure.id}>{failureCopy.sentence(newFailure.failure)}</span>
+          <span key={newFailure.id}>
+            {failedMember ? `${failedMember}: ` : null}
+            {failureCopy.sentence(newFailure.failure)}
+          </span>
         ) : null}
       </span>
       <JumpToLatest atEnd={atEnd} onJump={jumpToLatest} />

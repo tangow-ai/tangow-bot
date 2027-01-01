@@ -490,7 +490,7 @@ export function ShellPage() {
         openComputer={control.openComputer}
         refreshGroupThread={sync.refreshGroupThread}
         refreshBots={refreshBots}
-        activeRoutines={pageBot && store.routinesBotId === pageBot.id ? store.routines : null}
+        activeRoutines={!inGroup && store.routinesBotId === active?.id ? store.routines : null}
         messagingProviders={overlays.messagingProviders}
         bots={bots}
         groups={roster.groups}

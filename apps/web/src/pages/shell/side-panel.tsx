@@ -91,7 +91,7 @@ export function SidePanel({
   openComputer: () => Promise<void>;
   refreshGroupThread: (id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>;
   refreshBots: (includeArchived?: boolean, replaceBotOrder?: boolean) => Promise<void>;
-  /** The page bot's, `null` until they are read. */
+  /** `null` until the open bot's routines are read. */
   activeRoutines: Routine[] | null;
   messagingProviders: string[];
   bots: Bot[];
@@ -109,11 +109,11 @@ export function SidePanel({
 }) {
   const { t } = useLingui();
   const open = panelIsOpen(panel, panel === "bot" ? pageBot : active, activeGroup);
-  const closeEditor = useCallback(
-    () => onBotPage({ tab: botPage.tab, detail: null }),
-    [onBotPage, botPage.tab],
-  );
   const closePanel = useCallback(() => setPanel(null), [setPanel]);
+  const closeEditor = useCallback(
+    () => (activeGroup ? closePanel() : onBotPage({ tab: botPage.tab, detail: null })),
+    [activeGroup, closePanel, onBotPage, botPage.tab],
+  );
   /** The group is gone for this person, archived, deleted or left: open their next thread. */
   async function closeGroup(groupId: string, archived = false) {
     const remainingGroups = groups.filter((group) => group.id !== groupId);
@@ -150,7 +150,8 @@ export function SidePanel({
               bot={pageBot}
               userId={userId}
               primary={pageBot.id === primaryBotId}
-              routines={activeRoutines}
+              routines={pageBot.id === active?.id ? activeRoutines : null}
+              modelOnly={activeGroup !== undefined}
               view={botPage}
               onView={onBotPage}
               onClose={() => setPanel(null)}

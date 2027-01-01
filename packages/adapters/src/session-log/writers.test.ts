@@ -1196,6 +1196,19 @@ describe("session log writers", () => {
     },
   );
 
+  it("shows a message from outside the app that failed before its log opened as a failed line", async () => {
+    const { prisma } = database;
+    const owner = await seedBot(prisma, "Messaging failed before start");
+    const run = await seedRun(prisma, owner.bot.id, owner.threadId, { trigger: "messaging" });
+    await prisma.run.update({ where: { id: run.id }, data: { status: "failed" } });
+    await prisma.$transaction((tx) =>
+      appendRunFinishedInTransaction(tx, run.id, { status: "failed", error: "fetch failed" }),
+    );
+    expect(projectThreadItems(await log.readTail(owner.sessionId))).toMatchObject([
+      { kind: "failure", runId: run.id, failure: "other", error: "fetch failed" },
+    ]);
+  });
+
   it("leaves no line for a routine cancelled before its log opened", async () => {
     const { owner, run } = await seedRoutineRun(database.prisma, "routine", false);
     await database.prisma.$transaction((tx) => cancelRunsInTransaction(tx, [run], new Date()));

@@ -153,7 +153,7 @@ export function SessionView({
   );
 }
 
-/** A failed outcome as the server shows it: its classified kind, never the raw error. */
+/** A copied diagnostic is for someone else: a failed outcome keeps its kind, not the raw error. */
 function withoutRawErrors(_key: string, value: unknown): unknown {
   if (value && typeof value === "object" && "status" in value && "error" in value) {
     const { error, ...rest } = value as { status: unknown; error: unknown };

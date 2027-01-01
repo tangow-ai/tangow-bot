@@ -9,6 +9,7 @@ import { Paperclip } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { dictation } from "../../lib/dictation";
+import { failureRepair } from "../../lib/failure-repair";
 import { rpc } from "../../lib/rpc";
 import { useUnchanged } from "../../lib/use-unchanged";
 import { Composer } from "./composer";
@@ -115,22 +116,15 @@ export function ShellMain({
   );
   const openActivity = useCallback(() => showBotPage(botPageFor("header")), [showBotPage]);
   const openIntegrations = useCallback(() => openCustomize("integrations"), [openCustomize]);
+  const ownBotIds = useUnchanged(bots.filter((bot) => bot.isOwner).map((bot) => bot.id));
   const failureFix = useCallback(
     (botId: string, failure: RunFailureKind) => {
-      // A shared bot runs on its owner's models: nothing here is anyone else's to repair.
-      if (!bots.some((bot) => bot.id === botId && bot.isOwner)) return undefined;
-      switch (failure) {
-        case "missing_model":
-        case "model_sign_in":
-          return () => openSettings("providers");
-        case "model_limit":
-        case "model_unavailable":
-          return () => showBotModel(botId);
-        default:
-          return undefined;
-      }
+      const repair = failureRepair(botId, failure, ownBotIds);
+      if (repair === "connections") return () => openSettings("providers");
+      if (repair === "model") return () => showBotModel(botId);
+      return undefined;
     },
-    [bots, openSettings, showBotModel],
+    [ownBotIds, openSettings, showBotModel],
   );
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {

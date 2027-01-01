@@ -7,7 +7,7 @@ import type {
   ThreadSnapshot,
 } from "@tangow/contracts";
 import { BackgroundTaskSchema } from "@tangow/contracts";
-import type { ProgressLayer } from "@tangow/core";
+import type { ThreadEntries } from "@tangow/core";
 import {
   applyEntryEvent,
   isActive,
@@ -19,7 +19,8 @@ import {
   withRefreshedEntries,
 } from "@tangow/core";
 
-export type ThreadState = Omit<ThreadSnapshot, "progress"> & { layer: ProgressLayer };
+export type ThreadState = Omit<ThreadSnapshot, "progress"> &
+  Pick<ThreadEntries, "layer" | "endedRuns">;
 
 const runTriggers = new Set<Run["trigger"]>([
   "user",

@@ -102,11 +102,23 @@ export function projectThread(
   >();
   const previewHosts = new Map<EntryId, EntryId>();
   const compactions = new Map<DividerItem, number>();
+  const failedRuns = new Set<string>();
 
   const push = (item: ThreadItem, ...shown: EntryId[]) => {
     items.push(item);
     itemById.set(item.id, item);
     for (const id of shown) shownBy.set(id, item.id);
+  };
+  /** A run that answers in the thread itself ends there; any other leaves its recap. Never both. */
+  const pushFailure = (
+    ending: ThreadEntryOf<"run.finished"> | Recap,
+    outcome: ThreadEntryOf<"run.finished">["payload"],
+  ) => {
+    const { id, ts, runId, botId } = ending;
+    if (outcome.status !== "failed" || failedRuns.has(runId)) return;
+    failedRuns.add(runId);
+    const failure = classifyRunFailure("failed", outcome.error) ?? "other";
+    push({ kind: "failure", id, ts, runId, botId, failure, error: outcome.error }, id);
   };
   const showWith = (entry: ThreadEntry, target: string | undefined) => {
     const itemId = target === undefined ? undefined : shownBy.get(target as EntryId);
@@ -219,25 +231,12 @@ export function projectThread(
           shownBy.set(segment.id, run.id);
           stampDuration(runMessages.get(segment.runId) ?? [], durationMs);
         }
+        pushFailure(segment, segment.payload);
         break;
       }
-      case "run.recap": {
-        const { outcome } = segment.payload;
-        if (outcome.status !== "failed") break;
-        push(
-          {
-            kind: "failure",
-            id: segment.id,
-            ts: segment.ts,
-            runId: segment.runId,
-            botId: segment.botId,
-            failure: classifyRunFailure("failed", outcome.error) ?? "other",
-            error: outcome.error,
-          },
-          segment.id,
-        );
+      case "run.recap":
+        pushFailure(segment, segment.payload.outcome);
         break;
-      }
       case "subagent":
         showWith(segment, answers.callOf.get(segment.id));
         break;

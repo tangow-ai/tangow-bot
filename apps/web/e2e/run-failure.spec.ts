@@ -13,8 +13,8 @@ import { at, showThread } from "./thread-log";
 
 const DESKTOP = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
-const LIMIT = "You have hit your ChatGPT usage limit (go plan). Try again in ~42977 min.";
-const LONG = `Server requested 3861140s retry delay (max: 60s). 429 ${JSON.stringify({
+const LIMIT = "You have hit your ChatGPT usage limit (go plan). Try again in ~43000 min.";
+const LONG = `Server requested 3900000s retry delay (max: 60s). 429 ${JSON.stringify({
   type: "error",
   error: {
     type: "rate_limit_error",
@@ -244,6 +244,12 @@ test("a routine's failure and a group member's offer the same repair on the bot 
   await failed.getByRole("button", { name: "Change model" }).click();
   await expect(panel).toHaveAttribute("data-detail", "model");
   await expect(panel).toContainText("Lotus");
+
+  // Only the member's model opens beside a group: going back closes it.
+  await panel.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(panel).toHaveAttribute("data-panel", "closed");
+  await failed.getByRole("button", { name: "Change model" }).click();
+  await expect(panel).toHaveAttribute("data-detail", "model");
 
   // The member's page belongs to this group: another conversation does not keep it open.
   await page.getByTestId("bots-sidebar").getByText("Ivy", { exact: true }).click();
