@@ -1857,7 +1857,6 @@ test("the conversation says why the voice did not open, and leads to what repair
   await settings.getByRole("button", { name: "Relay fixture API key", exact: true }).click();
   await settings.getByPlaceholder("Paste your API key").fill("fake-other-voice-key");
   await settings.getByRole("button", { name: "Connect", exact: true }).click();
-  await settings.getByRole("button", { name: "Relay fixture", exact: true }).click();
   await expect(settings.getByRole("button", { pressed: true })).toHaveAccessibleName(
     "Relay fixture",
   );
