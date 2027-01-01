@@ -17,8 +17,10 @@ import {
 import { NativeMenu } from "../components/native-menu";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
+import { explainedError } from "../lib/server-error";
 
 export default function CustomApps() {
   const { t } = useI18n();
@@ -52,21 +54,23 @@ export default function CustomApps() {
     setWebUrl(new URL("/app?customize=custom-apps", setup.webUrl).href);
     setReady(true);
   }
-  function report(reason: unknown) {
-    setError(reason instanceof Error ? reason.message : t("Could not connect"));
+  /** Also reads again after a change that went through, whose success a failed read doesn't undo. */
+  async function load() {
+    await refresh().catch((reason) => setError(failureText(reason, t("Could not load"))));
   }
   useFocusEffect(
     useCallback(() => {
-      void refresh().catch(report);
+      void load();
     }, []),
   );
-  async function run(action: () => Promise<void>) {
+  /** `failed` is what to say when `action` breaks. */
+  async function run(failed: string, action: () => Promise<void>) {
     setBusy(true);
     setError(null);
     try {
       await action();
     } catch (reason) {
-      report(reason);
+      setError(failureText(reason, failed));
     } finally {
       setBusy(false);
     }
@@ -97,7 +101,14 @@ export default function CustomApps() {
       setSecret("");
     }
     setWebRequired(result.status === "authorization_required");
-    await refresh();
+    await load();
+  }
+  function typedApp() {
+    try {
+      return deriveMcpApp(endpoint);
+    } catch {
+      throw explainedError(t("That doesn’t look like a URL"));
+    }
   }
   async function add() {
     if (pending) {
@@ -105,7 +116,7 @@ export default function CustomApps() {
       await connect(pending.server, pending.created, true);
       return;
     }
-    const input = deriveMcpApp(endpoint);
+    const input = typedApp();
     const existing = servers.find(
       (server) => server.endpoint && new URL(server.endpoint).href === input.endpoint,
     );
@@ -121,7 +132,7 @@ export default function CustomApps() {
       ? current.filter((entry) => entry.serverId !== serverId)
       : [...current, { serverId, allowAllTools: true, allowedTools: [] }];
     await rpc("mcp/assignments/replace", { botId, assignments: next });
-    await refresh();
+    await load();
   }
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -163,19 +174,19 @@ export default function CustomApps() {
         <Button
           title={t("Add")}
           disabled={busy || !ready || (pending ? !secret.trim() : !endpoint.trim())}
-          onPress={() => void run(add)}
+          onPress={() => void run(t("Could not connect"), add)}
         />
         {pending ? (
           <Button
             title={t("Cancel")}
             disabled={busy}
             onPress={() =>
-              void run(async () => {
+              void run(t("Could not save"), async () => {
                 if (pending.created) await rpc("mcp/servers/remove", { id: pending.server.id });
                 setPending(null);
                 setEndpoint("");
                 setSecret("");
-                await refresh();
+                await load();
               })
             }
           />
@@ -187,7 +198,7 @@ export default function CustomApps() {
           <Button
             title={t("Open web app")}
             onPress={() =>
-              void run(async () => {
+              void run(t("Try again."), async () => {
                 await Linking.openURL(webUrl);
               })
             }
@@ -212,9 +223,9 @@ export default function CustomApps() {
                     {
                       label: t("Disconnect"),
                       onPress: () =>
-                        void run(async () => {
+                        void run(t("Could not disconnect"), async () => {
                           await rpc("mcp/oauth/disconnect", { serverId: server.id });
-                          await refresh();
+                          await load();
                         }),
                     },
                   ]
@@ -229,9 +240,9 @@ export default function CustomApps() {
                       text: t("Delete"),
                       style: "destructive",
                       onPress: () =>
-                        void run(async () => {
+                        void run(t("Could not delete app"), async () => {
                           await rpc("mcp/servers/remove", { id: server.id });
-                          await refresh();
+                          await load();
                         }),
                     },
                   ]),
@@ -254,7 +265,7 @@ export default function CustomApps() {
               <Button
                 title={t("Reconnect")}
                 disabled={busy}
-                onPress={() => void run(() => connect(server, false))}
+                onPress={() => void run(t("Could not connect"), () => connect(server, false))}
               />
             </View>
           ) : null}
@@ -267,7 +278,7 @@ export default function CustomApps() {
                 value={assignments.some(
                   (entry) => entry.botId === bot.id && entry.serverId === server.id,
                 )}
-                onValueChange={() => void run(() => toggle(server.id, bot.id))}
+                onValueChange={() => void run(t("Could not save"), () => toggle(server.id, bot.id))}
               />
             </View>
           ))}

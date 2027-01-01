@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Alert } from "react-native";
 import { rpc } from "../lib/api";
 import { computerUpdates } from "../lib/computer-updates";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { Row, Separated } from "./bot-page/kit";
 
@@ -45,7 +46,7 @@ export function ComputerMaintenanceActions({
       else await computerUpdates.start(botId);
       await onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not update computer"));
+      setError(failureText(err, t("Try again.")));
     } finally {
       setPending(null);
     }

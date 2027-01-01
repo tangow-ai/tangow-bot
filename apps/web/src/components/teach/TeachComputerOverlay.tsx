@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Button, Label, Popover, PopoverContent, PopoverTrigger, Textarea } from "@tangow/ui-web";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { rpc } from "../../lib/rpc";
 
 /** What the overflow menu needs to offer the same action as the chrome button. */
@@ -77,9 +78,10 @@ export function TeachComputerOverlayControl({
         } catch (refreshError) {
           if (cancelled || botIdRef.current !== probeBotId) return;
           setError(
-            refreshError instanceof Error
-              ? refreshError.message
-              : t`Recording may have started, but the view could not refresh`,
+            failureText(
+              refreshError,
+              t`Recording may have started, but the view could not refresh`,
+            ),
           );
         }
       } catch {
@@ -125,9 +127,7 @@ export function TeachComputerOverlayControl({
       setNeedsRefresh(true);
       setRecoveryOpen(true);
       setError(
-        refreshError instanceof Error
-          ? refreshError.message
-          : t`Recording may have started, but the view could not refresh`,
+        failureText(refreshError, t`Recording may have started, but the view could not refresh`),
       );
     } finally {
       if (botIdRef.current === requestBotId) setLocalBusy(false);
@@ -158,15 +158,12 @@ export function TeachComputerOverlayControl({
         if (botIdRef.current !== requestBotId) return;
         setRecoveryOpen(true);
         setError(
-          refreshError instanceof Error
-            ? refreshError.message
-            : t`Recording may have started, but the view could not refresh`,
+          failureText(refreshError, t`Recording may have started, but the view could not refresh`),
         );
       }
     } catch (startError) {
       if (botIdRef.current !== requestBotId) return;
-      const message =
-        startError instanceof Error ? startError.message : t`Could not start teaching`;
+      const message = failureText(startError, t`Could not start teaching`);
       setError(message);
       // Server already has a session (e.g. remount before the probe finished).
       if (/already active/i.test(message)) {

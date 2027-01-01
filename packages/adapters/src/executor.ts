@@ -111,6 +111,7 @@ import {
   connectorToolEffect,
   containsSecret,
   DEFAULT_SKILL_LEARNING,
+  delegatedFailureText,
   delegatedTools,
   draftSentResult,
   draftWithState,
@@ -175,6 +176,7 @@ import {
   routineConfirmationBlock,
   routineStateBlock,
   runAnswersPeople,
+  runFailureSentence,
   runStartedByUser,
   sandboxCommandTimeoutMs,
   secretRedactor,
@@ -2159,6 +2161,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 },
               })
             : null;
+        const shouldNotifyOnEnd = async () =>
+          notifiesUserOnRunEnd(notificationTrigger, {
+            isSubBot: bot.parentBotId != null,
+            relaysToUser: botMessageRelaysToUser(peerMessage),
+            routineCard: isRoutineCardRun,
+            notify: routine?.notify,
+            outOfThread: await followUpOutOfThread(),
+          });
         // A recurring routine the person sees keeps notes between its runs; a one-shot has no next run.
         const routineStateId =
           routine && routine.internal == null && !isOneShotRoutineCrons(routine.crons)
@@ -2400,30 +2410,21 @@ export function createRunExecutor(deps: ExecutorDeps) {
               deps,
               sendingRun(),
               { id: bot.id, name: bot.name },
-              `Could not complete the delegated request: ${modelError}`,
+              delegatedFailureText(modelError),
               "status",
             ).catch((error) => getLogger().error("bot message failure return", error));
           }
           // A delegated run's failure is reported back to the ordering bot unless that bot is
           // top-level (then it is the visible relay, CA5/CA6); a routine card run reports via
           // its card and only pages when the user subscribed to that routine (`notify === true`).
-          if (
-            !failed.continuationRunId &&
-            notifiesUserOnRunEnd(notificationTrigger, {
-              isSubBot: bot.parentBotId != null,
-              routineCard: isRoutineCardRun,
-              notify: routine?.notify,
-              relaysToUser: botMessageRelaysToUser(peerMessage),
-              outOfThread: await followUpOutOfThread(),
-            })
-          ) {
+          if (!failed.continuationRunId && (await shouldNotifyOnEnd())) {
             await notifyRun(
               deps,
               run,
               {
                 kind: "failure",
                 title: `${bot.name} failed`,
-                body: modelError,
+                body: runFailureSentence(modelError),
                 botId: bot.id,
                 threadId: thread.id,
               },
@@ -6946,6 +6947,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             routing ? { ...routing, thinkingLevel: effort } : undefined,
           );
           runLog.sessionId = opened.sessionId;
+          const outOfThread = !messageUserExposed && runLog.sessionId !== thread.sessionId;
           for (const [callId, input] of opened.awaitingResult) unansweredCalls.set(callId, input);
           const helperCall = backgroundHelper
             ? {
@@ -7469,7 +7471,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 // A wake whose draft was answered stops without a word: its log keeps why.
                 const quiet = await wakeDraftAnswered();
                 if (messageSegments.length > 0 && !quiet) {
-                  await publishMessage(deps, run, redactBlocks(messageSegments, runSecrets));
+                  await publishMessage(deps, run, redactBlocks(messageSegments, runSecrets), {
+                    markUnread: false,
+                  });
                 }
                 await workspaceCheckpoint.flush();
                 terminalCheckpointComplete = true;
@@ -7487,6 +7491,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   ...(quiet
                     ? { blocks: [], result: stuckText }
                     : {
+                        markUnread: completionMarksUnread(run.trigger, stuckText, outOfThread),
                         blocks: publishRecoveryNotice ? [] : [{ kind: "text", text: stuckText }],
                         ...(publishRecoveryNotice
                           ? { publicBlocks: [{ kind: "text", text: stuckText }] }
@@ -7726,7 +7731,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ...(publishRecoveryNotice && runtimeNotice
               ? { publicBlocks: redactBlocks([{ kind: "text", text: runtimeNotice }], runSecrets) }
               : {}),
-            markUnread: completionMarksUnread(run.trigger, text, isRoutineCardRun),
+            markUnread: completionMarksUnread(run.trigger, text, outOfThread),
             result: text,
             ...(recapRequested ? { recap: runRecap } : {}),
           });
@@ -7763,17 +7768,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // user's thread unless that bot is top-level (the orchestrator's relay, which does
           // page — CA5/CA6); a routine card run reports via its card and only pages when the
           // user subscribed to that routine (`notify === true`).
-          if (
-            text &&
-            !completed.continuationRunId &&
-            notifiesUserOnRunEnd(notificationTrigger, {
-              isSubBot: bot.parentBotId != null,
-              routineCard: isRoutineCardRun,
-              notify: routine?.notify,
-              relaysToUser: botMessageRelaysToUser(peerMessage),
-              outOfThread: await followUpOutOfThread(),
-            })
-          ) {
+          if (text && !completed.continuationRunId && (await shouldNotifyOnEnd())) {
             await notifyRun(
               deps,
               run,
@@ -7841,7 +7836,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               deps,
               sendingRun(),
               { id: bot.id, name: bot.name },
-              `Could not complete the delegated request: ${message}`,
+              delegatedFailureText(message),
               "status",
             ).catch((returnError) => getLogger().error("bot message failure return", returnError));
           }
@@ -7852,13 +7847,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             !failed.continuationRunId &&
             // A wake whose draft was answered fails in its log only: the person heard enough.
             !(await wakeDraftAnswered()) &&
-            notifiesUserOnRunEnd(notificationTrigger, {
-              isSubBot: bot.parentBotId != null,
-              routineCard: isRoutineCardRun,
-              notify: routine?.notify,
-              relaysToUser: botMessageRelaysToUser(peerMessage),
-              outOfThread: await followUpOutOfThread(),
-            })
+            (await shouldNotifyOnEnd())
           ) {
             await notifyRun(
               deps,
@@ -7866,7 +7855,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               {
                 kind: "failure",
                 title: `${bot.name} failed`,
-                body: message,
+                body: runFailureSentence(message),
                 botId: bot.id,
                 threadId: thread.id,
               },
@@ -8487,9 +8476,21 @@ export function completionNotificationBody(assembled: string, blocks: MessageBlo
     .join("");
 }
 
-/** Background routine work only marks the thread unread when it has something to say. */
-export function completionMarksUnread(trigger: string, text: string, routineCard = false): boolean {
-  return (trigger !== "routine" && !routineCard) || Boolean(text);
+type RunAudience = {
+  isSubBot?: boolean;
+  relaysToUser?: boolean;
+  outOfThread?: boolean;
+};
+
+function answersPerson(trigger: string, audience?: RunAudience): boolean {
+  if (trigger === "bot_message") return !audience?.isSubBot && audience?.relaysToUser === true;
+  return trigger !== "follow_up" || !audience?.outOfThread;
+}
+
+export function completionMarksUnread(trigger: string, text: string, outOfThread = false): boolean {
+  // A relay marks unread when message_user delivers it. The closing blocks of a
+  // bot_message are private, even if they contain a fallback or a copy of that relay.
+  return Boolean(text) && answersPerson(trigger, { outOfThread });
 }
 
 /**
@@ -8511,11 +8512,8 @@ export function completionMarksUnread(trigger: string, text: string, routineCard
  */
 export function notifiesUserOnRunEnd(
   trigger: string,
-  opts?: {
-    isSubBot?: boolean;
+  opts?: RunAudience & {
     notify?: boolean;
-    outOfThread?: boolean;
-    relaysToUser?: boolean;
     routineCard?: boolean;
   },
 ): boolean {
@@ -8523,8 +8521,7 @@ export function notifiesUserOnRunEnd(
   if (trigger === "helper" || trigger === "external_agent") return false;
   // A sub-bot woken back into the exchange its ordering bot opened ends on words for that bot,
   // which the person's thread never shows: a push would open on nothing.
-  if (trigger === "follow_up" && opts?.outOfThread) return false;
-  if (trigger === "bot_message") return !opts?.isSubBot && opts?.relaysToUser === true;
+  if (!answersPerson(trigger, opts)) return false;
   if (opts?.routineCard) return opts.notify === true;
   return true;
 }

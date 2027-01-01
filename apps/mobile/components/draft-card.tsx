@@ -23,6 +23,7 @@ import {
   openDraftEdit,
   subscribeDraftEdit,
 } from "../lib/draft-edit";
+import { failureText } from "../lib/failure-text";
 import { dateLocaleForUi, useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
@@ -224,7 +225,7 @@ export function DraftCard({
       await onAnswer("allow", edited ? changes : undefined);
       dropDraftEdit(messageId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("Could not submit answer"));
+      setError(failureText(cause, t("Could not submit answer")));
     } finally {
       setPending(null);
     }
@@ -237,7 +238,7 @@ export function DraftCard({
       await onAnswer("deny");
       dropDraftEdit(messageId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("Could not submit answer"));
+      setError(failureText(cause, t("Could not submit answer")));
     } finally {
       setPending(null);
     }

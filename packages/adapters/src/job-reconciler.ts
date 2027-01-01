@@ -1,6 +1,7 @@
 import type { JobPublisher } from "@tangow/adapter-kit";
 import { messagingDeliverJob, routineWakeupJob, runContinueJob } from "@tangow/adapter-kit";
 import type { MessageBlock } from "@tangow/contracts";
+import { delegatedFailureText } from "@tangow/core";
 import type { Pool, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   BROWSER_APPROVAL_CHECKPOINT_PREFIX,
@@ -308,7 +309,7 @@ export function createJobReconciler(
                 : await botRunOutcomeText(deps.prisma, run.id);
             const text =
               run.status === "failed"
-                ? `Could not complete the delegated request: ${run.error ?? "unknown error"}`
+                ? delegatedFailureText(run.error)
                 : transcript.text ||
                   "The delegated bot completed its turn without a written summary.";
             // Same stable delivery key as the executor path (auto-outcome:<runId>), so a

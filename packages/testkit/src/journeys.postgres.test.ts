@@ -412,6 +412,16 @@ describeJourneys("required product journeys", () => {
       chief.id,
       "write a file in your home called notes/result.txt that says isolation-ok",
     );
+    // Writing into the bot's home is private. Attaching a file reaches the person.
+    expect(
+      (await rpc<Bot[]>(app, ada, "bots/list")).find((bot) => bot.id === chief.id)?.unread,
+    ).toBe(false);
+    await sendAndWait(
+      app,
+      ada,
+      chief.id,
+      "write path notes/preview.md and attach it to the thread says # Preview",
+    );
     expect(
       (await rpc<Bot[]>(app, ada, "bots/list")).find((bot) => bot.id === chief.id)?.unread,
     ).toBe(true);

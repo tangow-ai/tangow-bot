@@ -17,9 +17,11 @@ import {
 } from "../lib/api";
 import type { AuthMode } from "../lib/auth-routing";
 import { initialAuthMode } from "../lib/auth-routing";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { leaveOnboarding } from "../lib/primary-onboarding";
+import { explainedError } from "../lib/server-error";
 import { nativeTextStyle } from "../lib/typography";
 
 /** `sent`: the reset link is on its way. `verify`: the new account waits for its mailbox proof. */
@@ -111,7 +113,7 @@ export default function SignIn() {
       }
       if (step === "forgot") {
         if (!reset?.passwordReset || !reset.resetUrl) {
-          throw new Error(t("Password recovery is not configured for this server"));
+          throw explainedError(t("Password recovery is not configured for this server"));
         }
         await requestPasswordReset(email.trim(), reset.resetUrl);
         setStep("sent");
@@ -136,11 +138,10 @@ export default function SignIn() {
       await signIn(email.trim(), password);
       router.replace("/");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? { text: err.message, code: (err as { code?: string }).code }
-          : { text: t("Could not continue") },
-      );
+      setError({
+        text: failureText(err, t("Could not continue")),
+        code: (err as { code?: string } | null)?.code,
+      });
     } finally {
       setPending(false);
     }

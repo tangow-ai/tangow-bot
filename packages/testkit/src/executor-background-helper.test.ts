@@ -10,7 +10,7 @@ import { toolResult } from "./file-task.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
-import { emptyMemory, startWorkerRun } from "./worker-run-fixture.js";
+import { afterPrivateText, emptyMemory, startWorkerRun } from "./worker-run-fixture.js";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -288,6 +288,59 @@ async function delegationConversation(visibility = "private") {
     });
   return { ...conversation, peer, writer, next, delegate, channelPost };
 }
+
+it.each(["silent", "relay", "read during relay"])(
+  "only marks a delegation unread when the bot speaks to the person (%s)",
+  async (reply) => {
+    const { run } = await fixture([
+      {
+        expect() {},
+        response: {
+          type: "tool",
+          id: "ask",
+          name: "message_bot",
+          arguments: { confirm_name: "Scout", message: BRIEF },
+        },
+      },
+      { expect() {}, response: { type: "text", text: recap } },
+      afterPrivateText,
+      { expect() {}, response: { type: "text", text: REPORT } },
+      ...(reply === "silent" ? [] : [{ expect() {}, response: say(REPORT) }]),
+      {
+        async expect() {
+          if (reply === "read during relay") {
+            expect(await unread()).toEqual([run.thread.id]);
+            await prisma.thread.update({ where: { id: run.thread.id }, data: { unread: false } });
+          }
+        },
+        response: { type: "text", text: reply === "silent" ? "" : recap },
+      },
+    ]);
+    const { prisma, userId, spaceId, bot } = run;
+    const peer = await prisma.bot.create({
+      data: { userId, spaceId, name: "Scout", color: "#000000" },
+    });
+    await prisma.thread.create({ data: { userId, spaceId, botId: peer.id } });
+    const unread = async () =>
+      (await prisma.thread.findMany({ where: { unread: true } })).map((thread) => thread.id);
+    const finish = async (id: string) => {
+      await run.continueRun(id);
+      expect(await prisma.run.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        status: "completed",
+      });
+    };
+    const next = async (botId: string) =>
+      (await prisma.run.findFirstOrThrow({ where: { botId, status: "queued" } })).id;
+
+    await finish(await run.send(BRIEF));
+    expect(await unread()).toEqual([]);
+    await finish(await next(peer.id));
+    expect(await unread()).toEqual([]);
+    await finish(await next(bot.id));
+    run.model.assertComplete();
+    expect(await unread()).toEqual(reply === "relay" ? [run.thread.id] : []);
+  },
+);
 
 it.each(["one bot", "two bots"])(
   "keeps personal memory when two private requests to %s and both replies queue up",

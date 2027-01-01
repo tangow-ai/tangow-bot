@@ -122,15 +122,17 @@ describe("confirmUpdaterRecreate", () => {
 
 describe("recreateWaitTimeoutError", () => {
   it("reports sidecar unavailable when only fallback status was seen", () => {
-    expect(recreateWaitTimeoutError({ sawApi: true, sawSidecar: false }).message).toBe(
-      "The updater sidecar was unavailable after reconnect.",
-    );
+    expect(recreateWaitTimeoutError({ sawApi: true, sawSidecar: false })).toMatchObject({
+      message: "The updater sidecar was unavailable after reconnect.",
+      apiBack: true,
+    });
   });
 
   it("reports still running when a live sidecar status was seen", () => {
-    expect(recreateWaitTimeoutError({ sawApi: true, sawSidecar: true }).message).toBe(
-      "The updater was still running when the wait timed out.",
-    );
+    expect(recreateWaitTimeoutError({ sawApi: true, sawSidecar: true })).toMatchObject({
+      message: "The updater was still running when the wait timed out.",
+      apiBack: true,
+    });
   });
 
   it("keeps the last transport error when the API never came back", () => {
@@ -139,7 +141,7 @@ describe("recreateWaitTimeoutError", () => {
         sawApi: false,
         sawSidecar: false,
         lastError: new Error("Failed to fetch"),
-      }).message,
-    ).toBe("Failed to fetch");
+      }),
+    ).toMatchObject({ message: "Failed to fetch", apiBack: false });
   });
 });
