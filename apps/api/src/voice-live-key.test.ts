@@ -42,18 +42,23 @@ async function setup() {
     createRouterClient(router, { context: { actor: { ...actor, ...person } } }).voice.status();
   const connect = (provider: string, voiceId?: string) =>
     voice.connect({ provider, apiKey: "fixture-key", voiceId });
-  async function signIn() {
+  async function signIn(authFailedAt?: Date) {
     await prisma.secret.create({
       data: { id: "sign-in", userId, spaceId: null, kind: "model", ciphertext: "unreadable" },
     });
     await prisma.userModelCredential.create({
-      data: { userId, provider: "openai-codex", label: "", secretId: "sign-in" },
+      data: { userId, provider: "openai-codex", label: "", secretId: "sign-in", authFailedAt },
     });
   }
   return {
     voice,
     connect,
     signIn,
+    failSignIn: () =>
+      prisma.userModelCredential.updateMany({
+        where: { userId },
+        data: { authFailedAt: new Date() },
+      }),
     live: () => findLiveVoice(deps, actor),
     statusInAnotherSpace: async () => {
       const anotherSpaceId = await owner.seedSpace();
@@ -69,14 +74,20 @@ it("keeps dictation and read-aloud on their provider when a key without synthesi
   await connect("scripted");
   const before = await voice.status();
   expect(before).toMatchObject({ provider: "scripted", ready: true, transcribe: true });
+  const withGemini = {
+    ...before,
+    liveProvider: "gemini",
+    liveConnections: { scripted: "connected", gemini: "connected" },
+    relay: true,
+  };
   for (const voiceId of [undefined, "any"]) {
     expect(await connect("gemini", voiceId)).toMatchObject({ isDefault: false, voiceId: "" });
-    expect(await voice.status()).toEqual({ ...before, liveProvider: "gemini", relay: true });
+    expect(await voice.status()).toEqual(withGemini);
   }
   await expect(voice.setVoice({ provider: "gemini", voiceId: "any" })).rejects.toMatchObject({
     code: "BAD_REQUEST",
   });
-  expect(await voice.status()).toEqual({ ...before, liveProvider: "gemini", relay: true });
+  expect(await voice.status()).toEqual(withGemini);
   expect(await voice.voices({ provider: "gemini" })).toEqual([]);
   expect(await live()).toEqual({ provider: "gemini" });
   await connect("scripted");
@@ -133,6 +144,35 @@ it("keeps the chosen key when a newer one is saved, and leaves it only while it 
   expect(await live()).toEqual(chatgpt);
   await connect("gemini");
   expect(await live()).toEqual({ provider: "gemini" });
+});
+
+it("tells a sign-in that no longer works from a connected key, and lets only the key be chosen", async () => {
+  const { voice, connect, signIn } = await setup();
+  expect((await voice.status()).liveConnections).toEqual({});
+  await signIn(new Date());
+  await connect("gemini");
+  await connect("openai");
+  const connections = { openai: "reconnect", gemini: "connected" };
+  const before = await voice.status();
+  expect(before).toMatchObject({ live: true, liveProvider: "openai" });
+  expect(before.liveConnections).toEqual(connections);
+  await expect(voice.setLive({ provider: "openai" })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+  const after = await voice.setLive({ provider: "gemini" });
+  expect(after.liveProvider).toBe("gemini");
+  expect(after.liveConnections).toEqual(connections);
+});
+
+it("keeps a chosen sign-in in effect after it stops working", async () => {
+  const { voice, connect, signIn, failSignIn } = await setup();
+  await signIn();
+  await connect("gemini");
+  await voice.setLive({ provider: "openai" });
+  await failSignIn();
+  const status = await voice.status();
+  expect(status.liveProvider).toBe("openai");
+  expect(status.liveConnections).toMatchObject({ openai: "reconnect" });
 });
 
 it.each([

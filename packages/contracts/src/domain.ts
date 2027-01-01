@@ -1396,6 +1396,11 @@ export const VoiceStatusSchema = z.object({
   live: z.boolean(),
   /** The catalog entry that voice mode opens. */
   liveProvider: z.string().optional(),
+  /**
+   * The person's connected voice mode services, by catalog id. `reconnect` means the sign-in no
+   * longer works. An absent entry is not connected.
+   */
+  liveConnections: z.record(z.string(), z.enum(["connected", "reconnect"])).optional(),
   /** The app must offer a data channel, and carry the provider's messages with `voice.relay`. */
   relay: z.boolean().optional(),
   provider: z.string().nullable(),

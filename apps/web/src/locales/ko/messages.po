@@ -459,7 +459,7 @@ msgstr "작업 실행 전 확인"
 #. placeholder {0}: bot.name
 #. placeholder {0}: menuSection?.name ?? t`Direct messages`
 #. placeholder {0}: server.name
-#: src/pages/bot-page/BotPage.tsx:350
+#: src/pages/bot-page/BotPage.tsx:354
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
 #: src/pages/shell/shell-overlays.tsx:470
@@ -484,11 +484,11 @@ msgstr "활성: {0}"
 msgid "Activity"
 msgstr "활동"
 
-#: src/pages/bot-page/BotPage.tsx:272
+#: src/pages/bot-page/BotPage.tsx:276
 msgid "Activity, last run failed"
 msgstr "활동, 마지막 실행 실패"
 
-#: src/pages/shell/image-viewer.tsx:73
+#: src/pages/shell/image-viewer.tsx:72
 msgid "Actual size"
 msgstr "실제 크기"
 
@@ -563,7 +563,7 @@ msgstr "고급 설정"
 msgid "Advanced..."
 msgstr "고급..."
 
-#: src/pages/MessagingSettingsOverlay.tsx:274
+#: src/pages/MessagingSettingsOverlay.tsx:279
 msgid "Agent connections"
 msgstr "Agent 연결"
 
@@ -682,7 +682,7 @@ msgstr "API가 다시 작동하지만 업데이트가 완료되지 않았습니�
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:304
-#: src/pages/VoicePage.tsx:184
+#: src/pages/VoicePage.tsx:189
 msgid "API key"
 msgstr "API 키"
 
@@ -707,8 +707,8 @@ msgstr ""
 msgid "Approval boundaries"
 msgstr "승인이 필요한 범위"
 
-#: src/pages/MessagingSettingsOverlay.tsx:235
-#: src/pages/MessagingSettingsOverlay.tsx:309
+#: src/pages/MessagingSettingsOverlay.tsx:240
+#: src/pages/MessagingSettingsOverlay.tsx:314
 #: src/pages/shell/message-cards.tsx:295
 msgid "Approve"
 msgstr "승인"
@@ -729,7 +729,7 @@ msgstr "밤에 읽는 앱"
 msgid "Apps this bot can use"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:386
+#: src/pages/bot-page/BotPage.tsx:390
 #: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "보관"
@@ -877,7 +877,7 @@ msgstr "{0}이(가) 쉬고 있을 때 사용 가능"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/SettingsOverlay.tsx:337
+#: src/pages/SettingsOverlay.tsx:343
 #: src/pages/shell/thread-header.tsx:96
 msgid "Back"
 msgstr "뒤로"
@@ -887,7 +887,7 @@ msgid "Back to all usage"
 msgstr ""
 
 #: src/pages/SettingsOverlay.tsx:287
-#: src/pages/SettingsOverlay.tsx:337
+#: src/pages/SettingsOverlay.tsx:343
 msgid "Back to Memory"
 msgstr "메모리로 돌아가기"
 
@@ -922,7 +922,7 @@ msgid "Booting live desktop…"
 msgstr "라이브 데스크톱 시작 중…"
 
 #. placeholder {0}: bot?.name
-#: src/pages/shell/side-panel.tsx:303
+#: src/pages/shell/side-panel.tsx:307
 msgid "Booting up {0}’s computer"
 msgstr "{0}의 컴퓨터를 켜는 중"
 
@@ -952,7 +952,7 @@ msgstr "Bot"
 msgid "Bot name"
 msgstr "봇 이름"
 
-#: src/pages/shell/side-panel.tsx:427
+#: src/pages/shell/side-panel.tsx:431
 msgid "Bot screen"
 msgstr "Bot 화면"
 
@@ -967,7 +967,7 @@ msgstr "Bot 화면 미리보기"
 msgid "Bot settings"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:162
+#: src/pages/MessagingSettingsOverlay.tsx:167
 msgid "Bot to link"
 msgstr "연결할 Bot"
 
@@ -1019,7 +1019,7 @@ msgstr "서버에 연결할 수 없습니다."
 #: src/pages/bot-page/RoutineTriggers.tsx:305
 #: src/pages/custom-apps/AppEditor.tsx:163
 #: src/pages/custom-apps/CustomApps.tsx:255
-#: src/pages/ExternalAgentsSettings.tsx:353
+#: src/pages/ExternalAgentsSettings.tsx:354
 #: src/pages/KnowledgeSection.tsx:258
 #: src/pages/KnowledgeSection.tsx:723
 #: src/pages/MemoryLines.tsx:368
@@ -1105,7 +1105,7 @@ msgstr "채널"
 msgid "Chat"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:123
+#: src/pages/MessagingSettingsOverlay.tsx:128
 msgid "Chat apps"
 msgstr "채팅 앱"
 
@@ -1144,11 +1144,11 @@ msgstr "확인 중…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "체크아웃에 로컬 변경 사항이 있습니다. 업데이트하기 전에 정리하세요."
 
-#: src/pages/VoicePage.tsx:139
+#: src/pages/VoicePage.tsx:144
 msgid "Choose"
 msgstr "선택"
 
-#: src/pages/MessagingSettingsOverlay.tsx:169
+#: src/pages/MessagingSettingsOverlay.tsx:174
 msgid "Choose a bot…"
 msgstr "Bot 선택…"
 
@@ -1160,7 +1160,7 @@ msgstr "스페이스 선택"
 msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
 msgstr "Claude Auto에서 사용할 모델을 선택하고 승인 및 자동 검토를 위한 작업 분류를 돕습니다."
 
-#: src/pages/ExternalAgentsSettings.tsx:279
+#: src/pages/ExternalAgentsSettings.tsx:280
 msgid "Claude can't reach this server over the internet."
 msgstr "Claude에서 인터넷을 통해 이 서버에 연결할 수 없습니다."
 
@@ -1183,7 +1183,7 @@ msgstr "비우기"
 msgid "Clear {0}’s conversation?"
 msgstr "{0}와의 대화 내용을 비울까요?"
 
-#: src/pages/bot-page/BotPage.tsx:381
+#: src/pages/bot-page/BotPage.tsx:385
 #: src/pages/BotContextMenu.tsx:224
 #: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
@@ -1205,18 +1205,18 @@ msgstr "비우는 중…"
 #: src/pages/CustomizeOverlay.tsx:141
 #: src/pages/KnowledgeSection.tsx:723
 #: src/pages/KnowledgeSection.tsx:879
-#: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/PeerMessagesOverlay.tsx:156
-#: src/pages/PeerMessagesOverlay.tsx:159
+#: src/pages/MessagingSettingsOverlay.tsx:379
+#: src/pages/PeerMessagesOverlay.tsx:157
+#: src/pages/PeerMessagesOverlay.tsx:160
 #: src/pages/shell/session-view.tsx:102
 #: src/pages/shell/thread-header.tsx:214
 #: src/pages/shell/thread-header.tsx:215
-#: src/pages/shell/widget-block.tsx:197
+#: src/pages/shell/widget-block.tsx:195
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
 msgstr "닫기"
 
-#: src/pages/shell/side-panel.tsx:404
+#: src/pages/shell/side-panel.tsx:408
 msgid "Close computer"
 msgstr "컴퓨터 닫기"
 
@@ -1224,7 +1224,7 @@ msgstr "컴퓨터 닫기"
 msgid "Close custom apps"
 msgstr "사용자 지정 앱 닫기"
 
-#: src/pages/shell/image-viewer.tsx:279
+#: src/pages/shell/image-viewer.tsx:284
 msgid "Close image preview"
 msgstr "이미지 미리보기 닫기"
 
@@ -1309,7 +1309,7 @@ msgstr "컴퓨터"
 msgid "Computer failed to boot"
 msgstr "컴퓨터를 시작하지 못했습니다"
 
-#: src/pages/shell/side-panel.tsx:454
+#: src/pages/shell/side-panel.tsx:458
 msgid "Computer is asleep"
 msgstr "컴퓨터가 절전 상태입니다"
 
@@ -1367,8 +1367,8 @@ msgid "Connect account"
 msgstr ""
 
 #: src/pages/ExternalAgentsSettings.tsx:116
-#: src/pages/ExternalAgentsSettings.tsx:155
-#: src/pages/ExternalAgentsSettings.tsx:219
+#: src/pages/ExternalAgentsSettings.tsx:156
+#: src/pages/ExternalAgentsSettings.tsx:220
 msgid "Connect an agent"
 msgstr "에이전트 연결"
 
@@ -1382,7 +1382,7 @@ msgstr "MCP 서버 ‘{name}’ 연결"
 
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
-#: src/pages/ExternalAgentsSettings.tsx:318
+#: src/pages/ExternalAgentsSettings.tsx:319
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:196
@@ -1454,13 +1454,13 @@ msgstr ""
 msgid "Conversation cleared"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:254
+#: src/pages/ExternalAgentsSettings.tsx:255
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "복사됨"
 
 #: src/components/DraftCard.tsx:302
-#: src/pages/ExternalAgentsSettings.tsx:254
+#: src/pages/ExternalAgentsSettings.tsx:255
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
 #: src/pages/shell/message-hover-actions.tsx:170
@@ -1703,13 +1703,13 @@ msgstr "스킬을 불러오지 못했습니다"
 msgid "Could not load the Library."
 msgstr "라이브러리를 불러오지 못했습니다."
 
-#: src/pages/PeerMessagesOverlay.tsx:170
+#: src/pages/PeerMessagesOverlay.tsx:172
 #: src/pages/shell/session-view.tsx:116
 msgid "Could not load this chat."
 msgstr "이 채팅을 불러오지 못했습니다."
 
 #: src/components/ArtifactFileCard.tsx:202
-#: src/pages/shell/widget-block.tsx:50
+#: src/pages/shell/widget-block.tsx:49
 msgid "Could not load this file."
 msgstr "파일을 불러오지 못했습니다."
 
@@ -1718,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "업데이트 상태를 불러올 수 없습니다"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/SpeechServices.tsx:41
-#: src/pages/SpeechServices.tsx:57
+#: src/pages/SpeechServices.tsx:42
+#: src/pages/SpeechServices.tsx:58
 msgid "Could not load voice settings"
 msgstr "음성 설정을 불러오지 못했습니다."
 
@@ -1784,7 +1784,7 @@ msgstr "루틴을 실행할 수 없습니다"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:90
+#: src/pages/VoicePage.tsx:83
 msgid "Could not save"
 msgstr "저장하지 못했습니다."
 
@@ -1867,7 +1867,7 @@ msgstr ""
 msgid "Couldn't copy the link"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:259
+#: src/pages/ExternalAgentsSettings.tsx:260
 msgid "Couldn't copy."
 msgstr "복사하지 못했습니다."
 
@@ -1884,7 +1884,7 @@ msgstr ""
 msgid "Couldn't load"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:171
+#: src/pages/ExternalAgentsSettings.tsx:172
 msgid "Couldn't load external agents."
 msgstr "외부 에이전트를 불러오지 못했어요."
 
@@ -1914,7 +1914,7 @@ msgstr ""
 msgid "Couldn't rename the space"
 msgstr "스페이스 이름을 바꾸지 못했습니다"
 
-#: src/pages/ExternalAgentsSettings.tsx:350
+#: src/pages/ExternalAgentsSettings.tsx:351
 msgid "Couldn't revoke access."
 msgstr "접근 권한을 취소할 수 없습니다."
 
@@ -2025,7 +2025,7 @@ msgid "Current password"
 msgstr "현재 비밀번호"
 
 #: src/pages/CustomizeOverlay.tsx:27
-#: src/pages/CustomizeOverlay.tsx:180
+#: src/pages/CustomizeOverlay.tsx:181
 msgid "Custom apps"
 msgstr "사용자 지정 앱"
 
@@ -2036,7 +2036,7 @@ msgstr "고객 지원"
 #: src/pages/CustomizeOverlay.tsx:42
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
-#: src/pages/CustomizeOverlay.tsx:176
+#: src/pages/CustomizeOverlay.tsx:177
 #: src/pages/shell/sidebar.tsx:210
 #: src/pages/shell/sidebar.tsx:219
 #: src/pages/shell/user-menu.tsx:57
@@ -2064,8 +2064,8 @@ msgstr "디버그 모드"
 msgid "Decision model"
 msgstr "의사 결정 모델"
 
-#: src/pages/MessagingSettingsOverlay.tsx:250
-#: src/pages/MessagingSettingsOverlay.tsx:323
+#: src/pages/MessagingSettingsOverlay.tsx:255
+#: src/pages/MessagingSettingsOverlay.tsx:328
 msgid "Decline"
 msgstr "거절"
 
@@ -2085,7 +2085,7 @@ msgstr ""
 
 #: src/pages/AccountMemory.tsx:309
 #: src/pages/AccountMemory.tsx:361
-#: src/pages/bot-page/BotPage.tsx:394
+#: src/pages/bot-page/BotPage.tsx:398
 #: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:718
@@ -2194,7 +2194,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:157
-#: src/pages/VoicePage.tsx:157
+#: src/pages/VoicePage.tsx:164
 msgid "Dictation and read aloud"
 msgstr "받아쓰기 및 소리 내어 읽기"
 
@@ -2302,7 +2302,7 @@ msgstr "작업 기술 초안"
 msgid "Drop files to attach"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:372
+#: src/pages/bot-page/BotPage.tsx:376
 #: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "복제"
@@ -2364,7 +2364,7 @@ msgstr "이메일"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:121
+#: src/pages/shell/voice-pill.tsx:173
 msgid "End voice"
 msgstr "음성 종료"
 
@@ -2444,7 +2444,7 @@ msgstr ""
 msgid "Expand {0}"
 msgstr "{0} 펼치기"
 
-#: src/pages/bot-page/BotPage.tsx:376
+#: src/pages/bot-page/BotPage.tsx:380
 msgid "Export"
 msgstr "내보내기"
 
@@ -2459,7 +2459,7 @@ msgid "External agents"
 msgstr "외부 에이전트"
 
 #: src/pages/ExternalConversationSettings.tsx:84
-#: src/pages/MessagingSettingsOverlay.tsx:364
+#: src/pages/MessagingSettingsOverlay.tsx:369
 msgid "External conversation"
 msgstr ""
 
@@ -2600,11 +2600,11 @@ msgstr "열쇠 있어요?"
 msgid "Grab some clay."
 msgstr "점토를 한 줌 집으세요."
 
-#: src/pages/MessagingSettingsOverlay.tsx:215
+#: src/pages/MessagingSettingsOverlay.tsx:220
 msgid "Group"
 msgstr "그룹"
 
-#: src/pages/MessagingSettingsOverlay.tsx:201
+#: src/pages/MessagingSettingsOverlay.tsx:206
 msgid "Group chats"
 msgstr "그룹 채팅"
 
@@ -2625,11 +2625,11 @@ msgstr "header"
 msgid "Header name"
 msgstr "헤더 이름"
 
-#: src/pages/SpeechServices.tsx:126
+#: src/pages/SpeechServices.tsx:129
 msgid "Hear a sample"
 msgstr "샘플 듣기"
 
-#: src/pages/SpeechServices.tsx:66
+#: src/pages/SpeechServices.tsx:67
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "안녕하세요. 답변을 소리 내어 읽을 때 이런 목소리로 들립니다."
 
@@ -2691,7 +2691,7 @@ msgstr "이 봇이 어떻게 동작해야 하는지"
 msgid "How to check"
 msgstr "완료 확인 방법"
 
-#: src/pages/shell/side-panel.tsx:503
+#: src/pages/shell/side-panel.tsx:507
 msgid "I’m done"
 msgstr "조작 끝내기"
 
@@ -2764,7 +2764,7 @@ msgid "Integration options"
 msgstr ""
 
 #: src/pages/CustomizeOverlay.tsx:26
-#: src/pages/CustomizeOverlay.tsx:178
+#: src/pages/CustomizeOverlay.tsx:179
 msgid "Integrations"
 msgstr "앱·도구 연동"
 
@@ -2841,7 +2841,7 @@ msgstr "{0} 마지막 검토 실패"
 msgid "Last run failed"
 msgstr "마지막 실행 실패"
 
-#: src/pages/ExternalAgentsSettings.tsx:320
+#: src/pages/ExternalAgentsSettings.tsx:321
 msgid "Last used"
 msgstr "마지막 사용"
 
@@ -2853,7 +2853,7 @@ msgstr ""
 msgid "Lead bot"
 msgstr "대표 봇"
 
-#: src/pages/MessagingSettingsOverlay.tsx:262
+#: src/pages/MessagingSettingsOverlay.tsx:267
 #: src/pages/shell/dialogs.tsx:663
 #: src/pages/shell/sidebar-footer.tsx:130
 msgid "Leave"
@@ -2892,7 +2892,7 @@ msgstr "라이트"
 msgid "Light bulb"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:186
+#: src/pages/MessagingSettingsOverlay.tsx:191
 msgid "Link a chat app"
 msgstr "채팅 앱 연결"
 
@@ -2935,7 +2935,7 @@ msgstr ""
 
 #: src/App.tsx:89
 #: src/pages/IntegrationSetup.tsx:74
-#: src/pages/PeerMessagesOverlay.tsx:165
+#: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:123
 #: src/pages/shell/transcript.tsx:515
 msgid "Loading…"
@@ -3180,7 +3180,7 @@ msgstr "공용 기억으로 옮깁니다."
 msgid "Move to"
 msgstr "섹션으로 이동"
 
-#: src/pages/shell/voice-pill.tsx:99
+#: src/pages/shell/voice-pill.tsx:151
 msgid "Mute microphone"
 msgstr "마이크 음소거"
 
@@ -3220,7 +3220,7 @@ msgstr ""
 msgid "Needs takeover"
 msgstr "인수 필요"
 
-#: src/pages/shell/side-panel.tsx:346
+#: src/pages/shell/side-panel.tsx:350
 msgid "Needs you"
 msgstr "확인 필요"
 
@@ -3278,7 +3278,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "다음 봇"
 
-#: src/pages/shell/image-viewer.tsx:314
+#: src/pages/shell/image-viewer.tsx:319
 msgid "Next image"
 msgstr ""
 
@@ -3286,7 +3286,7 @@ msgstr ""
 msgid "No activity yet"
 msgstr "아직 활동이 없습니다"
 
-#: src/pages/MessagingSettingsOverlay.tsx:278
+#: src/pages/MessagingSettingsOverlay.tsx:283
 msgid "No agent connections yet."
 msgstr "아직 Agent 연결이 없습니다."
 
@@ -3298,7 +3298,7 @@ msgstr "검색 결과가 없습니다."
 msgid "No bots match"
 msgstr "일치하는 봇 없음"
 
-#: src/pages/MessagingSettingsOverlay.tsx:157
+#: src/pages/MessagingSettingsOverlay.tsx:162
 msgid "No chat apps linked yet."
 msgstr "아직 연결된 채팅 앱이 없습니다."
 
@@ -3318,7 +3318,7 @@ msgstr "별도 확인 규칙이 없습니다. 작업이 자동으로 실행됩�
 msgid "No files yet"
 msgstr "아직 파일이 없습니다"
 
-#: src/pages/MessagingSettingsOverlay.tsx:205
+#: src/pages/MessagingSettingsOverlay.tsx:210
 msgid "No group chats yet."
 msgstr "아직 그룹 채팅이 없습니다."
 
@@ -3340,7 +3340,7 @@ msgstr "이 서버에는 관리형 앱 목록이 설정되지 않았습니다."
 msgid "No matching models"
 msgstr "일치하는 모델 없음"
 
-#: src/pages/PeerMessagesOverlay.tsx:182
+#: src/pages/PeerMessagesOverlay.tsx:184
 msgid "No messages with {peerBotName} yet."
 msgstr "{peerBotName}와의 메시지가 아직 없습니다."
 
@@ -3368,7 +3368,7 @@ msgstr "일치하는 스킬 없음"
 msgid "No skills yet"
 msgstr "아직 스킬이 없습니다"
 
-#: src/pages/MessagingSettingsOverlay.tsx:353
+#: src/pages/MessagingSettingsOverlay.tsx:358
 msgid "No team conversations yet."
 msgstr ""
 
@@ -3494,7 +3494,7 @@ msgstr "열기"
 msgid "Open channel"
 msgstr "채널 열기"
 
-#: src/pages/ExternalAgentsSettings.tsx:271
+#: src/pages/ExternalAgentsSettings.tsx:272
 msgid "Open Claude"
 msgstr "Claude 열기"
 
@@ -3504,7 +3504,7 @@ msgstr "Claude 열기"
 msgid "Open in chat"
 msgstr "채팅에서 열기"
 
-#: src/pages/shell/widget-block.tsx:277
+#: src/pages/shell/widget-block.tsx:282
 msgid "Open in full screen"
 msgstr "전체 화면으로 열기"
 
@@ -3560,7 +3560,7 @@ msgstr "또는 API 키 연결"
 msgid "Or paste an API key"
 msgstr "또는 API 키 붙여넣기"
 
-#: src/pages/ExternalAgentsSettings.tsx:222
+#: src/pages/ExternalAgentsSettings.tsx:223
 #: src/pages/shell/library.tsx:419
 msgid "Other"
 msgstr "기타"
@@ -3645,7 +3645,7 @@ msgstr ""
 msgid "Pin"
 msgstr "고정"
 
-#: src/pages/SpeechServices.tsx:126
+#: src/pages/SpeechServices.tsx:129
 msgid "Playing…"
 msgstr "재생 중…"
 
@@ -3670,7 +3670,7 @@ msgstr "{0} 미리보기"
 msgid "Previous bot"
 msgstr "이전 봇"
 
-#: src/pages/shell/image-viewer.tsx:303
+#: src/pages/shell/image-viewer.tsx:308
 msgid "Previous image"
 msgstr ""
 
@@ -3744,7 +3744,7 @@ msgid "Reasoning effort"
 msgstr "추론 강도"
 
 #: src/components/ask/QuestionCard.tsx:164
-#: src/pages/VoicePage.tsx:193
+#: src/pages/VoicePage.tsx:200
 msgid "Recommended"
 msgstr ""
 
@@ -3755,6 +3755,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:200
 #: src/pages/ProvidersSettings.tsx:230
+#: src/pages/VoicePage.tsx:130
 msgid "Reconnect"
 msgstr "다시 연결"
 
@@ -3838,7 +3839,7 @@ msgstr "화면 새로고침"
 msgid "Refreshing…"
 msgstr "새로고침 중…"
 
-#: src/pages/shell/side-panel.tsx:493
+#: src/pages/shell/side-panel.tsx:497
 msgid "Release"
 msgstr "제어권 돌려주기"
 
@@ -3989,7 +3990,7 @@ msgstr "재설정 중…"
 msgid "Restart to update"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:360
+#: src/pages/bot-page/BotPage.tsx:364
 #: src/pages/MemoryLines.tsx:143
 #: src/pages/shell/sidebar-footer.tsx:82
 #: src/pages/shell/sidebar-footer.tsx:113
@@ -4023,7 +4024,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:90
+#: src/pages/shell/voice-pill.tsx:142
 msgid "Resume"
 msgstr "다시 시작"
 
@@ -4034,19 +4035,19 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
-#: src/pages/ExternalAgentsSettings.tsx:178
+#: src/pages/ExternalAgentsSettings.tsx:179
 #: src/pages/model-settings/memory-model-setting.tsx:94
 #: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:143
+#: src/pages/shell/image-viewer.tsx:142
 #: src/pages/shell/library.tsx:368
 #: src/pages/shell/library.tsx:402
-#: src/pages/shell/widget-block.tsx:52
+#: src/pages/shell/widget-block.tsx:51
 msgid "Retry"
 msgstr "다시 시도"
 
 #: src/App.tsx:224
-#: src/pages/PeerMessagesOverlay.tsx:176
+#: src/pages/PeerMessagesOverlay.tsx:178
 #: src/pages/shell/session-view.tsx:118
 msgid "Retry now"
 msgstr "지금 다시 시도"
@@ -4072,17 +4073,17 @@ msgstr "매일 밤 검토"
 msgid "Reviewing now"
 msgstr "검토 중"
 
-#: src/pages/ExternalAgentsSettings.tsx:359
-#: src/pages/MessagingSettingsOverlay.tsx:337
+#: src/pages/ExternalAgentsSettings.tsx:360
+#: src/pages/MessagingSettingsOverlay.tsx:342
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "연결 해제"
 
-#: src/pages/ExternalAgentsSettings.tsx:330
+#: src/pages/ExternalAgentsSettings.tsx:331
 msgid "Revoke access"
 msgstr "접근 권한 취소"
 
-#: src/pages/ExternalAgentsSettings.tsx:342
+#: src/pages/ExternalAgentsSettings.tsx:343
 msgid "Revoke access for {revokingName}?"
 msgstr "{revokingName}의 접근 권한을 취소할까요?"
 
@@ -4272,7 +4273,7 @@ msgstr ""
 msgid "Send"
 msgstr "보내기"
 
-#: src/pages/MessagingSettingsOverlay.tsx:191
+#: src/pages/MessagingSettingsOverlay.tsx:196
 msgid "Send <0>{linkCode}</0> to the line from your chat app within 10 minutes. You'll get a confirmation reply once linked."
 msgstr "10분 안에 채팅 앱에서 연결할 회선으로 <0>{linkCode}</0>를 보내세요. 연결되면 확인 답장을 받습니다."
 
@@ -4335,7 +4336,7 @@ msgstr "설정"
 
 #: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/ExternalAgentsSettings.tsx:135
-#: src/pages/MessagingSettingsOverlay.tsx:374
+#: src/pages/MessagingSettingsOverlay.tsx:379
 #: src/pages/SettingsOverlay.tsx:162
 #: src/pages/SettingsOverlay.tsx:236
 #: src/pages/SettingsOverlay.tsx:287
@@ -4359,7 +4360,7 @@ msgstr "설정: 사용량"
 msgid "Setup help"
 msgstr "설정 도움말"
 
-#: src/pages/bot-page/BotPage.tsx:367
+#: src/pages/bot-page/BotPage.tsx:371
 #: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr ""
@@ -4460,7 +4461,7 @@ msgstr ""
 
 #: src/pages/bot-page/KnowledgeTab.tsx:73
 #: src/pages/CustomizeOverlay.tsx:28
-#: src/pages/CustomizeOverlay.tsx:182
+#: src/pages/CustomizeOverlay.tsx:183
 msgid "Skills"
 msgstr "스킬"
 
@@ -4470,7 +4471,7 @@ msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:198
 #: src/components/integrations/IntegrationSetup.tsx:244
-#: src/pages/shell/side-panel.tsx:500
+#: src/pages/shell/side-panel.tsx:504
 msgid "Skip"
 msgstr "건너뛰기"
 
@@ -4542,8 +4543,8 @@ msgstr "실행 단계"
 
 #: src/pages/bot-page/BotActivity.tsx:472
 #: src/pages/shell/composer.tsx:409
-#: src/pages/shell/side-panel.tsx:362
-#: src/pages/shell/side-panel.tsx:367
+#: src/pages/shell/side-panel.tsx:366
+#: src/pages/shell/side-panel.tsx:371
 msgid "Stop"
 msgstr "중지"
 
@@ -4583,7 +4584,7 @@ msgstr ""
 msgid "Submit"
 msgstr "확인"
 
-#: src/pages/VoicePage.tsx:184
+#: src/pages/VoicePage.tsx:189
 msgid "Subscription"
 msgstr "구독"
 
@@ -4600,7 +4601,7 @@ msgstr "이미지 지원"
 msgid "Supports thinking"
 msgstr "사고 모드 지원"
 
-#: src/pages/SettingsOverlay.tsx:624
+#: src/pages/SettingsOverlay.tsx:630
 msgid "Switch space"
 msgstr "스페이스 전환"
 
@@ -4612,7 +4613,7 @@ msgstr "전환 중…"
 msgid "System"
 msgstr "시스템"
 
-#: src/pages/shell/side-panel.tsx:478
+#: src/pages/shell/side-panel.tsx:482
 msgid "Take control"
 msgstr ""
 
@@ -4637,7 +4638,7 @@ msgstr "팀 공용"
 msgid "Team Computer"
 msgstr "팀 컴퓨터"
 
-#: src/pages/MessagingSettingsOverlay.tsx:349
+#: src/pages/MessagingSettingsOverlay.tsx:354
 msgid "Team conversations"
 msgstr ""
 
@@ -4691,7 +4692,7 @@ msgstr "이 호출은 단계 세부 정보가 기록되기 전에 실행되었�
 msgid "This cannot be undone."
 msgstr "이 작업은 되돌릴 수 없습니다."
 
-#: src/pages/PeerMessagesOverlay.tsx:240
+#: src/pages/PeerMessagesOverlay.tsx:242
 msgid "This chat is view-only"
 msgstr "이 채팅은 읽기 전용입니다"
 
@@ -4747,14 +4748,14 @@ msgstr "받는 사람:"
 
 #: src/pages/bot-page/BotActivity.tsx:295
 #: src/pages/ExternalAgentsSettings.tsx:42
-#: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:267
+#: src/pages/PeerMessagesOverlay.tsx:207
+#: src/pages/shell/image-viewer.tsx:265
 #: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:127
 msgid "Today"
 msgstr "오늘"
 
-#: src/pages/ExternalAgentsSettings.tsx:321
+#: src/pages/ExternalAgentsSettings.tsx:322
 msgid "Today at {time}"
 msgstr "오늘 {time}"
 
@@ -4797,7 +4798,7 @@ msgstr "섹션 없음"
 
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
-#: src/pages/ExternalAgentsSettings.tsx:280
+#: src/pages/ExternalAgentsSettings.tsx:281
 #: src/pages/model-settings/memory-model-setting.tsx:49
 msgid "Unavailable"
 msgstr "사용할 수 없음"
@@ -4810,7 +4811,7 @@ msgstr ""
 msgid "Uninstall"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:150
+#: src/pages/MessagingSettingsOverlay.tsx:155
 msgid "Unlink"
 msgstr "연결 해제"
 
@@ -4844,8 +4845,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:492
-#: src/pages/SettingsOverlay.tsx:492
+#: src/pages/SettingsOverlay.tsx:498
+#: src/pages/SettingsOverlay.tsx:498
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "업데이트 가능"
@@ -4960,8 +4961,8 @@ msgstr "이 스페이스에서 내 봇, 채널, 루틴, 스킬을 보고 만들�
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/SpeechServices.tsx:98
-#: src/pages/SpeechServices.tsx:110
+#: src/pages/SpeechServices.tsx:99
+#: src/pages/SpeechServices.tsx:111
 msgid "Voice"
 msgstr "음성"
 
@@ -4972,7 +4973,7 @@ msgstr "음성 및 답장"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:156
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:155
 msgid "Voice mode"
 msgstr "음성 모드"
 
@@ -5084,15 +5085,15 @@ msgid "Yearly on {date} at {time}"
 msgstr "매년 {date} {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:296
-#: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:268
+#: src/pages/PeerMessagesOverlay.tsx:208
+#: src/pages/shell/image-viewer.tsx:266
 #: src/pages/shell/library.tsx:149
 #: src/pages/shell/thread-row.tsx:128
 msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:284
+#: src/pages/Shell.tsx:293
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:47
 msgid "You"
@@ -5111,7 +5112,7 @@ msgid "You don't have access to a space."
 msgstr "접근할 수 있는 스페이스가 없습니다."
 
 #: src/pages/ComputerSettingsPanel.tsx:122
-#: src/pages/shell/side-panel.tsx:350
+#: src/pages/shell/side-panel.tsx:354
 msgid "You have control"
 msgstr "직접 조작 중"
 

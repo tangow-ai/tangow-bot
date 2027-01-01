@@ -13,7 +13,6 @@ const rpc = vi.hoisted(() => ({
     setVoice: vi.fn(),
     voices: vi.fn(),
   },
-  models: { credentials: vi.fn() },
 }));
 const speaker = vi.hoisted(() => ({ speak: vi.fn(), stop: vi.fn(), state: {} }));
 vi.mock("../lib/rpc", () => ({ rpc }));
@@ -48,22 +47,32 @@ const catalog = [
   },
 ];
 
-const chatgpt = { provider: "openai-codex" };
+const onLive = (liveProvider?: string) => ({
+  liveProvider,
+  liveConnections: { openai: "connected", gemini: "connected" },
+});
+const expired = {
+  liveProvider: "openai",
+  liveConnections: { openai: "reconnect", gemini: "connected" },
+};
 const key = (provider: string, voiceId = "") => ({ provider, voiceId });
 
 async function show(
   use: VoiceUse | null,
   {
     keys = [] as object[],
-    signIns = [] as object[],
-    status = {} as { provider?: string; voiceId?: string; liveProvider?: string },
+    status = {} as {
+      provider?: string;
+      voiceId?: string;
+      liveProvider?: string;
+      liveConnections?: object;
+    },
   } = {},
 ) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   rpc.voice.catalog.mockResolvedValue(catalog);
   rpc.voice.credentials.mockResolvedValue(keys);
   rpc.voice.status.mockResolvedValue(status);
-  rpc.models.credentials.mockResolvedValue(signIns);
   rpc.voice.voices.mockImplementation(async ({ provider }: { provider: string }) => [
     { id: `${provider}-1`, label: "Ada", description: "Calm" },
     { id: `${provider}-2`, label: "Ben", description: "Warm" },
@@ -135,22 +144,36 @@ it("lists only live services, says how each connects, and opens the connection i
   expect(rpc.voice.setLive).not.toHaveBeenCalled();
 });
 
+it("sends a sign-in that no longer works to its connection, and never shows it as chosen", async () => {
+  const { container, row, chosen, onOpenConnection } = await show("voice-live", {
+    status: expired,
+  });
+  expect(row("ChatGPT").textContent).toBe("ChatGPTReconnect");
+  expect(chosen()).toEqual([]);
+  expect(container.querySelector('[aria-label="Manage ChatGPT"]')).toBeNull();
+  await act(async () => row("ChatGPT").click());
+  expect(onOpenConnection).toHaveBeenCalledWith({ key: "model:openai-codex", title: "ChatGPT" });
+  expect(rpc.voice.setLive).not.toHaveBeenCalled();
+});
+
+it("says that the service in effect needs reconnecting", async () => {
+  const { row } = await show(null, { status: expired });
+  expect(row("Voice mode").textContent).toBe("Voice modeChatGPTReconnect");
+});
+
 it("recommends a service only until one is in effect", async () => {
   const { row } = await show("voice-live", {
-    keys: [key("gemini")],
-    status: { liveProvider: "gemini" },
+    status: { liveProvider: "gemini", liveConnections: { gemini: "connected" } },
   });
   expect(row("ChatGPT").textContent).toBe("ChatGPTSubscription");
 });
 
 it("saves a connected service as soon as it is chosen", async () => {
   const { row, chosen, onOpenConnection } = await show("voice-live", {
-    keys: [key("gemini")],
-    signIns: [chatgpt],
-    status: { liveProvider: "openai" },
+    status: onLive("openai"),
   });
   expect(chosen()).toEqual(["ChatGPT"]);
-  rpc.voice.setLive.mockResolvedValue({ liveProvider: "gemini" });
+  rpc.voice.setLive.mockResolvedValue(onLive("gemini"));
   await act(async () => row("Google Gemini").click());
   expect(rpc.voice.setLive).toHaveBeenCalledWith({ provider: "gemini" });
   expect(chosen()).toEqual(["Google Gemini"]);
@@ -158,45 +181,39 @@ it("saves a connected service as soon as it is chosen", async () => {
 });
 
 it("keeps a choice made while the page was still reading the one before", async () => {
-  const before = { liveProvider: "openai" };
-  const { open, row, chosen } = await show(null, {
-    keys: [key("gemini")],
-    signIns: [chatgpt],
-    status: before,
-  });
+  const before = onLive("openai");
+  const { open, row, chosen } = await show(null, { status: before });
   let answer = (_: object) => {};
   rpc.voice.status.mockReturnValue(new Promise((resolve) => (answer = resolve)));
   await open("voice-live");
-  rpc.voice.setLive.mockResolvedValue({ liveProvider: "gemini" });
+  rpc.voice.setLive.mockResolvedValue(onLive("gemini"));
   await act(async () => row("Google Gemini").click());
   await act(async () => answer(before));
   expect(chosen()).toEqual(["Google Gemini"]);
 });
 
 it("saves one choice at a time, and is busy until the server answers", async () => {
-  const { row, chosen, onBusyChange } = await show("voice-live", {
-    keys: [key("gemini")],
-    signIns: [chatgpt],
-  });
+  const { row, chosen, onBusyChange } = await show("voice-live", { status: onLive() });
   let answer = (_: object) => {};
   rpc.voice.setLive.mockReturnValue(new Promise((resolve) => (answer = resolve)));
   await act(async () => row("Google Gemini").click());
   await act(async () => row("ChatGPT").click());
   expect(rpc.voice.setLive).toHaveBeenCalledTimes(1);
   expect(onBusyChange.mock.calls).toEqual([[true]]);
-  await act(async () => answer({ liveProvider: "gemini" }));
+  await act(async () => answer(onLive("gemini")));
   expect(chosen()).toEqual(["Google Gemini"]);
   expect(onBusyChange.mock.calls).toEqual([[true], [false]]);
 });
 
 it("says why the server refused a choice, and shows what is still connected", async () => {
   const { container, row, chosen } = await show("voice-live", {
-    keys: [key("gemini")],
-    signIns: [chatgpt],
-    status: { liveProvider: "openai" },
+    status: onLive("openai"),
   });
   rpc.voice.setLive.mockRejectedValue(new Error("Connect a voice provider first."));
-  rpc.voice.credentials.mockResolvedValue([]);
+  rpc.voice.status.mockResolvedValue({
+    liveProvider: "openai",
+    liveConnections: { openai: "connected" },
+  });
   await act(async () => row("Google Gemini").click());
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(
     "Connect a voice provider first.",
