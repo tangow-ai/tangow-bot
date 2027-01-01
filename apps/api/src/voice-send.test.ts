@@ -529,36 +529,12 @@ it("answers a question from before the voice, and never speaks what preceded it"
 it.each([
   ["before the voice has asked", ({ request }) => request("day", "Tuesday")],
   [
-    "after another sentence",
-    ({ replied, heard, request }) => {
-      replied("Which day?");
-      heard("wait", "Hold on.");
-      replied("Sure.");
-      heard("day", "Tuesday.");
-      request("day", "Tuesday");
-    },
-  ],
-  [
-    "after the voice kept the answer and the card refused a request",
+    "about something else, after another sentence",
     ({ replied, heard, request }) => {
       replied("Which day?");
       heard("kept", "Monday.");
       replied("Monday, noted.");
-      request("mail", "Write a mail to the reader");
-      replied("What is the subject?");
-      request("day", "Test");
-    },
-  ],
-  [
-    "after the voice kept the answer and another request could not be sent",
-    ({ replied, heard, request }) => {
-      replied("Which day?");
-      heard("kept", "Monday.");
-      replied("Monday, noted.");
-      request("unsent", "Write a mail to the reader");
-      request("mail", "Write a mail to the reader");
-      replied("What is the subject?");
-      request("day", "Test");
+      request("day", "Write a mail to the reader");
     },
   ],
   [
@@ -569,23 +545,20 @@ it.each([
     },
   ],
 ] as [string, (data: Conversation) => void][])(
-  "sends nothing for a sentence %s",
+  "closes a waiting question with a request %s, and answers that request",
   async (_, speak) => {
-    const data = await conversation(undefined, async (deps, actor, input) => {
-      if (input.clientNonce.endsWith(":unsent")) throw new Error("Refused");
-      return sendVoiceMessage(deps, actor, input);
-    });
-    const { request, sent, ask, answers, prisma } = data;
+    const data = await conversation();
+    const { request, sent, ask, finish, answers, prisma } = data;
     request("list");
     const run = await sent();
     await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     speak(data);
-    await vi.waitFor(() =>
-      expect(answers.at(-1)).toEqual(["day", "Which day? Answer on the screen."]),
+    await vi.waitFor(async () =>
+      expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "queued" }]),
     );
-    expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
-    expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+    await finish(run.id, [{ kind: "text", text: "Done." }]);
+    await vi.waitFor(() => expect(answers.slice(1)).toEqual([["day", "Done."]]));
   },
 );
 
@@ -1021,14 +994,38 @@ it.each([
   },
 );
 
-it("settles nothing with a choice kept before the voice has said the card", async () => {
-  const { heard, replied, written, answers, run, prisma } = await cardWaiting("city");
-  heard("city", "Porto");
-  replied("Lisbonne or Porto?");
-  await vi.waitFor(async () => expect(await written()).toHaveLength(3));
-  expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
-  expect(answers).toHaveLength(1);
-});
+it.each([
+  [
+    "begun before the voice's turn ends",
+    ({ push, replied }) => {
+      push({ type: "speech" });
+      replied("Lisbonne or Porto?");
+      push({ type: "turn", role: "person", turnId: "city", text: "Porto." });
+    },
+  ],
+  ["given before the voice has said the card", ({ heard }) => heard("city", "Porto.")],
+  [
+    "given after another reply",
+    ({ heard, replied }) => {
+      replied("Lisbonne or Porto?");
+      heard("wait", "Hold on.");
+      replied("Sure.");
+      heard("city", "Porto.");
+    },
+  ],
+] as [string, (data: Conversation) => void][])(
+  "answers a question with a choice the voice kept, %s",
+  async (_, speak) => {
+    const data = await cardWaiting("city");
+    speak(data);
+    data.replied("Porto, noted.");
+    await vi.waitFor(async () =>
+      expect(await data.prisma.run.findMany({ include: { task: true } })).toMatchObject([
+        { status: "queued", task: { prompt: expect.stringContaining("Porto.") } },
+      ]),
+    );
+  },
+);
 
 it("settles nothing with a no said before the voice spoke of the draft, whose turn ends after", async () => {
   const { push, replied, taken, enqueue, prisma } = await cardWaiting("draft");
