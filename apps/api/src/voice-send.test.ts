@@ -931,6 +931,30 @@ it("sends both sentences said during a run when Gemini makes their calls togethe
   await vi.waitFor(() => expect(answers.slice(1)).toEqual([["second", "Both done."]]));
 });
 
+it("carries what follows a sentence that still waits for its call when the result lands between them", async () => {
+  const { written, answers, sent, finish, says, calls, prisma } = await geminiConversation();
+  says("user", "a", "Water the ferns.");
+  calls("first");
+  const run = await sent();
+  says("user", "b", "Buy some milk.");
+  await finish(run.id, [{ kind: "text", text: "Watered." }]);
+  await vi.waitFor(() => expect(answers).toEqual([["first", "Watered."]]));
+  says("user", "c", "Call the garage.");
+  says("user", "d", "Book the train.");
+  calls("second");
+  await sent(2);
+  const all = "Buy some milk.\nCall the garage.\nBook the train.";
+  expect(await written()).toEqual([
+    ["user.message", "Water the ferns."],
+    ["user.message", all],
+  ]);
+  const next = await prisma.run.findFirstOrThrow({
+    where: { id: { not: run.id } },
+    include: { task: true },
+  });
+  expect(next.task.prompt).toContain(all);
+});
+
 it("steers a run with both sentences when Gemini makes one call for them", async () => {
   const { written, sent, says, calls, prisma } = await geminiConversation();
   says("user", "a", "Water the ferns.");

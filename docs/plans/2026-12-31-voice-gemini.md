@@ -83,7 +83,7 @@ A request takes the last sentence whose transcript has ended since the previous 
 
 The voice makes no call while another call waits for its answer. When the first call is answered, the pending calls arrive together (measured in one session). The adapter gives the last sentence to the first of them, and the others get the fixed answer. Two sentences said without a pause can also get one call, which takes the last one (measured in one session).
 
-The request loop therefore sends more than that sentence. Before it, the request carries each sentence that ended after an earlier request was sent and before its final answer, one per line, in the order spoken. A result, a card, a refusal and a failure are final answers. "Added to the work in progress. The result will follow." is not. This holds for any session with a `relay`. A sentence is carried once: if the send fails or a card refuses it, the sentence goes to the thread as history. Words dropped for a secret are never carried.
+The request loop therefore sends more than that sentence. Before it, the request carries each sentence that ended after an earlier request was sent and before its final answer, one per line, in the order spoken. A sentence that ends after that final answer is carried too, as long as an earlier carried sentence still waits for its call, so the order spoken is kept. A result, a card, a refusal and a failure are final answers. "Added to the work in progress. The result will follow." is not. This holds for any session with a `relay`. A sentence is carried once: if the send fails or a card refuses it, the sentence goes to the thread as history. Words dropped for a secret are never carried.
 
 Any other earlier sentence keeps its own turn. The request loop writes it in the thread just before the request, as it does for OpenAI. The cost: the bot reads that sentence as history and not in its prompt, and a run that is already working does not see it.
 
@@ -110,6 +110,7 @@ In 9 recorded interruptions, `idle` never came between the person's next sentenc
 ### Limits
 
 - **A request that is still open.** The provider sends no `idle` until it has its answer. What the voice answers alone meanwhile is written late, and can carry the bot's answer as its reply. The next request carries that small talk if the thread does not have it yet. If the voice makes a call by itself, the small talk can be sent alone. It holds only the person's own words.
+- **Sentences that are not carried.** The loop decides when it reads a sentence, and it reads nothing during a send. Sentences said during a slow send that then fails or meets a card are read after the final answer, so they go to the thread as history. Past 20,000 characters, the held sentences also go to the thread as history.
 - **A transcript that starts before the previous one stops.** The adapter keeps one open transcript per speaker, so the first sentence is lost. No trial showed it.
 - **A session that ends during a sentence.** The words of a sentence that is still open are lost.
 - **A session that the app or the server ends during a slow send.** The request loop stops reading, so sentences that finished meanwhile are lost. This is true of OpenAI too.

@@ -295,7 +295,8 @@ export function voiceLoop(
     }
 
     async function hold(turnId: string, text: string) {
-      const carries = awaitingFinal.size > 0 && !requested.has(turnId);
+      const follows = [...held.values()].some(({ carries }) => carries);
+      const carries = (awaitingFinal.size > 0 || follows) && !requested.has(turnId);
       const all = [...held].flatMap(([heldId, { text }]) => [heldId, text]).concat(turnId, text);
       const writing = all.join("\n").length > MAX_HELD_CHARS ? writeHeld() : undefined;
       held.set(turnId, { text, carries });
