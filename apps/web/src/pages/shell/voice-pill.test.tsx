@@ -132,7 +132,11 @@ describe("away from a voice that could not resume", () => {
       expect(each).toHaveBeenCalledTimes(each === action ? 1 : 0);
   });
 
-  it("gives the link the focus the pill had, then back to Resume once dismissed", async () => {
+  it("gives the link only a focus the pill had, then back to Resume once dismissed", async () => {
+    await pill({});
+    act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    await pill({ phase: "paused", failure: "refused" });
+    expect(document.activeElement).toBe(document.body);
     await pill({});
     act(() => container.querySelector<HTMLElement>('[aria-label="Mute microphone"]')!.focus());
     await pill({ phase: "paused", failure: "refused" });
