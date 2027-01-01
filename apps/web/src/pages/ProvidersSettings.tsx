@@ -44,17 +44,20 @@ export function ProvidersSettings({
   stacked = false,
   detailOpen = false,
   onOpenDetail,
+  onConnected,
 }: {
   onBusyChange?: (busy: boolean) => void;
   initialRow?: ProviderRow;
   stacked?: boolean;
   detailOpen?: boolean;
   onOpenDetail?: (detail: ProviderDetail) => void;
+  /** The person just connected this subscription or voice key here. */
+  onConnected?: () => void;
 }) {
   const { t } = useLingui();
   const rootRef = useRef<HTMLDivElement>(null);
   const [initialKind, initialId] = splitRow(initialRow);
-  const settings = useModelSettings(initialKind === "model" ? initialId : undefined);
+  const settings = useModelSettings(initialKind === "model" ? initialId : undefined, onConnected);
   const { providerQuery, setProviderQuery, filteredGroups, provider, chooseProvider } = settings;
   const auth = useHarnessAuth(settings.me?.userId, harnessAuth, (url) =>
     window.open(url, "_blank", "noopener,noreferrer"),
@@ -122,6 +125,7 @@ export function ProvidersSettings({
       setApiKey("");
       await refreshVoice();
       setNotice(t`Connected ${selectedVoice.name}.`);
+      onConnected?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : t`Could not connect this voice provider`);
     } finally {

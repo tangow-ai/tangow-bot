@@ -67,6 +67,9 @@ export function SettingsOverlay({
   onSpaceRenamed,
   onClose,
   onVoiceStatusMaybeChanged,
+  voiceFor,
+  onVoiceConnected,
+  onVoiceAbandoned,
 }: {
   email?: string | null;
   name: string;
@@ -85,6 +88,10 @@ export function SettingsOverlay({
   onSpaceRenamed?: () => void | Promise<void>;
   onClose: () => void;
   onVoiceStatusMaybeChanged?: () => void;
+  /** Name of the bot whose voice waits for a service. */
+  voiceFor?: string;
+  onVoiceConnected?: () => void;
+  onVoiceAbandoned?: () => void;
 }) {
   const { t } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -105,13 +112,28 @@ export function SettingsOverlay({
   const providerDetail = phone && section === "providers" ? chosenProvider : null;
   const [nightApps, setNightApps] = useState(false);
   const appsBack = usePushedFocus(nightApps ? "night-apps" : null, panelRef);
-  const [voiceUse, setVoiceUse] = useState<VoiceUse | null>(null);
+  const [voiceUse, setVoiceUse] = useState<VoiceUse | null>(voiceFor ? "voice-live" : null);
   const voiceBack = usePushedFocus(voiceUse, panelRef);
+  const [voiceConnection, setVoiceConnection] = useState<{
+    key: ProviderDetail["key"];
+    use: VoiceUse | null;
+  } | null>(null);
+  const onWayToVoice = (section === "voice" ? voiceUse : voiceConnection?.use) === "voice-live";
+  useEffect(() => {
+    if (voiceFor && !onWayToVoice) onVoiceAbandoned?.();
+  }, [voiceFor, onWayToVoice]);
   function setSection(next: SettingsSection | null) {
     setNightApps(false);
-    setVoiceUse(null);
+    setVoiceUse(next === "voice" && voiceFor ? "voice-live" : null);
+    setVoiceConnection(null);
     setProviderDetail(null);
     setChosen(next);
+  }
+  function returnToVoice() {
+    if (!voiceConnection) return;
+    if (voiceFor) return onVoiceConnected?.();
+    setSection("voice");
+    setVoiceUse(voiceConnection.use);
   }
   const [decisionModelBusy, setDecisionModelBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -394,7 +416,11 @@ export function SettingsOverlay({
                   onBusyChange={setProvidersBusy}
                   stacked={phone}
                   detailOpen={providerDetail !== null}
-                  onOpenDetail={setProviderDetail}
+                  onOpenDetail={(detail) => {
+                    setProviderDetail(detail);
+                    if (detail.key !== voiceConnection?.key) setVoiceConnection(null);
+                  }}
+                  onConnected={returnToVoice}
                 />
               ) : null}
               {section === "external-agents" ? (
@@ -442,11 +468,13 @@ export function SettingsOverlay({
               {section === "voice" ? (
                 <VoicePage
                   use={voiceUse}
+                  voiceFor={voiceFor}
                   onOpenUse={setVoiceUse}
                   onBusyChange={setVoiceBusy}
                   onOpenConnection={(connection) => {
                     setSection("providers");
                     setProviderDetail(connection);
+                    setVoiceConnection({ key: connection.key, use: voiceUse });
                   }}
                 />
               ) : null}

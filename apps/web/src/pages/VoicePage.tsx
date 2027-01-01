@@ -28,11 +28,13 @@ async function readSetup(): Promise<VoiceSetup> {
 
 export function VoicePage({
   use,
+  voiceFor,
   onOpenUse,
   onOpenConnection,
   onBusyChange,
 }: {
   use: VoiceUse | null;
+  voiceFor?: string;
   onOpenUse: (use: VoiceUse) => void;
   onOpenConnection: (connection: ProviderDetail) => void;
   onBusyChange?: (busy: boolean) => void;
@@ -103,6 +105,7 @@ export function VoicePage({
       ) : use === "voice-live" ? (
         <LiveServices
           setup={setup}
+          voiceFor={voiceFor}
           onChoose={(provider) => void save(() => rpc.voice.setLive({ provider }))}
           onOpenConnection={onOpenConnection}
         />
@@ -173,15 +176,26 @@ function VoiceUses({
 
 function LiveServices({
   setup: { catalog, status },
+  voiceFor: botName,
   onChoose,
   onOpenConnection,
 }: {
   setup: VoiceSetup;
+  voiceFor?: string;
   onChoose: (provider: string) => void;
   onOpenConnection: (connection: ProviderDetail) => void;
 }) {
   return (
-    <SettingsGroup phoneRows>
+    <SettingsGroup
+      phoneRows
+      label={
+        botName ? (
+          <span className="wrap-anywhere">
+            <Trans>Choose a service to talk to {botName}</Trans>
+          </span>
+        ) : undefined
+      }
+    >
       {catalog.flatMap(({ id, live }) => {
         if (!live) return [];
         const { name, subscription } = live;

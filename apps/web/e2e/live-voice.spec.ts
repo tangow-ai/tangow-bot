@@ -1030,8 +1030,6 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   await signup(page, `live-relay-${Date.now()}@tangow.test`, "password12", "Live Relay");
   await completeOnboarding(page);
   const disc = page.getByTestId("open-voice");
-  await expect(page.getByTestId("open-computer-panel")).toBeVisible();
-  await expect(disc).toHaveCount(0);
 
   const settings = await openUserSettings(page, "providers");
   const providers = settings.getByRole("region", { name: "Voice", exact: true });
@@ -1065,4 +1063,104 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
     .poll(() => providerReceived(page), { timeout: 30_000 })
     .toEqual([{ id: "call", text: expect.stringMatching(/done/i) }]);
   expect((await liveVoice(page)).connection).toBe("connected");
+});
+
+async function expectCaptionOverRows(caption: Locator) {
+  const box = await caption.evaluate((heading) => {
+    const list = heading.closest("section")!;
+    const name = list.querySelector("button span:not(:has(*))")!;
+    const text = document.createRange();
+    text.selectNodeContents(heading);
+    const edge = (rect: DOMRect) => [rect.left, rect.right].map(Math.round);
+    return {
+      caption: edge(text.getBoundingClientRect()),
+      name: edge(name.getBoundingClientRect()),
+      list: edge(list.getBoundingClientRect()),
+      overflow: heading.scrollWidth - heading.clientWidth,
+    };
+  });
+  expect(box.caption[0], JSON.stringify(box)).toBe(box.name[0]);
+  expect(box.caption[1]).toBeLessThanOrEqual(box.list[1]! - (box.name[0]! - box.list[0]!));
+  expect(box.overflow).toBe(0);
+}
+
+test("with no service, the voice button leads through connecting one to that bot's voice", async ({
+  page,
+}, testInfo) => {
+  await answerScriptedVoice(page);
+  await signup(page, `first-voice-${Date.now()}@tangow.test`, "password12", "First Voice");
+  await completeOnboarding(page);
+  const longName = "Captain Barnacle of the Whispering Tide Pools";
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const longId = await createNamedBot(page, longName);
+  await page.goto(`/app/${chief!.id}`);
+  const disc = page.getByTestId("open-voice");
+  const pill = page.getByTestId("voice-pill");
+  const settings = page.getByTestId("user-settings");
+  const caption = settings.getByTestId("voice-page").getByRole("heading");
+  const phone = { width: 390, height: 844 };
+  const desktop = { width: 1280, height: 720 };
+
+  async function captureList(name: string, words: string) {
+    for (const size of [desktop, phone]) {
+      await page.setViewportSize(size);
+      await disc.click();
+      await expect(caption).toHaveText(words);
+      await expectCaptionOverRows(caption);
+      const width = size === phone ? "-phone" : "";
+      await captureBothThemes(page, testInfo, `voice-first-time-${name}${width}`);
+      await page.keyboard.press("Escape");
+      await expect(settings).toHaveCount(0);
+    }
+    await page.setViewportSize(desktop);
+  }
+  async function connect(service: string) {
+    await settings.getByRole("button", { name: `${service} API key`, exact: true }).click();
+    await settings.getByPlaceholder("Paste your API key").fill("fake-first-voice-key");
+    await settings.getByRole("button", { name: "Connect", exact: true }).click();
+  }
+
+  await captureList("english", "Choose a service to talk to Chief");
+  await page.evaluate(() => localStorage.setItem("tangow.uiLocale", "fr"));
+  await page.reload();
+  await captureList("french", "Choisissez un service pour parler à\u00a0Chief");
+  await page.goto(`/app/${longId}`);
+  await captureList("french-long", `Choisissez un service pour parler à\u00a0${longName}`);
+  await page.evaluate(() => localStorage.setItem("tangow.uiLocale", "en"));
+  await page.goto(`/app/${chief!.id}`);
+
+  const kept = () =>
+    page.evaluate(() => JSON.stringify([location.href, localStorage, sessionStorage]));
+  await expect(disc).toBeVisible();
+  const before = await kept();
+  await disc.click();
+  await settings.getByRole("button", { name: "Relay fixture API key", exact: true }).click();
+  expect(await kept()).toBe(before);
+  await page.keyboard.press("Escape");
+  await openUserSettings(page, "voice");
+  await settings.getByRole("button", { name: "Voice mode Choose", exact: true }).click();
+  await expect(settings.getByRole("button", { name: /^Relay fixture/ })).toBeVisible();
+  await expect(caption).toHaveCount(0);
+  await connect("Relay fixture");
+  await expect(settings.getByRole("button", { pressed: true })).toHaveAccessibleName(
+    "Relay fixture",
+  );
+  await expect(settings.getByRole("button", { name: "Back", exact: true })).toBeFocused();
+  await captureBothThemes(page, testInfo, "voice-connected-from-settings");
+  await page.keyboard.press("Escape");
+  await expect(disc).toBeVisible();
+  await expect(pill).toHaveCount(0);
+  expect(await liveVoice(page)).toEqual({});
+  await rpc(page, "voice/disconnect", { provider: "scripted-relay" });
+  await page.reload();
+
+  await page.setViewportSize(phone);
+  await disc.click();
+  await connect("Relay fixture");
+  await expect(settings).toHaveCount(0);
+  await expect(pill).toBeVisible();
+  await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
+  await expect.poll(() => botIsHeard(page)).toBe(true);
+  await expect(page).toHaveURL(new RegExp(`/app/${chief!.id}$`));
+  await captureBothThemes(page, testInfo, "voice-first-time-started-phone");
 });
