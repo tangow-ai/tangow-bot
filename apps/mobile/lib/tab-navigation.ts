@@ -107,11 +107,17 @@ export function chatRoute(root: NavState | undefined, to: Chat, primaryId?: stri
     const routes = home?.length ? [...home] : [{ name: "index" }];
     // A route that keeps its key stays mounted, and its chat keeps its draft.
     const open = isChat(routes.at(-1), to) ? routes.pop() : undefined;
+    const { spaceId, messageId } = to.params;
+    const params = open
+      ? {
+          ...to.params,
+          spaceId: spaceId ?? (open.params as Chat["params"]).spaceId,
+          ...(messageId && { jumpId: nextJump() }),
+        }
+      : to.params;
     return {
       screen: "(home)",
-      params: {
-        state: { routes: [...routes, { ...open, name: to.pathname.slice(1), params: to.params }] },
-      },
+      params: { state: { routes: [...routes, { ...open, name: to.pathname.slice(1), params }] } },
     };
   }
   // An unqualified path from a sheet that is closing would land in Home.

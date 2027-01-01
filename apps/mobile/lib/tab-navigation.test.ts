@@ -99,10 +99,20 @@ describe("tab navigation state", () => {
       screen: "(home)",
       params: { state: { routes: [...home, { name, params: to.params }] } },
     });
-    const open = { name, key: "open", params: to.params };
-    expect(chatRoute(from([...home, open]), to, "chief")).toEqual({
+    // The same message again is a new jump, in the space the chat already had.
+    const message = { ...to, params: { ...to.params, messageId: "source" } };
+    const params = { ...message.params, spaceId: "work", jumpId: "earlier" };
+    const open = { name, key: "open", params };
+    expect(chatRoute(from([...home, open]), message, "chief")).toEqual({
       screen: "(home)",
-      params: { state: { routes: [...home, open] } },
+      params: {
+        state: {
+          routes: [
+            ...home,
+            { ...open, params: { ...params, jumpId: expect.not.stringMatching("earlier") } },
+          ],
+        },
+      },
     });
   });
 
