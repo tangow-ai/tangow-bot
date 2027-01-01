@@ -38,8 +38,8 @@ async function setup() {
   const deps = { prisma, secrets, env: { agentRuntime: "scripted" } } as RouterDeps;
   const router = createRouter(deps);
   const { voice } = createRouterClient(router, { context: { actor } });
-  const status = (person: Partial<Actor>) =>
-    createRouterClient(router, { context: { actor: { ...actor, ...person } } }).voice.status();
+  const voiceOf = (person: Partial<Actor>) =>
+    createRouterClient(router, { context: { actor: { ...actor, ...person } } }).voice;
   const connect = (provider: string, voiceId?: string) =>
     voice.connect({ provider, apiKey: "fixture-key", voiceId });
   async function signIn() {
@@ -55,12 +55,19 @@ async function setup() {
     connect,
     signIn,
     live: () => findLiveVoice(deps, actor),
-    statusInAnotherSpace: async () => {
+    voiceInAnotherSpace: async () => {
       const anotherSpaceId = await owner.seedSpace();
       await owner.seedMembership(anotherSpaceId);
-      return status({ spaceId: anotherSpaceId });
+      return voiceOf({ spaceId: anotherSpaceId });
     },
-    strangerStatus: () => status({ userId: stranger.userId }),
+    strangerVoice: async () => {
+      const { organizationId } = await prisma.space.findUniqueOrThrow({ where: { id: spaceId } });
+      const { userId } = stranger;
+      const member = { organizationId, userId, role: "member", createdAt: new Date() };
+      await prisma.member.create({ data: { ...member, id: "member" } });
+      await prisma.spaceMember.create({ data: { ...member, id: "space-member", spaceId } });
+      return voiceOf({ userId: stranger.userId });
+    },
   };
 }
 
@@ -89,6 +96,37 @@ it("offers live voice but no dictation or read-aloud with only a key without syn
   expect(await voice.status()).toMatchObject({ configured: false, transcribe: false, live: true });
 });
 
+it("lists and picks the voices of a key connected in another space", async () => {
+  const { connect, voiceInAnotherSpace } = await setup();
+  await connect("scripted");
+  const voice = await voiceInAnotherSpace();
+  expect(await voice.status()).toMatchObject({ configured: false });
+  expect(await voice.voices({})).toEqual([]);
+  const [listed] = await voice.voices({ provider: "scripted" });
+  const voiceId = listed!.id;
+  const picked = { provider: "scripted", voiceId };
+  expect(await voice.setVoice(picked)).toMatchObject({ ...picked, ready: true });
+  expect(await voice.voices({})).toEqual([listed]);
+});
+
+it("never lists or picks a voice with someone else's key", async () => {
+  const { voice, connect, voiceInAnotherSpace, strangerVoice } = await setup();
+  const theirs = await strangerVoice();
+  const connectTheirs = () => theirs.connect({ provider: "scripted", apiKey: "their-key" });
+  await connectTheirs();
+  const voices = await theirs.voices({ provider: "scripted" });
+  expect(voices).toHaveLength(1);
+  expect(await voice.voices({ provider: "scripted" })).toEqual([]);
+  await expect(
+    voice.setVoice({ provider: "scripted", voiceId: voices[0]!.id }),
+  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+  await connect("scripted");
+  await connectTheirs();
+  const elsewhere = await voiceInAnotherSpace();
+  expect(await elsewhere.voices({ provider: "scripted" })).toEqual(voices);
+});
+
 const chatgpt = { provider: "openai", subscription: "openai-codex" };
 
 it.each([
@@ -105,7 +143,7 @@ it.each([
 });
 
 it("lets the person choose between their sign-in and their key, in every space", async () => {
-  const { voice, connect, signIn, live, statusInAnotherSpace, strangerStatus } = await setup();
+  const { voice, connect, signIn, live, voiceInAnotherSpace, strangerVoice } = await setup();
   await signIn();
   await connect("gemini");
   expect(await voice.setLive({ provider: "gemini" })).toMatchObject({
@@ -114,8 +152,11 @@ it("lets the person choose between their sign-in and their key, in every space",
     relay: true,
   });
   expect(await live()).toEqual({ provider: "gemini" });
-  expect(await statusInAnotherSpace()).toMatchObject({ liveProvider: "gemini", relay: true });
-  expect(await strangerStatus()).toMatchObject({ liveProvider: "scripted-relay" });
+  expect(await (await voiceInAnotherSpace()).status()).toMatchObject({
+    liveProvider: "gemini",
+    relay: true,
+  });
+  expect(await (await strangerVoice()).status()).toMatchObject({ liveProvider: "scripted-relay" });
   const chosen = await voice.setLive({ provider: "openai" });
   expect(chosen).toMatchObject({ live: true, liveProvider: "openai" });
   expect(chosen.relay).toBeUndefined();
