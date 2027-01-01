@@ -1,8 +1,12 @@
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
+import { homeWidgetSize, sizes } from "@tangow/ui-tokens";
+import { cn } from "@tangow/ui-web";
 import { Pencil, X } from "lucide-react";
 import type { MessageItem } from "../../lib/thread-items";
 import { previewMessageText } from "./message-view";
+import type { ReplyTarget } from "./use-composer-draft";
+import { DrawingPreview } from "./widget-block";
 
 /** What sits above the composer bar: the error, the reply and rewind chips, and the attachment notice. */
 export function ComposerNotices({
@@ -23,7 +27,7 @@ export function ComposerNotices({
   sendError: string | null;
   dictationError: string | null;
   onDismissError: () => void;
-  replyTarget?: MessageItem | null;
+  replyTarget?: ReplyTarget | null;
   replyTargetName?: string;
   onClearReply?: () => void;
   rewindTarget?: MessageItem | null;
@@ -78,8 +82,20 @@ export function ComposerNotices({
       {replyTarget ? (
         <div
           data-testid="reply-chip"
-          className="mb-2 flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 text-meta text-foreground/75"
+          className={cn(
+            "mb-2 flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 text-meta text-foreground/75",
+            replyTarget.drawing && "rounded-card bg-card",
+          )}
         >
+          {replyTarget.drawing && (
+            <div
+              aria-hidden
+              className="shrink-0"
+              style={{ width: (sizes.capsule * homeWidgetSize.width) / homeWidgetSize.height }}
+            >
+              <DrawingPreview drawing={replyTarget.drawing} title={replyName} thumbnail />
+            </div>
+          )}
           <span className="min-w-0 flex-1 truncate text-muted-foreground">{t`Replying to ${replyName}`}</span>
           <button
             type="button"

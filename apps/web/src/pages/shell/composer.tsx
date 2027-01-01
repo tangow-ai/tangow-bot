@@ -33,6 +33,7 @@ import { MentionPicker, SlashPicker, useComposerPickers } from "./composer-picke
 import type { PendingAttachment } from "./layout";
 import type { DraftContent } from "./unsent-draft";
 import { prependDraft, prependMentions } from "./unsent-draft";
+import type { ComposerHandle, ReplyTarget } from "./use-composer-draft";
 
 export const Composer = memo(function Composer({
   activeName,
@@ -45,6 +46,7 @@ export const Composer = memo(function Composer({
   sendError,
   onDismissError,
   sending,
+  ref,
   fileInputRef,
   onAttachmentPick,
   onRemoveAttachment,
@@ -86,6 +88,7 @@ export const Composer = memo(function Composer({
   sendError: string | null;
   onDismissError: () => void;
   sending: boolean;
+  ref?: RefObject<ComposerHandle | null>;
   fileInputRef: RefObject<HTMLInputElement | null>;
   onAttachmentPick: (files: FileList | null) => void | Promise<void>;
   onRemoveAttachment: (attachment: PendingAttachment) => void;

@@ -14,16 +14,26 @@ import {
 import type {
   AccountMemoryGroup,
   appContract,
+  HomeWidgetLibrary,
+  Me,
   MemoryDocument,
   MemoryRecord,
   Space,
   SpaceNavigation,
 } from "@tangow/contracts";
+import { HOME_WIDGET_FORMAT, SessionId } from "@tangow/contracts";
 import { resolveEncryptionKey, resolveScreenProxySecret } from "@tangow/core";
+import { normalizeHomeWidget } from "@tangow/core/home-widget";
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import {
+  appendHomeWidgetVersion,
+  appendRewindInTransaction,
+  appendSessionEntryInTransaction,
   claimEmptySpaceDeletionForMember,
+  createBotMessageInTransaction,
   deleteEmptySpaceForMember,
+  deleteHomeWidget,
+  listHomeWidgets,
   pauseRunForTakeover,
   releaseSpaceDeletionClaim,
   renewSpaceDeletionClaim,
@@ -218,6 +228,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["artifacts/list"],
       ["usage/breakdown", { period: "30d" }],
       ["export/bot", { botId: "missing-bot" }],
+      ["homeWidget/get", { format: HOME_WIDGET_FORMAT }],
+      ["homeWidget/list"],
+      ["homeWidget/library"],
+      ["homeWidget/remove", { id: "widget" }],
       ["notifications/registerPush", { token: "first-device" }],
       ["notifications/unregisterPush"],
       ["search/query", { q: "anything" }],
@@ -515,6 +529,470 @@ describeWithDatabase("API authorization and resource isolation", () => {
       deleteMemories: true,
     });
     expect(await handles.prisma.bot.findUnique({ where: { id: ownerBot.id } })).not.toBeNull();
+  });
+
+  it("serves only the owner the current and upcoming frames of the last concurrent write", async () => {
+    const owner = await signup(app, `widget-${stamp}@tangow.test`, "Owner");
+    const other = await signup(app, `widget-other-${stamp}@tangow.test`, "Other");
+    const { userId, spaceId, primaryBotId: botId } = await rpc<Me>(app, owner, "me");
+    const { id: threadId } = await handles.prisma.thread.findUniqueOrThrow({
+      where: { botId: botId! },
+    });
+    const run = await finishedRun(spaceId, botId!, userId, threadId);
+    const format = HOME_WIDGET_FORMAT;
+    const now = Date.now();
+    const at = (hours: number) => new Date(now + hours * 3600000).toISOString();
+    const setAt = new Date(at(-3));
+    const write = (summary: string, expiry = 2) => {
+      const layout = { tree: { type: "text", value: summary } };
+      const input = {
+        layout,
+        summary,
+        expires_at: at(expiry),
+        later:
+          expiry > 0
+            ? [
+                { at: at(-1), layout, summary: `${summary} now` },
+                { at: at(1), layout, summary: `${summary} later` },
+              ]
+            : [],
+      };
+      const normalized = normalizeHomeWidget(input, setAt);
+      if ("errors" in normalized) throw new Error(normalized.errors.join());
+      return appendHomeWidgetVersion(handles.prisma, run, { input, setAt, ...normalized });
+    };
+    await rpc(app, owner, "homeWidget/get", { format });
+    await Promise.all([write("Train"), write("Ferry")]);
+    const versions = await handles.prisma.homeWidgetVersion.findMany({
+      where: { widget: { userId } },
+      orderBy: { id: "desc" },
+    });
+    expect(versions).toHaveLength(2);
+    const latest = versions[0]!;
+    const versionId = String(latest.id);
+    expect(await rpc(app, owner, "homeWidget/get", { format })).toMatchObject({
+      format,
+      versionId,
+      setAt: at(-3),
+      expiresAt: at(2),
+      botId,
+      spaceId,
+      threadId,
+      frames: [{ summary: `${latest.summary} now` }, { summary: `${latest.summary} later` }],
+    });
+    expect(await rpc(app, owner, "homeWidget/get", { format, knownVersionId: versionId })).toEqual({
+      format,
+      versionId,
+      unchanged: true,
+      group: null,
+      primaryBot: { botId, spaceId, threadId, avatarCharacter: expect.anything() },
+    });
+    expect(await rpc(app, other, "homeWidget/get", { format, userId })).toMatchObject({
+      frames: [],
+      versionId: null,
+      threadId: null,
+    });
+    expect(
+      await rpc(app, owner, "homeWidget/get", { format: format + 1, knownVersionId: versionId }),
+    ).toMatchObject({ frames: [] });
+    const library = () => rpc<HomeWidgetLibrary>(app, owner, "homeWidget/library");
+    expect((await library()).widgets).toMatchObject([
+      { isDefault: true, spaceId, html: expect.stringContaining(latest.summary!), versions: [] },
+    ]);
+    await write("Expired", -1);
+    expect(await listHomeWidgets(handles.prisma, run, latest.widgetId)).toMatchObject({
+      widgets: [{ input: null, version_input: { summary: "Expired" } }],
+    });
+    expect((await library()).widgets[0]?.html).toBeNull();
+    expect(await rpc(app, owner, "homeWidget/get", { format })).toMatchObject({ frames: [] });
+  });
+
+  it("keeps choices personal and in scope, falling back only when a choice disappears", async () => {
+    const db = handles.prisma;
+    const { owner, space, dana, bot: gardener } = await sharedBotSpace("widget-choices");
+    const other = dana.cookie;
+    const { userId, primaryBotId } = await rpc<Me>(app, owner, "me");
+    const local = await rpc<Bot>(app, owner, "bots/create", botInput("Félix"));
+    const runOf = async (botId: string) => {
+      const thread = await db.thread.findUniqueOrThrow({ where: { botId } });
+      return finishedRun(thread.spaceId, botId, userId, thread.id);
+    };
+    const primary = await runOf(primaryBotId!);
+    const garden = await runOf(gardener.id);
+    const home = await runOf(local.id);
+    const format = HOME_WIDGET_FORMAT;
+    const get = (id?: string, cookie = owner) => rpc(app, cookie, "homeWidget/get", { format, id });
+    const library = () => rpc<HomeWidgetLibrary>(app, owner, "homeWidget/library");
+    const remove = (cookie: string, id: string) => raw(app, cookie, "homeWidget/remove", { id });
+    expect((await library()).widgets).toEqual([]);
+    await Promise.all([get(), get()]);
+    const automatic = await db.homeWidget.findUniqueOrThrow({ where: { defaultOf: userId } });
+    const setAt = new Date();
+    const version = (summary: string) => {
+      const input = {
+        summary,
+        layout: { tree: { type: "text", value: summary } },
+        expires_at: new Date(setAt.getTime() + 3600000).toISOString(),
+      };
+      const drawn = normalizeHomeWidget(input, setAt);
+      if ("errors" in drawn) throw new Error(drawn.errors.join());
+      return { input, setAt, ...drawn };
+    };
+    await appendHomeWidgetVersion(db, primary, version("Train"));
+    const fallback = await get();
+    expect(await deleteHomeWidget(db, primary, automatic.id)).toMatchObject({
+      error: expect.stringContaining("set_home_widget"),
+    });
+    expect(
+      await appendHomeWidgetVersion(db, primary, version("Other"), { id: automatic.id }),
+    ).toHaveProperty("error");
+    const saved = await appendHomeWidgetVersion(db, garden, version("Water"), { title: "Plants" });
+    if (!("id" in saved) || !saved.id) throw new Error("Missing widget id");
+    const { id } = saved;
+    expect((await remove(owner, automatic.id)).status).toBe(404);
+    await get(undefined, other);
+    expect((await remove(other, id)).status).toBe(404);
+    expect(await rpc(app, other, "homeWidget/library")).toMatchObject({
+      widgets: [{ isDefault: true }],
+    });
+    expect(await library()).toMatchObject({
+      primaryBot: { botId: primaryBotId, spaceId: primary.spaceId },
+      widgets: [
+        { id, spaceId: space, open: { botId: garden.botId, spaceId: space }, versions: [] },
+        { id: automatic.id, open: { botId: primaryBotId, spaceId: primary.spaceId } },
+      ],
+    });
+    expect(await rpc(app, owner, "homeWidget/list")).toMatchObject({
+      primaryBotName: expect.any(String),
+      widgets: [{ id, title: "Plants", botName: "Notes" }],
+    });
+    expect(await rpc(app, other, "homeWidget/list", { userId })).toMatchObject({ widgets: [] });
+    expect(await get(id, other)).toEqual(await get("missing", other));
+    expect(await listHomeWidgets(db, home)).toEqual({ widgets: [] });
+    const missing = await listHomeWidgets(db, home, "missing");
+    expect(missing).toHaveProperty("error");
+    expect(await listHomeWidgets(db, home, id)).toEqual(missing);
+    expect(await deleteHomeWidget(db, home, id)).toEqual(missing);
+    expect(await appendHomeWidgetVersion(db, home, version("Other"), { id })).toEqual(missing);
+    expect(await listHomeWidgets(db, primary)).toMatchObject({
+      widgets: [
+        { default: true, summary: "Train" },
+        { id, bot: "Notes", summary: "Water" },
+      ],
+    });
+    expect(await listHomeWidgets(db, garden, id)).toMatchObject({
+      widgets: [{ input: version("Water").input }],
+    });
+    await Promise.all(
+      [garden, primary].map((run) => appendHomeWidgetVersion(db, run, version("Prune"), { id })),
+    );
+    const versions = () => db.homeWidgetVersion.count({ where: { widgetId: id } });
+    expect(await versions()).toBe(3);
+    expect(await listHomeWidgets(db, primary, id, saved.versionId)).toMatchObject({
+      widgets: [{ version_input: version("Water").input, input: version("Prune").input }],
+    });
+    expect(await listHomeWidgets(db, primary, automatic.id, saved.versionId)).toEqual(missing);
+    const post = (artifactId: string, homeWidgetVersionId?: string) =>
+      db.$transaction((tx) =>
+        createBotMessageInTransaction(tx, {
+          runId: garden.id,
+          botId: garden.botId,
+          threadId: garden.threadId,
+          toPerson: true,
+          blocks: [
+            { kind: "widget", title: "Plants", artifactId, homeWidgetId: id, homeWidgetVersionId },
+          ],
+        }),
+      );
+    const first = await post("legacy");
+    const latest = await db.homeWidgetVersion.findFirstOrThrow({
+      where: { widgetId: id, runId: garden.id },
+      orderBy: { id: "desc" },
+    });
+    const second = await post("new", String(latest.id));
+    const drawings = async () =>
+      (await library()).widgets.find((widget) => widget.id === id)?.versions;
+    expect(await drawings()).toMatchObject([
+      {
+        artifactId: "new",
+        messageId: second,
+        botId: garden.botId,
+        spaceId: space,
+        editable: true,
+      },
+      { artifactId: "legacy", messageId: first },
+    ]);
+    const { sessionId } = await db.thread.findUniqueOrThrow({ where: { id: garden.threadId } });
+    const thread = { sessionId: SessionId.parse(sessionId), feedBotId: garden.botId };
+    await db.$transaction((tx) => appendRewindInTransaction(tx, { ...thread, messageId: second! }));
+    expect(await drawings()).toMatchObject([{ messageId: first }]);
+    await db.$transaction((tx) =>
+      appendSessionEntryInTransaction(tx, { ...thread, type: "clear", payload: {} }),
+    );
+    expect(await drawings()).toEqual([]);
+    expect(await get(id)).toMatchObject({ frames: [{ summary: "Prune" }] });
+    await appendHomeWidgetVersion(
+      db,
+      primary,
+      { input: { layout: null }, setAt, frames: [], expiresAt: null },
+      { id },
+    );
+    expect(await get(id)).toMatchObject({
+      frames: [],
+      primaryBot: { botId: gardener.id, spaceId: space },
+    });
+    expect((await library()).widgets.find((widget) => widget.id === id)?.html).toBeNull();
+    expect(await deleteHomeWidget(db, primary, id)).toMatchObject({
+      ok: true,
+      id,
+      title: "Plants",
+    });
+    expect(await versions()).toBe(0);
+    expect(await appendHomeWidgetVersion(db, garden, version("Old routine"), { id })).toEqual(
+      missing,
+    );
+    expect(await get(id)).toEqual(fallback);
+
+    const race = await appendHomeWidgetVersion(db, garden, version("Seed"), { title: "Race" });
+    if (!("id" in race) || !race.id) throw new Error("Missing widget id");
+    const [removed, updated] = await Promise.all([
+      remove(owner, race.id),
+      appendHomeWidgetVersion(db, garden, version("Routine"), { id: race.id }),
+    ]);
+    expect(removed.status).toBe(200);
+    if ("error" in updated) expect(updated).toEqual(missing);
+    expect(await listHomeWidgets(db, primary, race.id)).toEqual(missing);
+
+    const left = await appendHomeWidgetVersion(db, garden, version("Water"), { title: "Plants" });
+    if (!("id" in left) || !left.id) throw new Error("Missing widget id");
+    // The phone already holds this drawing, with a tap that would open the archived bot.
+    await db.bot.update({ where: { id: garden.botId }, data: { archivedAt: new Date() } });
+    const refresh = (knownVersionId?: string) =>
+      rpc<{ versionId: string }>(app, owner, "homeWidget/get", {
+        format,
+        id: left.id,
+        knownVersionId,
+      });
+    const archived = await refresh(left.versionId);
+    expect(archived).toMatchObject({
+      frames: [{ summary: "Water" }],
+      botId: primaryBotId,
+      threadId: primary.threadId,
+      primaryBot: { botId: primaryBotId },
+    });
+    await db.bot.update({ where: { id: garden.botId }, data: { archivedAt: null } });
+    expect(await refresh(archived.versionId)).toMatchObject({ botId: garden.botId });
+    await db.spaceMember.deleteMany({ where: { userId, spaceId: space } });
+    expect(await get(left.id)).toEqual(fallback);
+    expect((await remove(owner, left.id)).status).toBe(404);
+    expect((await library()).widgets.map((widget) => widget.id)).toEqual([automatic.id]);
+    expect(await listHomeWidgets(db, primary, left.id)).toEqual(missing);
+    expect(await rpc(app, owner, "homeWidget/list")).toMatchObject({ widgets: [] });
+  });
+
+  it("records which widget a home screen reads, at most once an hour", async () => {
+    const db = handles.prisma;
+    const owner = await signup(app, `widget-shown-${stamp}@tangow.test`, "Owner");
+    const { userId, spaceId } = await rpc<Me>(app, owner, "me");
+    const get = (input: { id?: string; shown?: true }) =>
+      rpc(app, owner, "homeWidget/get", { format: HOME_WIDGET_FORMAT, ...input });
+    const list = () => rpc(app, owner, "homeWidget/list");
+    expect(await list()).toMatchObject({ default: null });
+    await get({});
+    const main = await db.homeWidget.findUniqueOrThrow({ where: { defaultOf: userId } });
+    const { id } = await db.homeWidget.create({ data: { userId, spaceId, title: "Plants" } });
+    const readAgo = async (widget: string, hours: number) => {
+      const lastShownAt = new Date(Date.now() - hours * 3600000);
+      await db.homeWidget.update({ where: { id: widget }, data: { lastShownAt } });
+      return lastShownAt;
+    };
+    const lastRead = async (widget: string) =>
+      (await db.homeWidget.findUniqueOrThrow({ where: { id: widget } })).lastShownAt;
+
+    // The app opening, or the widget gallery, is not a home screen.
+    await get({ id });
+    expect(await list()).toMatchObject({
+      default: { id: main.id, shown: false },
+      widgets: [{ id, shown: false }],
+    });
+    await get({ id, shown: true });
+    expect(await list()).toMatchObject({
+      default: { shown: false },
+      widgets: [{ id, shown: true }],
+    });
+    // A deleted choice shows the default widget, so that is the one on screen.
+    await get({ id: "deleted", shown: true });
+    expect(await list()).toMatchObject({ default: { shown: true } });
+
+    await readAgo(id, 25);
+    expect(
+      (await rpc<HomeWidgetLibrary>(app, owner, "homeWidget/library")).widgets.map(
+        (widget) => widget.id,
+      ),
+    ).toEqual([main.id, id]);
+    const recent = await readAgo(id, 0.5);
+    await get({ id, shown: true });
+    expect(await lastRead(id)).toEqual(recent);
+    await readAgo(id, 25);
+    expect(await list()).toMatchObject({ widgets: [{ id, shown: false }] });
+    await get({ id, shown: true });
+    expect(await list()).toMatchObject({ widgets: [{ id, shown: true }] });
+
+    // The very first read, which creates the default widget, counts too.
+    const newcomer = await signup(app, `widget-first-${stamp}@tangow.test`, "Newcomer");
+    await rpc(app, newcomer, "homeWidget/get", { format: HOME_WIDGET_FORMAT, shown: true });
+    expect(await rpc(app, newcomer, "homeWidget/list")).toMatchObject({ default: { shown: true } });
+  });
+
+  it("lets a bot change only its own widgets and those of the groups it is in", async () => {
+    const db = handles.prisma;
+    const owner = await signup(app, `widget-group-${stamp}@tangow.test`, "Owner");
+    const { userId, spaceId, primaryBotId } = await rpc<Me>(app, owner, "me");
+    const [maker, member, outsider] = await Promise.all(
+      ["Maker", "Member", "Outsider"].map((name) =>
+        rpc<Bot>(app, owner, "bots/create", botInput(name)),
+      ),
+    );
+    const group = await rpc<{ id: string }>(app, owner, "groups/create", {
+      name: "Garden",
+      botIds: [maker!.id, member!.id],
+    });
+    const groupThread = await db.thread.findUniqueOrThrow({ where: { groupId: group.id } });
+    const inGroup = await finishedRun(spaceId, maker!.id, userId, groupThread.id);
+    const alone = async (botId: string) => {
+      const thread = await db.thread.findUniqueOrThrow({ where: { botId } });
+      return finishedRun(spaceId, botId, userId, thread.id);
+    };
+    const runs = {
+      maker: await alone(maker!.id),
+      member: await alone(member!.id),
+      outsider: await alone(outsider!.id),
+      primary: await alone(primaryBotId!),
+    };
+    const cleared = { input: { layout: null }, setAt: new Date(), frames: [], expiresAt: null };
+    const make = async (run: typeof inGroup, title: string) => {
+      const saved = await appendHomeWidgetVersion(db, run, cleared, { title });
+      if (!("id" in saved) || !saved.id) throw new Error("Missing widget id");
+      return saved.id;
+    };
+    const own = await make(runs.maker, "Own");
+    const shared = await make(inGroup, "Shared");
+    const changers = async (id: string) => {
+      const names: string[] = [];
+      for (const [name, run] of Object.entries(runs)) {
+        const changed = "ok" in (await appendHomeWidgetVersion(db, run, cleared, { id }));
+        expect("widgets" in (await listHomeWidgets(db, run, id))).toBe(changed);
+        if (changed) names.push(name);
+        else expect(await deleteHomeWidget(db, run, id)).toHaveProperty("error");
+      }
+      return names;
+    };
+    expect(await changers(own)).toEqual(["maker", "primary"]);
+    expect(await changers(shared)).toEqual(["maker", "member", "primary"]);
+
+    // A tap opens the group while the person can, then the maker's chat.
+    const opened = async (id: string) => {
+      const input = { format: HOME_WIDGET_FORMAT, id };
+      return (await rpc<{ group: unknown }>(app, owner, "homeWidget/get", input)).group;
+    };
+    const theGroup = { groupId: group.id, spaceId };
+    const madeBy = { botId: maker!.id, spaceId };
+    const card = async () =>
+      (await rpc<HomeWidgetLibrary>(app, owner, "homeWidget/library")).widgets.find(
+        (w) => w.id === shared,
+      );
+    await db.$transaction((tx) =>
+      createBotMessageInTransaction(tx, {
+        runId: inGroup.id,
+        threadId: inGroup.threadId,
+        botId: inGroup.botId,
+        toPerson: true,
+        blocks: [
+          { kind: "widget", title: "Shared", homeWidgetId: shared, artifactId: "group-art" },
+        ],
+      }),
+    );
+    expect(await opened(own)).toBeNull();
+    expect(await opened(shared)).toEqual(theGroup);
+    expect(await card()).toMatchObject({
+      open: theGroup,
+      versions: [{ ...theGroup, editable: true }],
+    });
+    const person = { groupId_userId: { groupId: group.id, userId } };
+    await db.chatGroupPerson.delete({ where: person });
+    expect(await opened(shared)).toBeNull();
+    expect(await card()).toMatchObject({ open: madeBy, versions: [] });
+    await db.chatGroupPerson.create({ data: { groupId: group.id, userId } });
+    const where = { id: group.id };
+    await db.chatGroup.update({ where, data: { archivedAt: new Date() } });
+    expect(await opened(shared)).toBeNull();
+    await db.chatGroup.update({ where, data: { archivedAt: null } });
+    const bots = { id: { in: [maker!.id, member!.id] } };
+    await db.bot.updateMany({ where: bots, data: { archivedAt: new Date() } });
+    expect(await opened(shared)).toBeNull();
+    expect(await card()).toMatchObject({ open: { botId: primaryBotId, spaceId }, versions: [] });
+    await db.bot.updateMany({ where: bots, data: { archivedAt: null } });
+
+    await db.chatGroupMember.deleteMany({ where: { groupId: group.id, botId: maker!.id } });
+    expect(await changers(shared)).toEqual(["member", "primary"]);
+    expect(await card()).toMatchObject({ open: theGroup, versions: [{ editable: false }] });
+    expect(await opened(shared)).toEqual(theGroup);
+    await db.chatGroup.delete({ where: { id: group.id } });
+    expect(await changers(shared)).toEqual(["maker", "primary"]);
+    expect(await card()).toMatchObject({ open: madeBy, versions: [] });
+    expect(await opened(shared)).toBeNull();
+  });
+
+  it("keeps the widget empty after the bot that cleared it is removed", async () => {
+    const owner = await signup(app, `widget-switch-${stamp}@tangow.test`, "Owner");
+    const { userId, spaceId, primaryBotId } = await rpc<Me>(app, owner, "me");
+    const next = await rpc<Bot>(app, owner, "bots/create", botInput("Next primary"));
+    const runOf = async (botId: string) => {
+      const { id } = await handles.prisma.thread.findUniqueOrThrow({ where: { botId } });
+      return finishedRun(spaceId, botId, userId, id);
+    };
+    const [first, second] = [await runOf(primaryBotId!), await runOf(next.id)];
+    const setAt = new Date();
+    const input = {
+      summary: "Door code",
+      layout: { tree: { type: "text", value: "Door code" } },
+      expires_at: new Date(Date.now() + 3600000).toISOString(),
+    };
+    const drawn = normalizeHomeWidget(input, setAt);
+    if ("errors" in drawn) throw new Error(drawn.errors.join());
+    const makePrimary = (botId: string) =>
+      handles.prisma.user.update({ where: { id: userId }, data: { primaryBotId: botId } });
+    const shown = () => rpc(app, owner, "homeWidget/get", { format: HOME_WIDGET_FORMAT });
+    const set = { input, setAt, ...drawn };
+
+    await shown();
+    await appendHomeWidgetVersion(handles.prisma, first, set);
+    expect(await shown()).toMatchObject({ frames: [{ summary: "Door code" }] });
+    await makePrimary(next.id);
+    expect(await shown()).toMatchObject({
+      botId: primaryBotId,
+      primaryBot: {
+        botId: next.id,
+        spaceId,
+        threadId: second.threadId,
+        avatarCharacter: next.avatarCharacter,
+      },
+    });
+    await appendHomeWidgetVersion(handles.prisma, second, {
+      input: { layout: null },
+      setAt,
+      frames: [],
+      expiresAt: null,
+    });
+    // A run of the former primary bot that is still working can no longer write.
+    expect(await appendHomeWidgetVersion(handles.prisma, first, set)).toHaveProperty("error");
+    await makePrimary(primaryBotId!);
+    await rpc(app, owner, "bots/remove", { botId: next.id, deleteMemories: true });
+    expect(await shown()).toMatchObject({
+      frames: [],
+      versionId: null,
+      primaryBot: { botId: primaryBotId, spaceId, threadId: first.threadId },
+    });
   });
 
   it("scopes the original parameterless push logout to the authenticated session", async () => {

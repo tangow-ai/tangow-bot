@@ -88,8 +88,10 @@ Content passing under the header fades out instead of meeting a band.
   It stops above the composer instead while a notice, a reply chip or the
   mention picker sits over the bar: it would show through their tints.
 - iPhone: the bar is transparent. Its back and action buttons take Liquid
-  Glass natively on iOS 26. The native scroll-edge effect does not reach
-  the thread's inverted list, so `ThreadScrollEdge`
+  Glass natively on iOS 26. The native scroll-edge effect can dim the entire
+  inverted list, so the thread disables it with `ScrollViewMarker`. The iOS
+  app builds `react-native-screens` from source because Expo's precompiled
+  module omits the marker. `ThreadScrollEdge`
   (`apps/mobile/components/ambient-background.tsx`) lays the ambient itself
   back over the bar's height plus a short fade (24 pt on Home and Your turn,
   40 pt in a conversation): opaque down to 65%, so nothing reads behind the

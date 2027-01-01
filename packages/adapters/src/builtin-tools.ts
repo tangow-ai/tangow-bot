@@ -10,6 +10,7 @@ import {
 } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { BOT_SKILL_DESCRIPTION_MAX_LENGTH } from "@tangow/core";
+import { HOME_WIDGET_GUIDE, HOME_WIDGET_ICONS } from "@tangow/core/home-widget";
 import { UNNAMED_HELPER } from "@tangow/db";
 import { z } from "zod";
 
@@ -26,9 +27,95 @@ export const DELEGATION_TOOL_NAMES = new Set([
   "message_bot",
 ]);
 
+// Keep the recursive drawing out of tool schemas. normalizeHomeWidget validates it and
+// returns specific corrections, including when a model stringifies the layout.
+const drawing = {
+  summary: { type: "string" },
+  layout: { anyOf: [{ type: "object" }, { type: "string" }, { type: "null" }] },
+  expires_at: { type: "string", description: "Required with a layout." },
+  later: { anyOf: [{ type: "array", items: { type: "object" } }, { type: "string" }] },
+};
+const guidedDrawing = {
+  ...drawing,
+  layout: { ...drawing.layout, description: HOME_WIDGET_ICONS },
+};
+const widgetId = { type: "string", minLength: 1 };
+
+const homeWidgetTools: ConnectorTool[] = [
+  {
+    name: "set_home_widget",
+    description: `Replace what the default widget shows on the user's iPhone home screen, at once: the one thing worth having in sight now. For a lasting widget about one subject use save_home_widget. For a view in the conversation use show_widget.
+
+${HOME_WIDGET_GUIDE}`,
+    inputSchema: {
+      type: "object",
+      properties: guidedDrawing,
+      required: ["layout"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "save_home_widget",
+    description:
+      "Create a lasting iPhone home screen widget about one subject, or edit one by id from list_home_widgets. Only the user can put it on screen in the iOS widget's settings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: widgetId,
+        title: { type: "string", description: "Required to create." },
+        ...drawing,
+      },
+      required: ["layout"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_home_widgets",
+    description:
+      "List the iPhone widgets you can change. Pass id for the current drawing, plus version for a previous drawing (version_input). To reuse it, redraw with today's facts using save_home_widget with the same id.",
+    inputSchema: {
+      type: "object",
+      properties: { id: widgetId, version: widgetId },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "delete_home_widget",
+    description:
+      "Delete a widget from list_home_widgets when the user asks for it. If it is on their home screen, the default widget's content takes its place.",
+    inputSchema: {
+      type: "object",
+      properties: { id: widgetId },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const HOME_WIDGET_TOOLS = new Set(homeWidgetTools.map((tool) => tool.name));
+
+export function describeWidgetTool(tool: ConnectorTool, primary: boolean) {
+  if (tool.name === "show_widget") {
+    const tools = primary ? "set_home_widget or save_home_widget" : "save_home_widget";
+    return { ...tool, description: `${tool.description} For the iPhone home screen use ${tools}.` };
+  }
+  const now = primary ? " For something that matters now and will pass, use set_home_widget." : "";
+  const guide = primary ? "Drawing format: as in set_home_widget." : HOME_WIDGET_GUIDE;
+  const { properties } = tool.inputSchema as { properties: object };
+  return {
+    ...tool,
+    description: `${tool.description}${now} For a view in the conversation use show_widget.\n\n${guide}`,
+    ...(!primary && {
+      inputSchema: { ...tool.inputSchema, properties: { ...properties, ...guidedDrawing } },
+    }),
+  };
+}
+
 /** A helper reports to the bot that ran it, never to the user, and delegates nothing further. */
 export const isHelperTool = (name: string) =>
-  !DELEGATION_TOOL_NAMES.has(name) && name !== "message_user" && name !== "recall";
+  !DELEGATION_TOOL_NAMES.has(name) &&
+  !["message_user", "recall"].includes(name) &&
+  !HOME_WIDGET_TOOLS.has(name);
 
 /** A background helper runs with nobody watching it: no tool may wait on the person. */
 export const isBackgroundHelperTool = (name: string) =>
@@ -473,6 +560,7 @@ that merely narrate internal operations.`,
       "Remove a saved credential for this bot and user, preventing future requests from using it.",
     inputSchema: z.toJSONSchema(z.object({ name: BotSecretName })),
   },
+  ...homeWidgetTools,
   {
     name: "show_widget",
     description:

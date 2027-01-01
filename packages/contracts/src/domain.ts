@@ -1106,6 +1106,8 @@ export const MessagingAgentConnectionSchema = z.object({
 export type MessagingAgentConnection = z.infer<typeof MessagingAgentConnectionSchema>;
 
 export const RunSchema = z.object({
+  /** Includes delegates and continuations whose trigger alone does not identify the origin. */
+  externalAgent: z.literal(true).optional(),
   id: Id,
   botId: Id,
   /**
@@ -1118,6 +1120,7 @@ export const RunSchema = z.object({
   status: RunStatus,
   trigger: z.enum([
     "user",
+    "external_agent",
     "routine",
     "resume",
     "follow_up",

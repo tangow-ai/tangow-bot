@@ -375,6 +375,7 @@ export function ShellMain({
                 sendError={draft.sendError}
                 onDismissError={() => draft.setSendError(null)}
                 sending={send.sending}
+                ref={draft.composer}
                 fileInputRef={draft.fileInputRef}
                 onAttachmentPick={draft.onAttachmentPick}
                 onRemoveAttachment={draft.removeAttachment}

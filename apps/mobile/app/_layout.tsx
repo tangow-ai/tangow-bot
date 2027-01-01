@@ -4,17 +4,25 @@ import {
   Stack,
   ThemeProvider,
   useGlobalSearchParams,
+  useNavigationContainerRef,
   usePathname,
-  useRootNavigationState,
   useRouter,
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
-import { currentApiBase, loadApiBase, loadSessionToken, selectedSpaceId } from "../lib/api";
+import {
+  currentApiBase,
+  loadApiBase,
+  loadSessionToken,
+  refreshHomeWidgets,
+  registerHomeWidget,
+  selectedSpaceId,
+} from "../lib/api";
 import { loadAppearancePreference, mobileTokens } from "../lib/appearance";
 import { useChatReducedMotion } from "../lib/chat-motion";
 import { loadDebugMode } from "../lib/debug-mode";
@@ -26,9 +34,9 @@ import {
   resumeLiveNotifications,
 } from "../lib/live-notifications";
 import { useResolvedAppearance } from "../lib/native";
+import { reloadHomeWidget } from "../lib/session-store";
 import { stackScreenOptions } from "../lib/stack-screen-options";
-import type { NavState } from "../lib/tab-navigation";
-import { openChat } from "../lib/tab-navigation";
+import { openChat, usePendingChat } from "../lib/tab-navigation";
 
 configureForegroundNotifications();
 
@@ -64,26 +72,44 @@ export default function Layout() {
   useEffect(() => {
     void Promise.all([
       Promise.all([loadApiBase(), loadAppearancePreference()])
-        .then(async () =>
-          resumeLiveNotifications(
+        .then(async () => {
+          void registerHomeWidget();
+          return resumeLiveNotifications(
             currentApiBase(),
             await loadSessionToken(),
             selectedSpaceId() ?? "",
-          ),
-        )
+          );
+        })
         .catch(() => undefined),
       bootstrapI18n(),
       loadDebugMode(),
     ]).finally(() => setReady(true));
   }, []);
 
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "background") reloadHomeWidget();
+      if (state === "active") void refreshHomeWidgets();
+    });
+    return () => listener.remove();
+  }, []);
+
+  // A standalone deep link (e.g. a run report) can start without the tabs under it.
+  const navigation = useNavigationContainerRef();
+  const pending = usePendingChat();
+  useEffect(() => {
+    if (!ready || !pending) return;
+    const root = navigation.getRootState()?.routes[0]?.state;
+    if (root && !root.routes.some((route) => route.name === "(tabs)")) {
+      router.dismissTo("/");
+    }
+  }, [pending, ready, navigation, router]);
+
   // A tapped push, cold start included, opens the conversation it came from once the
   // stack exists; clearing it keeps a later remount from replaying the same tap. The
   // route is read through a ref so navigating does not rerun this for the same tap.
   const currentRoute = useRef({ pathname, params });
   currentRoute.current = { pathname, params };
-  const rootState = useRef<NavState | undefined>(undefined);
-  rootState.current = useRootNavigationState() as NavState | undefined;
   useEffect(() => {
     if (!ready || !notificationResponse) return;
     if (notificationResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -93,9 +119,9 @@ export default function Layout() {
     );
     const { pathname: onScreen, params: onScreenParams } = currentRoute.current;
     if (destination && !destinationIsOnScreen(destination, onScreen, onScreenParams)) {
-      openChat(router, rootState.current, destination);
+      openChat(destination);
     }
-  }, [notificationResponse, ready, router]);
+  }, [notificationResponse, ready]);
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => undefined);

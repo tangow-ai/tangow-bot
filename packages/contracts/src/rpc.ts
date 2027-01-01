@@ -93,6 +93,7 @@ import {
   AskDraftEdits,
   ProductEventSchema,
 } from "./events.js";
+import { HomeWidgetFrame } from "./home-widget.js";
 import { Id, IsoDate, MemoryScope } from "./ids.js";
 import {
   IntegrationProviderConfigSchema,
@@ -321,7 +322,7 @@ export const appContract = {
           spaceName: z.string(),
           createdAt: z.iso.datetime(),
           lastUsedAt: z.iso.datetime().nullable(),
-          scopes: z.array(z.enum(["tangow:configure", "tangow:memory"])),
+          scopes: z.array(z.enum(["tangow:memory", "tangow:chat", "tangow:configure"])),
         }),
       ),
     ),
@@ -1087,6 +1088,76 @@ export const appContract = {
   export: {
     bot: oc.input(botId).output(ExportManifestSchema),
   },
+  homeWidget: {
+    library: oc.output(
+      z.object({
+        primaryBot: z.object({ botId: Id, spaceId: Id, name: z.string() }).nullable(),
+        widgets: z.array(
+          z.object({
+            id: Id,
+            title: z.string().nullable(),
+            isDefault: z.boolean(),
+            shown: z.boolean(),
+            botName: z.string().nullable(),
+            spaceId: Id.nullable(),
+            html: z.string().nullable(),
+            open: widgetTarget.nullable(),
+            versions: z.array(widgetDrawing),
+          }),
+        ),
+      }),
+    ),
+    remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+    list: oc.output(
+      z.object({
+        primaryBotName: z.string().nullable(),
+        // `shown`: an iPhone's home screen read it in the last day.
+        default: z.object({ id: Id, shown: z.boolean() }).nullable(),
+        widgets: z.array(
+          z.object({
+            id: Id,
+            title: z.string(),
+            botName: z.string().nullable(),
+            shown: z.boolean(),
+          }),
+        ),
+      }),
+    ),
+    // Send the format the phone can render. Reuse a cached timeline only on explicit unchanged.
+    get: oc
+      .input(
+        z.object({
+          format: z.int().positive(),
+          id: Id.optional(),
+          knownVersionId: Id.optional(),
+          // Only a widget placed on a home screen says so, not the app or the widget gallery.
+          shown: z.literal(true).optional(),
+        }),
+      )
+      .output(
+        z.union([
+          z.object({
+            format: z.int(),
+            versionId: Id,
+            unchanged: z.literal(true),
+            primaryBot: widgetPrimaryBot,
+            group: widgetGroup,
+          }),
+          z.object({
+            format: z.int(),
+            versionId: Id.nullable(),
+            frames: homeWidgetFrames,
+            primaryBot: widgetPrimaryBot,
+            group: widgetGroup,
+            setAt: IsoDate.nullable(),
+            expiresAt: IsoDate.nullable(),
+            threadId: Id.nullable(),
+            botId: Id.nullable(),
+            spaceId: Id.nullable(),
+          }),
+        ]),
+      ),
+  },
   notifications: {
     registerPush: oc
       .input(z.object({ token: z.string().trim().min(8).max(512) }))
@@ -1182,6 +1253,9 @@ export const appContract = {
 };
 
 export type AppContract = typeof appContract;
+
+export type HomeWidgetLibrary = InferContractRouterOutputs<AppContract["homeWidget"]>["library"];
+export type HomeWidgetList = InferContractRouterOutputs<AppContract["homeWidget"]>["list"];
 
 export type ExternalAgent = InferContractRouterOutputs<AppContract["oauthGrants"]>["list"][number];
 

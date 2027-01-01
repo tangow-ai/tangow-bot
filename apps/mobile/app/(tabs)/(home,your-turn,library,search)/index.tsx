@@ -57,6 +57,7 @@ import { serverMessage } from "../../../lib/server-error";
 import { sharedWithMe } from "../../../lib/shared-bot";
 import { openSheet } from "../../../lib/sheet";
 import { ringIndex, spaceToCommit } from "../../../lib/space-pager";
+import { openChat } from "../../../lib/tab-navigation";
 
 export default function Home() {
   const tokens = mobileTokens();
@@ -211,7 +212,7 @@ export default function Home() {
         computerMode: "team",
       });
       void refreshBots().catch(() => undefined);
-      router.push({ pathname: "/thread", params: { botId: bot.id, name: bot.name } });
+      openChat({ pathname: "/thread", params: { botId: bot.id, name: bot.name } });
       void rpc("onboarding/start", { botId: bot.id })
         .then(() => rpc("onboarding/promptFocus", { botId: bot.id }))
         .catch(() => undefined);
@@ -220,7 +221,7 @@ export default function Home() {
     } finally {
       creatingBotRef.current = false;
     }
-  }, [refreshBots, router, t]);
+  }, [refreshBots, t]);
 
   const crossPage = useCallback(
     (index: number) => {
@@ -379,7 +380,7 @@ export default function Home() {
                   onPress={() => {
                     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
                     void openMobileSpace(row.group.spaceId, () =>
-                      router.push({
+                      openChat({
                         pathname: "/group-thread",
                         params: { groupId: row.group.id, name: row.group.name },
                       }),
@@ -399,7 +400,7 @@ export default function Home() {
                   onPress={() => {
                     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
                     void openMobileSpace(row.bot.spaceId, () =>
-                      router.push({
+                      openChat({
                         pathname: "/thread",
                         params: { botId: row.bot.id, name: row.bot.name },
                       }),

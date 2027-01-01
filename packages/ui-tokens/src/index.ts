@@ -560,6 +560,9 @@ export const sceneBrightness: Record<ResolvedAppearance, number> = { light: 1, d
 /** Width over height of a large link preview's picture: the one ratio, web and iOS. */
 export const linkLargeImageRatio = 1.91;
 
+/** The medium iPhone widget's canvas, scaled down as one picture in a narrower thread. */
+export const homeWidgetSize = { width: 338, height: 158 } as const;
+
 export type SizeKey = keyof typeof sizes;
 export type SizeTokens = typeof sizes;
 
@@ -664,3 +667,16 @@ function readStoredAppearance(storage: Pick<Storage, "getItem"> | null | undefin
 }
 
 export * from "./materials.js";
+
+/** Suggestions only. A dashed outline separates examples from the person's own cards. */
+export const suggestionCard = {
+  width: 300,
+  radius: 30,
+  borderWidth: 1.5,
+  borderStyle: "dashed",
+  borderOpacity: 0.28,
+  padding: 12,
+  gap: 14,
+  textInset: 6,
+  previewOpacity: { light: 0.62, dark: 0.68 },
+} as const;

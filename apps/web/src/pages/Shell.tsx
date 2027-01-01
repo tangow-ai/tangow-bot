@@ -159,6 +159,19 @@ export function ShellPage() {
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
 
   const draft = useComposerDraft({ roster, thread });
+  const widgets = useHomeWidgets({
+    visible: library.open,
+    epoch: sync.widgetEpoch,
+    character: sidebar.primaryBot?.avatarCharacter,
+    openSpaceChat: sidebar.openSpaceChat,
+    draft,
+    thread,
+    showLatest: () => {
+      // The Library hides the transcript. Follow its end when it gets its height back.
+      store.followingEnd.current = true;
+      transcriptWindow.showLatest();
+    },
+  });
   const { createBot, createGroup } = useCreateChat({
     roster,
     navigate,

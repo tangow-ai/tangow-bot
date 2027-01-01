@@ -4,9 +4,9 @@ import path from "node:path";
 import type { AgentRuntime, JobPublisher } from "@tangow/adapter-kit";
 import { runJobKey } from "@tangow/adapter-kit";
 import {
+  effectLinesByRun,
   MessagingTeamChatEmulator,
   skillDirName,
-  skillLinesByRun,
   userSkillsRoot,
 } from "@tangow/adapters";
 import type { MemoryRecord, ModelConnectInput, RunStatus, ThreadSnapshot } from "@tangow/contracts";
@@ -531,12 +531,14 @@ export async function runTrial(
     const botRuns = await handles.prisma.run.findMany({ where: { botId }, select: { id: true } });
     const botWrites = [
       ...(
-        await skillLinesByRun(
+        await effectLinesByRun(
           handles.prisma,
           botRuns.map((run) => run.id),
         )
       ).values(),
-    ].flat();
+    ]
+      .flat()
+      .filter((line) => line.kind === "skill_source");
     for (const listedSkill of listed.filter((entry) => entry.source === "user")) {
       const byBot = botWrites.filter(
         (line) => line.skillId === listedSkill.id && line.change !== "deleted",

@@ -539,6 +539,7 @@ export async function threadSnapshot(
     sessionLog: Pick<SessionLog<Prisma.TransactionClient>, "readPage" | "readAround">;
   },
   target: ThreadTarget,
+  widgetLines?: boolean,
 ): Promise<ThreadSnapshot> {
   if (target.kind === "bot") {
     // Whose thread this is: the owner's, or a member's own thread with a shared bot.
@@ -623,7 +624,7 @@ export async function threadSnapshot(
         const page = await loadEntryPage(
           { prisma: tx, sessionLog: deps.sessionLog },
           { threadId: target.threadId, sessionId },
-          { includePeerRuns: true },
+          { includePeerRuns: true, widgetLines },
         );
         return { last, run: currentRun, progress, page, backgroundTasks };
       }),
@@ -688,7 +689,7 @@ export async function threadSnapshot(
     const page = await loadEntryPage(
       { prisma: tx, sessionLog: deps.sessionLog },
       { threadId: target.threadId, sessionId },
-      { includePeerRuns: true },
+      { includePeerRuns: true, widgetLines },
     );
     return {
       last,
@@ -762,6 +763,7 @@ function pickLatestTerminalRun<T extends { id: string; createdAt: Date; complete
 }
 
 function mapRun(run: {
+  externalAgentRunId: string | null;
   id: string;
   botId: string;
   userId: string;
@@ -785,6 +787,7 @@ function mapRun(run: {
     taskId: run.taskId,
     status: run.status as never,
     trigger: run.trigger as never,
+    ...(run.externalAgentRunId ? { externalAgent: true as const } : {}),
     routineId: run.routineId ?? null,
     modelProvider: run.modelProvider,
     modelId: run.modelId,
@@ -929,6 +932,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             botId: target.botId,
             parentRunId: null,
+            externalAgentRunId: null,
             status: { in: [...ACTIVE_RUN_STATUSES] },
           },
           select: { id: true, taskId: true, status: true },
@@ -1358,54 +1362,76 @@ export async function stopThreadRuns(
         message: { session: { threadId: target.threadId, kind: "thread" } },
       },
     });
-    // Snapshot teardown coordinates before commit. Once cancellation becomes
-    // visible, a worker can release its lease / execution columns immediately; a
-    // later lookup would then miss the sandbox work this request must stop.
-    // Team ownership lives on ComputerExecutionLease; Computer.executionRunId is
-    // only a legacy secondary path and is not written by current acquisition.
-    const leases = ids.length
-      ? await tx.computerExecutionLease.findMany({
-          where: { runId: { in: ids } },
-          select: { computerId: true, botId: true, runId: true, fence: true },
-        })
-      : [];
-    const leaseComputerIds = [...new Set(leases.map((lease) => lease.computerId))];
-    const computers = ids.length
-      ? await tx.computer.findMany({
-          where:
-            leaseComputerIds.length > 0
-              ? {
-                  OR: [{ id: { in: leaseComputerIds } }, { executionRunId: { in: ids } }],
-                }
-              : { executionRunId: { in: ids } },
-          select: {
-            id: true,
-            homeKey: true,
-            kind: true,
-            providerRef: true,
-            executionBotId: true,
-            executionRunId: true,
-          },
-        })
-      : [];
     return {
-      runIds: ids,
+      work: await snapshotRunComputers(tx, active),
       eventSeq: ids.length ? await threadEventSeq(tx, target.threadId) : null,
-      computers,
-      leases,
-      heldRuns: active.flatMap((run) => {
-        const hold = browserApprovalCheckpointOf(run.checkpoint);
-        return hold ? [{ id: run.id, botId: run.botId, hold }] : [];
-      }),
     };
   });
-  const { runIds, computers, leases, heldRuns, eventSeq } = stopped;
+  const { work, eventSeq } = stopped;
   // Wake other devices for run.finished even when there is no screen teardown to report.
   if (eventSeq !== null) {
     await deps.events.notify(target.threadId, eventSeq).catch((error) => {
       getLogger().error("thread stop realtime notification", error);
     });
   }
+  await stopRunComputers(deps, actor, work);
+}
+
+export async function snapshotRunComputers(
+  tx: Prisma.TransactionClient,
+  active: readonly { id: string; botId: string; checkpoint: string | null }[],
+) {
+  const ids = active.map((run) => run.id);
+  // Snapshot teardown coordinates before commit. Once cancellation becomes
+  // visible, a worker can release its lease / execution columns immediately; a
+  // later lookup would then miss the sandbox work this request must stop.
+  // Team ownership lives on ComputerExecutionLease; Computer.executionRunId is
+  // only a legacy secondary path and is not written by current acquisition.
+  const leases = ids.length
+    ? await tx.computerExecutionLease.findMany({
+        where: { runId: { in: ids } },
+        select: { computerId: true, botId: true, runId: true, fence: true },
+      })
+    : [];
+  const leaseComputerIds = [...new Set(leases.map((lease) => lease.computerId))];
+  const computers = ids.length
+    ? await tx.computer.findMany({
+        where:
+          leaseComputerIds.length > 0
+            ? {
+                OR: [{ id: { in: leaseComputerIds } }, { executionRunId: { in: ids } }],
+              }
+            : { executionRunId: { in: ids } },
+        select: {
+          id: true,
+          homeKey: true,
+          kind: true,
+          providerRef: true,
+          executionBotId: true,
+          executionRunId: true,
+        },
+      })
+    : [];
+  return {
+    runIds: ids,
+    computers,
+    leases,
+    heldRuns: active.flatMap((run) => {
+      const hold = browserApprovalCheckpointOf(run.checkpoint);
+      return hold ? [{ id: run.id, botId: run.botId, hold }] : [];
+    }),
+  };
+}
+
+export async function stopRunComputers(
+  deps: {
+    prisma: PrismaClient;
+    sandbox: SandboxProvider;
+    events: Pick<ThreadEvents, "append" | "notify">;
+  },
+  actor: Actor,
+  { runIds, computers, leases, heldRuns }: Awaited<ReturnType<typeof snapshotRunComputers>>,
+) {
   // Keep the DB lease until after teardown so a replacement run cannot claim the
   // screen while we still need the cancelled run's screenLeaseId to release it.
   const computerById = new Map(computers.map((computer) => [computer.id, computer]));

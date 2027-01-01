@@ -669,6 +669,28 @@ describe("projectInferenceTurns", () => {
     });
   });
 
+  it("quotes only the iPhone drawing being edited, even with multiple drawings in one run", () => {
+    const run = { botId: "bot_ada", runId: "run", type: "assistant.text" };
+    const drawing = { kind: "widget", title: "Train", artifactId: "file", homeWidgetId: "trip" };
+    const chain = linkEntries("draw", [
+      { ...run, payload: { blocks: [drawing] } },
+      {
+        ...run,
+        payload: { blocks: [{ ...drawing, artifactId: "next", homeWidgetVersionId: "32" }] },
+      },
+      { ...run, payload: { blocks: text("Here they are.") } },
+      {
+        type: "user.message",
+        payload: { blocks: text("Make it blue"), source: "app", replyTo: { entryId: "draw-1" } },
+      },
+    ]);
+    const turns = turnsOf(chain, ada);
+    expect(turns[0]?.content).toContain("[iPhone widget: Train (id trip)]");
+    expect(turns.at(-1)?.content).toContain(
+      '"content":"[iPhone widget: Train (id trip, version 32)]"',
+    );
+  });
+
   it("quotes a reaction's whole target, even when the reaction stored a quote", () => {
     const chain = linkEntries("rx", [
       { type: "user.message", payload: { blocks: text("Ship it?"), source: "app" } },
