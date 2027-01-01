@@ -327,6 +327,10 @@ msgstr "{name} विफल रहा"
 msgid "{name} finished"
 msgstr "{name} पूरा हुआ"
 
+#: src/pages/shell/voice-pill.tsx:97
+msgid "{name} is waiting for you"
+msgstr "{name} को आपका इंतज़ार है"
+
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:87
 msgid "{name} stopped"
@@ -962,8 +966,8 @@ msgstr "बॉट स्क्रीन प्रीव्यू"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:220
-#: src/pages/shell/thread-header.tsx:196
-#: src/pages/shell/thread-header.tsx:197
+#: src/pages/shell/thread-header.tsx:202
+#: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
 msgstr ""
 
@@ -1084,7 +1088,7 @@ msgstr ""
 msgid "Changing…"
 msgstr "बदला जा रहा है…"
 
-#: src/pages/shell/thread-header.tsx:146
+#: src/pages/shell/thread-header.tsx:152
 msgid "Channel"
 msgstr "चैनल"
 
@@ -1209,8 +1213,8 @@ msgstr "साफ़ किया जा रहा है…"
 #: src/pages/PeerMessagesOverlay.tsx:157
 #: src/pages/PeerMessagesOverlay.tsx:160
 #: src/pages/shell/session-view.tsx:102
-#: src/pages/shell/thread-header.tsx:214
-#: src/pages/shell/thread-header.tsx:215
+#: src/pages/shell/thread-header.tsx:220
+#: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:195
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -2364,7 +2368,7 @@ msgstr "ईमेल"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:173
+#: src/pages/shell/voice-pill.tsx:178
 msgid "End voice"
 msgstr "आवाज़ बंद करें"
 
@@ -3180,7 +3184,7 @@ msgstr "उन्हें अपनी साझा मेमोरी मे�
 msgid "Move to"
 msgstr "यहां ले जाएं"
 
-#: src/pages/shell/voice-pill.tsx:151
+#: src/pages/shell/voice-pill.tsx:156
 msgid "Mute microphone"
 msgstr "माइक्रोफ़ोन म्यूट करें"
 
@@ -4024,7 +4028,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:142
+#: src/pages/shell/voice-pill.tsx:147
 msgid "Resume"
 msgstr "फिर शुरू करें"
 
@@ -4216,8 +4220,8 @@ msgstr ""
 msgid "Saving…"
 msgstr "सहेजा जा रहा है…"
 
-#: src/pages/shell/thread-header.tsx:177
-#: src/pages/shell/thread-header.tsx:178
+#: src/pages/shell/thread-header.tsx:183
+#: src/pages/shell/thread-header.tsx:184
 msgid "Screen"
 msgstr "स्क्रीन"
 

@@ -327,6 +327,10 @@ msgstr "{name} 실패"
 msgid "{name} finished"
 msgstr "{name} 완료"
 
+#: src/pages/shell/voice-pill.tsx:97
+msgid "{name} is waiting for you"
+msgstr "{name} 응답 대기 중"
+
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:87
 msgid "{name} stopped"
@@ -962,8 +966,8 @@ msgstr "Bot 화면 미리보기"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:220
-#: src/pages/shell/thread-header.tsx:196
-#: src/pages/shell/thread-header.tsx:197
+#: src/pages/shell/thread-header.tsx:202
+#: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
 msgstr ""
 
@@ -1084,7 +1088,7 @@ msgstr ""
 msgid "Changing…"
 msgstr "변경 중…"
 
-#: src/pages/shell/thread-header.tsx:146
+#: src/pages/shell/thread-header.tsx:152
 msgid "Channel"
 msgstr "채널"
 
@@ -1209,8 +1213,8 @@ msgstr "비우는 중…"
 #: src/pages/PeerMessagesOverlay.tsx:157
 #: src/pages/PeerMessagesOverlay.tsx:160
 #: src/pages/shell/session-view.tsx:102
-#: src/pages/shell/thread-header.tsx:214
-#: src/pages/shell/thread-header.tsx:215
+#: src/pages/shell/thread-header.tsx:220
+#: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:195
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -2364,7 +2368,7 @@ msgstr "이메일"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:173
+#: src/pages/shell/voice-pill.tsx:178
 msgid "End voice"
 msgstr "음성 종료"
 
@@ -3180,7 +3184,7 @@ msgstr "공용 기억으로 옮깁니다."
 msgid "Move to"
 msgstr "섹션으로 이동"
 
-#: src/pages/shell/voice-pill.tsx:151
+#: src/pages/shell/voice-pill.tsx:156
 msgid "Mute microphone"
 msgstr "마이크 음소거"
 
@@ -4024,7 +4028,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:142
+#: src/pages/shell/voice-pill.tsx:147
 msgid "Resume"
 msgstr "다시 시작"
 
@@ -4216,8 +4220,8 @@ msgstr ""
 msgid "Saving…"
 msgstr "저장 중…"
 
-#: src/pages/shell/thread-header.tsx:177
-#: src/pages/shell/thread-header.tsx:178
+#: src/pages/shell/thread-header.tsx:183
+#: src/pages/shell/thread-header.tsx:184
 msgid "Screen"
 msgstr "화면"
 

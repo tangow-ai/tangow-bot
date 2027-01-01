@@ -40,10 +40,14 @@ type Props = {
   replies: string[];
   thread?: ThreadState;
   bots?: string[];
+  pending?: ReturnType<typeof pendingCard>[];
+  unread?: boolean;
 };
 let props: Props;
 let voice: ReturnType<typeof useVoice>;
 let root: Root;
+const markBotRead = vi.fn(async () => undefined);
+const manuallyUnread = { current: new Set<string>() };
 
 const at = "2026-10-01T08:00:00.000Z";
 
@@ -103,7 +107,8 @@ function pendingCard(input: "secret" | "text", from: { botId?: string; groupId?:
 }
 
 function roster(status: string, ...pending: ReturnType<typeof pendingCard>[]) {
-  return { spaces: [{ bots: [{ id: "A", status }], pending }] as unknown as Space[] };
+  const bot = { id: "A", spaceId: "space", status, unread: false };
+  return { spaces: [{ bots: [bot], pending }] as unknown as Space[] };
 }
 
 function Probe({
@@ -115,13 +120,17 @@ function Probe({
   replies,
   thread,
   bots = ["A", "B"],
+  pending = [],
+  unread = false,
 }: Props) {
   const roster = {
     active,
     activeBotId: { current: active.id },
     inGroup,
     bots: [active],
-    spaces: [{ bots: bots.map((id) => ({ ...OWN, id })), pending: [] }],
+    spaces: [{ bots: bots.map((id) => ({ ...OWN, id, unread })), pending }],
+    markBotRead,
+    manuallyUnread,
   } as unknown as Roster;
   const snapshot = useMemo(
     () =>
@@ -166,6 +175,8 @@ beforeEach(() => {
   live.close.mockReset();
   live.setMicrophone.mockReset();
   speaker.speak.mockClear();
+  markBotRead.mockClear();
+  manuallyUnread.current.clear();
   root = createRoot(document.createElement("div"));
 });
 
@@ -307,6 +318,74 @@ describe("voice mode", () => {
     await show({ active: { ...OWN, id: "B" } });
     expect(voice.live?.microphone).toBe(microphone);
     expect(live.setMicrophone).toHaveBeenLastCalledWith(microphone === "open");
+  });
+
+  it.each([
+    ["its question", pendingCard("text"), true],
+    ["its password card", pendingCard("secret"), true],
+    ["its card in a group", pendingCard("text", { groupId: "G" }), false],
+    ["another bot's card", pendingCard("text", { botId: "B" }), false],
+  ])("says, away from it only, that the bot waits on %s", async (_what, card, waiting) => {
+    await show({ pending: [card] });
+    await start();
+    expect(voice.live?.waiting).toBe(false);
+    await show({ active: { ...OWN, id: "B" } });
+    expect(voice.live?.waiting).toBe(waiting);
+    await show({ pending: [] });
+    expect(voice.live?.waiting).toBe(false);
+  });
+
+  describe("marks its bot read", () => {
+    const elsewhere = { active: { ...OWN, id: "B" } };
+    async function leave(change: Partial<Props> = {}) {
+      await show();
+      const { opened } = await start();
+      await act(async () => opened.onReady());
+      await show({ ...elsewhere, ...change });
+      return opened;
+    }
+
+    it("when a reply arrives while the person is elsewhere", async () => {
+      await leave();
+      expect(markBotRead).not.toHaveBeenCalled();
+      await show({ unread: true });
+      expect(markBotRead).toHaveBeenCalledExactlyOnceWith("A", "space");
+    });
+
+    it("in a hidden tab, where the roster stands still", async () => {
+      const unread = roster("idle");
+      unread.spaces[0]!.bots[0]!.unread = true;
+      listSpaces.mockResolvedValue(unread);
+      await leave();
+      expect(markBotRead).toHaveBeenCalledExactlyOnceWith("A", "space");
+    });
+
+    it("but not once the voice is paused, when nothing is heard", async () => {
+      const opened = await leave();
+      await act(async () => opened.onEnd({ reason: "lost" }));
+      await show({ unread: true });
+      expect(markBotRead).not.toHaveBeenCalled();
+    });
+
+    it("but not a reply that came during the pause, which the resumed voice never says", async () => {
+      const opened = await leave();
+      await act(async () => opened.onEnd({ reason: "lost" }));
+      await show({ unread: true });
+      await act(async () => voice.live?.resume());
+      const resumed: Opened = live.open.mock.lastCall?.[0];
+      await act(async () => resumed.onReady());
+      expect(voice.live?.phase).toBe("on");
+      expect(markBotRead).not.toHaveBeenCalled();
+      await show({ unread: false });
+      await show({ unread: true });
+      expect(markBotRead).toHaveBeenCalledExactlyOnceWith("A", "space");
+    });
+
+    it("but not when the person marked it unread by hand", async () => {
+      manuallyUnread.current.add("A");
+      await leave({ unread: true });
+      expect(markBotRead).not.toHaveBeenCalled();
+    });
   });
 
   it.each([
