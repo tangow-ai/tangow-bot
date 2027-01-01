@@ -1062,11 +1062,14 @@ describe("the history a run reads from its session log", () => {
 
     for (const routine of routines) {
       expect(routine.instructions).toContain("Put your report in your final reply.");
-      expect(routine.instructions).not.toContain("message_user is the only way");
+      expect(routine.instructions).not.toContain("ask_user");
       expect(routine.tools).not.toContain("resolve_question");
     }
-    expect(person.instructions).toContain("message_user is the only way to reach the user.");
-    expect(person.tools).toContain("message_user");
+    for (const name of ["message_user", "ask_user"]) {
+      expect(person.tools).toContain(name);
+      expect(person.instructions).toContain(name);
+    }
+    expect(person.instructions).toContain("your_turn");
   });
 
   it("hands a group member another bot's words as a bot message, and its own as its turns", async () => {
@@ -2100,7 +2103,6 @@ describe("interactive executor sessions with durable history", () => {
       ]);
       expect(JSON.stringify(parent)).not.toContain("Private closing words");
       expect(request.freeTextIsPrivate).toBe(true);
-      expect(request.instructions).toContain("message_user is the only way to reach the user");
     },
   );
 

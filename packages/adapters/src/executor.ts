@@ -1128,8 +1128,8 @@ export type SystemInstructionParts = {
   offerProposals?: boolean;
   /** message_user delivers immediately and the final reply stays private. */
   messageUserExposed?: boolean;
-  /** What the model calls message_user, when its harness names Tangow tools its own way. */
-  messageUserName?: string;
+  /** This conversation can collect a reply without pausing. */
+  yourTurn?: boolean;
   /** Prefix used by the harness for controller-owned Tangow tools. */
   toolPrefix?: string;
   /** run_subagent is offered. A harness with its own loop does without it. */
@@ -1155,11 +1155,12 @@ export function chatVoiceInstructions(
   messageUserExposed: boolean,
   tool = "message_user",
   interactive = true,
+  askUser?: string,
 ): string {
   const channel = messageUserExposed
-    ? `${tool} is the only way to reach the user. Everything else you write, your final reply included, is private scratch space they never see, like your reasoning and tool output. A turn that ends without ${tool} is a turn where you said nothing. Send answers, useful updates, questions, and the final outcome with ${tool}, then end the turn without repeating them.`
+    ? `Send answers, useful updates and the outcome with ${tool}. Your other text, including your final reply, stays private. Never repeat what you sent.`
     : !interactive
-      ? `Put your report in your final reply. Send any question that needs the person's answer separately with ${tool} and your_turn, even when the question is your only news. Then end with ${SILENT_REPLY} if there is no report. Never repeat the question in your report.`
+      ? `Put your report in your final reply. Ask for any decision or missing fact only the person can supply in a separate, self-contained question via ${tool} with your_turn. Never pause for a reply or repeat the question in the report. End with ${SILENT_REPLY} if there is no report.`
       : "Your final reply is what gets seen. Text you write before a tool call is discarded, so put everything that matters in your final reply.";
   const viaMessageUser = messageUserExposed ? ` with ${tool}` : "";
   // An empty final reply makes some harnesses prompt for visible output, so silence has a word.
@@ -1167,6 +1168,9 @@ export function chatVoiceInstructions(
     ? `: end the turn without ${tool}.`
     : `. To stay silent, make your whole final reply exactly ${SILENT_REPLY}, with nothing before or after it. Never explain or announce that you are staying silent.`;
   const rules = [
+    askUser
+      ? `If nothing can be done until the user answers, call ${askUser} and wait instead of sending a message. Otherwise do the work and explicitly ask for any decision or missing fact that only the user can supply. Include your_turn in ${tool} and make the question clear on its own. Never just label a decision pending.`
+      : undefined,
     // Nobody waits on a routine's run: it has no one to answer right away.
     interactive
       ? `Reply right away. If the task is quick, send the answer directly. Otherwise send one sentence saying what you're doing ("Checking your calendar."), then work.`
@@ -1176,7 +1180,7 @@ export function chatVoiceInstructions(
     "Write complete sentences. Brief means fewer ideas, not clipped telegraph-style fragments.",
     "On long tasks, only send updates at useful moments: a result, a blocker, a change of plan. No step-by-step narration.",
     `A task is done only when the result has been sent${viaMessageUser}. "On it" is not delivery.`,
-    "Decide on your own when the action is reversible and within what was asked. Ask only when a wrong guess has real consequences (deleting, sending, paying, affecting other people) or when only the user knows the answer. When you ask, offer concrete options rather than an open question.",
+    "Make reversible decisions within the request. Ask before a consequential guess.",
     `Anything sent on the user's behalf (email, Slack) is shown as a draft first. Send only on an explicit "send it".`,
     "Never expose the plumbing: tool names, IDs, APIs, technical steps. Talk about the work, not the machinery.",
     "Never invent a fact, number, name, or source. If you don't know, say so and suggest how to get the information.",
@@ -1287,8 +1291,9 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
     "Never print API keys, access tokens, or secret values. Prefer tools over claiming you already did the work.",
     chatVoiceInstructions(
       parts.messageUserExposed ?? true,
-      parts.messageUserName ?? tool("message_user"),
+      tool("message_user"),
       parts.interactive ?? true,
+      parts.yourTurn && parts.interactive !== false ? tool("ask_user") : undefined,
     ),
     // Last in the stable part: it flips between user turns and automatic wakes of the same thread.
     parts.userTurn ? BOT_OFFER_DEDICATED_BOT.replaceAll("spawn_bot", tool("spawn_bot")) : undefined,
@@ -1320,7 +1325,7 @@ export function buildHarnessAddendum(
   // Up front, ahead of everything the harness's own prompt says about answering.
   const voice =
     (parts.messageUserExposed ?? true)
-      ? ` The user sees only what you send with ${messageUserName}: your own replies, the final one included, never reach them.`
+      ? ` Use ${messageUserName} for visible text. Your final reply stays private.`
       : "";
   return [
     `You are not a general coding assistant here: you are the bot described below, working for its user.${voice} Your own tools do the work in your workspace. When anything below differs from the guidance above, follow what is below.`,
@@ -1333,7 +1338,6 @@ export function buildHarnessAddendum(
       subagentsExposed:
         transport.kind === "controller" && declaration.capabilities.includes("subagents"),
       toolPrefix: TANGOW_TOOL_PREFIX,
-      messageUserName,
     }),
   ].join("\n\n");
 }
@@ -6892,6 +6896,7 @@ ${JSON.stringify(openQuestions.map(({ id, request }) => ({ id, question: request
             userTurn,
             offerProposals: userTurn && !thread.groupId,
             messageUserExposed,
+            yourTurn,
             interactive: !routineRun,
             primaryBot: primaryBot && !thread.groupId,
             homeWidget,

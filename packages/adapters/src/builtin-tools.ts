@@ -191,7 +191,7 @@ export function withYourTurn(tool: ConnectorTool, required = false): ConnectorTo
         your_turn: {
           ...z.toJSONSchema(ReplyQuestionSchema, { io: "input" }),
           description:
-            "For a non-blocking question whose answer a person needs to give to fulfill their request. Copy question exactly from message. Include a short verbatim context excerpt if needed and 2–3 short options only for genuine choices. Everyone in the channel sees it. Skip optional offers, rhetorical, repeated or already answered questions. Never use for secrets, approvals or a blocking ask_user card.",
+            "For a needed reply without pausing this run. Write a standalone question in message and copy it exactly here. Copy optional context word for word. Offer 2–3 short options only for genuine choices. Visible to the whole channel. Skip offers, rhetorical, repeated or answered questions, secrets and approvals.",
         },
       },
     },
@@ -457,7 +457,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      'Ask the user questions in one card and wait for all answers. Batch related questions into one call rather than asking turn by turn. Omit `options` for a free-text question; the user can always answer in their own words. `required: false` lets the user skip a question. Put what an option does in its `description`, one short line, and mark at most one option `recommended: true`; never write "Reco:" in the question.',
+      'When work cannot proceed without an answer, ask in one card and wait. Batch related questions into one call rather than asking turn by turn. Omit `options` for a free-text question; the user can always answer in their own words. `required: false` lets the user skip a question. Put what an option does in its `description`, one short line, and mark at most one option `recommended: true`; never write "Reco:" in the question.',
     inputSchema: {
       type: "object",
       properties: {
@@ -510,12 +510,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   },
   {
     name: "message_user",
-    description: `Send a message the user sees (supports markdown). This is the only way to reach them:
-your ordinary text, final reply included, and other tools’ output stay private, and a turn
-without message_user is silent.
-
-Report useful progress during work and send the outcome before finishing. Avoid messages
-that merely narrate internal operations.`,
+    description: "Send a visible Markdown message. Your final reply stays private.",
     inputSchema: {
       type: "object",
       properties: {
