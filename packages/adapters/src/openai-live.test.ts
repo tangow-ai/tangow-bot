@@ -327,6 +327,56 @@ describe("events", () => {
     expect(written).not.toContain("ferns");
   });
 
+  const turn = (role: "user" | "assistant", start_ms?: number, end_ms?: number) => {
+    const { type, turn } = spoke(role, "Water the ferns");
+    return { type, turn: { ...turn, start_ms, end_ms } };
+  };
+
+  it("logs only how long each reply to the person took", async () => {
+    const logs = captureLogs();
+    const { open, push } = await fakeProvider();
+    const session = await open();
+    push(turn("assistant", 0, 500));
+    push(turn("user", 1000, 1600));
+    push(turn("assistant", 2400, 3400));
+    push(turn("assistant", 9000, 9500));
+    push(turn("user", 10000, 11000));
+    push(turn("assistant", 10800, 12000));
+    push(turn("user", 13000));
+    push(turn("assistant", 14000, 15000));
+    push(turn("user", 16000, 17000));
+    push(turn("assistant"));
+    push(turn("user", 18000, 19000));
+    push(turn("assistant", 19300, 20000));
+    push({ type: "session.closed" });
+    await collect(session);
+    expect(logs.events).toEqual(
+      [
+        { afterMs: 800, first: true },
+        { afterMs: 300, first: false },
+      ].map((reply) => ({
+        timestamp: expect.any(String),
+        level: "info",
+        message: "live voice reply",
+        "service.name": "api",
+        ...reply,
+      })),
+    );
+  });
+
+  it("does not count the bot's own work as a slow reply", async () => {
+    const logs = captureLogs();
+    const { open, push } = await fakeProvider();
+    const session = await open();
+    push(turn("user", 1000, 2000));
+    for await (const _ of session.events) break;
+    await session.answer("request-1", "Your ferns are watered.");
+    push(turn("assistant", 22000, 23000));
+    push({ type: "session.closed" });
+    await collect(session);
+    expect(logs.events).toEqual([]);
+  });
+
   it("ends as unavailable when the provider's socket drops", async () => {
     const { open, upgrades } = await fakeProvider();
     const session = await open();
