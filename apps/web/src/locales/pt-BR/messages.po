@@ -22,6 +22,18 @@ msgstr "Faixa preta em listas de tarefas."
 msgid "Reload"
 msgstr "Recarregar"
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "Conectado, mas não foi possível atualizar"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "Não foi possível concluir o login"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "Não foi possível iniciar o login"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

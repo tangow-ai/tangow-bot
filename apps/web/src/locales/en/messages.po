@@ -22,6 +22,18 @@ msgstr "Black belt in to-do lists."
 msgid "Reload"
 msgstr "Reload"
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "Connected, but could not refresh"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "Could not finish sign-in"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "Could not start sign-in"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

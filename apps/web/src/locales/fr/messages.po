@@ -22,6 +22,18 @@ msgstr "Ceinture noire de to-do list."
 msgid "Reload"
 msgstr "Recharger"
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "Connecté, mais l'actualisation a échoué"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "Impossible de terminer la connexion"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "Impossible de lancer la connexion"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

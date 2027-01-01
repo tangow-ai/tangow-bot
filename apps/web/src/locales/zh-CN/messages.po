@@ -22,6 +22,18 @@ msgstr "待办清单黑带选手。"
 msgid "Reload"
 msgstr "重新加载"
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "已连接，但无法刷新"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "无法完成登录"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "无法开始登录"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

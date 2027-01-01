@@ -2445,6 +2445,53 @@ describe("interactive executor sessions with durable history", () => {
     },
   );
 
+  it("tells the bot that ordered failed work the cause, without the provider's error", async () => {
+    const c = await conversation();
+    const parentThread = await c.prisma.thread.create({
+      data: { spaceId: "space-1", userId: "user-1", botId: "parent-1" },
+    });
+    const parentSession = SessionIdSchema.parse(parentThread.sessionId);
+    await c.prisma.$transaction((tx) =>
+      appendBotMessageInTransaction(tx, {
+        sender: {
+          sessionId: parentSession,
+          botId: "parent-1",
+          peer: { kind: "bot", botId: "parent-1", name: "Parent" },
+        },
+        receiver: {
+          sessionId: SessionIdSchema.parse(c.thread.sessionId),
+          botId: BOT,
+          peer: { kind: "bot", botId: BOT, name: "Assistant" },
+        },
+        sentId: "sent-request",
+        receivedId: "delegated-request",
+        sourceMessageId: null,
+        text: "Find the answer",
+        intent: "request",
+        hop: 1,
+      }),
+    );
+    const run = await c.prisma.run.update({
+      where: { id: c.run.id },
+      data: { trigger: "bot_message", sourceMessageId: "delegated-request" },
+    });
+    await fixture({
+      database: c.prisma,
+      run,
+      parentBotId: "parent-1",
+      // biome-ignore lint/correctness/useYield: the provider refuses before any event
+      runtime: async function* () {
+        throw new Error("402 insufficient_quota (request req_123)");
+      },
+    }).request();
+    const parent = await c.log.readTail(parentSession);
+    expect(
+      parent
+        .filter((entry) => entry.type === "bot.message.received")
+        .map((entry) => entry.payload.text),
+    ).toEqual(["Could not complete the delegated request: its model has no usage left."]);
+  });
+
   it("posts nothing for a top-level bot's routine run that ends without a word", async () => {
     const { finalized } = await fixture({
       run: { trigger: "routine", routineId: "routine-1", createdAt: new Date() },
@@ -3130,6 +3177,9 @@ describe("interactive executor sessions with durable history", () => {
           .filter((entry) => entry.type === "routine.finished")
           .map((entry) => entry.payload.result),
       ).toEqual([shown]);
+      expect(await c.prisma.thread.findUniqueOrThrow({ where: { id: c.thread.id } })).toMatchObject(
+        { unread: Boolean(shown) },
+      );
       expect(send).toHaveBeenCalledTimes(shown ? 1 : 0);
     },
   );
@@ -3154,6 +3204,9 @@ describe("interactive executor sessions with durable history", () => {
     expect((await c.prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe(
       "completed",
     );
+    expect(await c.prisma.thread.findUniqueOrThrow({ where: { id: c.thread.id } })).toMatchObject({
+      unread: false,
+    });
     expect(send).not.toHaveBeenCalled();
   });
 

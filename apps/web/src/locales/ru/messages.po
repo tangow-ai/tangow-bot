@@ -22,6 +22,18 @@ msgstr "Чёрный пояс по спискам дел."
 msgid "Reload"
 msgstr "Перезагрузить"
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "Подключено, но обновить не удалось"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "Не удалось завершить вход"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "Не удалось начать вход"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

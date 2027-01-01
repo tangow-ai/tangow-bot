@@ -98,7 +98,8 @@ and new versions, changes, and any migration steps for breaking changes.
 For each iOS submission, write fresh TestFlight “What to Test” notes in the ignored
 `apps/mobile/builds/what-to-test.txt`. Use the changelog and the diff since the last
 iOS build uploaded to App Store Connect. Write in English and keep it short.
-Use plain text without Markdown or links. Follow the GitHub release notes
+Use at most 4,000 UTF-8 bytes of plain text without Markdown, links, emoji
+or `<` so fastlane leaves it intact. Follow the GitHub release notes
 privacy rules. Under “What's new”, describe only changes visible on iPhone
 in a few lines. Under “Please test”, give one to three concrete flows,
 prioritizing those still untested on a physical iPhone.
@@ -115,14 +116,13 @@ retry finds an existing release preparation commit, reuse it and its versions.
 Skip this section for `desktop`.
 
 Use the existing local production build, which leaves the IPA available for GitHub.
+Submit without notes because Expo requires Enterprise for `--what-to-test`.
 Run from `apps/mobile`, stopping immediately on any failure:
 
 ```sh
 mkdir -p builds
 npx eas-cli@latest build --platform ios --profile production --local --output builds/tangow-production.ipa
-notes="$(cat builds/what-to-test.txt)" && test -n "$notes" &&
-  npx eas-cli@latest submit --platform ios --profile production \
-    --path builds/tangow-production.ipa --what-to-test "$notes" --wait
+npx eas-cli@latest submit --platform ios --profile production --path builds/tangow-production.ipa --wait
 ```
 
 When a release adds a new iOS extension target, its first production build needs
@@ -142,15 +142,51 @@ The production profile increments the remote iOS build number. Do not submit
 twice or rebuild automatically after a submission failure. Inspect the existing
 submission before resuming.
 
-In App Store Connect → TestFlight, check that “What to Test” matches the file
-for that version and build number. If processing is pending or you cannot check,
-report the notes as unverified. If the notes are rejected, missing or incorrect,
-provide the text and ask the operator to paste it into that field. Never
-resubmit the build to fix notes.
-
 EAS submission uploads to App Store Connect for TestFlight processing. It does
 not itself publish the app on the App Store, and a production IPA cannot be
 installed directly on an iPhone. Report those states accurately.
+
+### Add TestFlight notes after successful submission
+
+For automatic notes, have an Account Holder or Admin [create a team API key](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/)
+under Users and Access → Integrations → App Store Connect API → Team Keys.
+Choose [App Manager](https://docs.fastlane.tools/actions/pilot/#role-for-app-store-connect-user)
+for build updates (team keys cover all apps). Download the `.p8` once. Outside
+the checkout, save a [fastlane JSON file](https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
+with `key_id`, `issuer_id` and `key` (full PEM contents with `\n` for line breaks).
+Set both files to mode `600` and export the JSON's absolute path as `RELEASE_API_KEY_PATH`.
+
+From `apps/mobile`, set `app_id` from `submit.production.ios.ascAppId` in `eas.json`.
+Use the verified IPA's `CFBundleShortVersionString` for `app_version` and
+`CFBundleVersion` for `build_number`. In fastlane 2.241.2, `changelog` writes to
+all existing build locales and creates none. Use manual entry if any locale
+needs different text.
+
+Run pilot with a clean environment to avoid inherited metadata options. The
+action waits up to 15 minutes for Apple processing. `distribute_only` skips
+upload and `skip_submission` stops before pilot uses `uses_non_exempt_encryption`
+or distributes to testers. Leave `notify_external_testers` unset because even
+`false` changes the build's notification setting.
+
+```sh
+if notes="$(cat builds/what-to-test.txt)" && printf '%s' "$notes" | grep -q '[^[:space:]]' &&
+   [ -f "${RELEASE_API_KEY_PATH:-}" ] && [ -r "$RELEASE_API_KEY_PATH" ] &&
+   [ -n "${app_id:-}" ] && [ -n "${app_version:-}" ] && [ -n "${build_number:-}" ] &&
+   env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 fastlane run pilot \
+     api_key_path:"$RELEASE_API_KEY_PATH" apple_id:"$app_id" app_platform:ios \
+     app_version:"$app_version" build_number:"$build_number" changelog:"$notes" \
+     distribute_only:true skip_submission:true wait_processing_timeout_duration:900
+then
+  echo 'Check What to Test in App Store Connect.'
+else
+  printf 'What to Test for manual entry:\n%s\n' "$notes"
+fi
+```
+
+In App Store Connect → TestFlight, compare “What to Test” with the file for that
+exact version and build. If skipped, failed, missing, incorrect or unverified,
+report why and give the operator the text to check and paste if needed. Recreate
+empty notes first. Continue the release. Never resubmit the build for notes.
 
 ## Package and install desktop
 

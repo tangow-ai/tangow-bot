@@ -15,6 +15,7 @@ import { ComputerMaintenanceActions } from "../components/computer-maintenance-a
 import { NamePrompt } from "../components/name-prompt";
 import { rpc } from "../lib/api";
 import { computerUpdates } from "../lib/computer-updates";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 
@@ -109,7 +110,7 @@ export default function ComputerSettings() {
       await computerUpdates.refresh(next.queued);
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("Could not update computers"));
+      setError(failureText(cause, t("Could not update computers")));
     } finally {
       setPending(false);
     }

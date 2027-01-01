@@ -3,6 +3,7 @@ import { File, Paths } from "expo-file-system";
 import type { ApiRequestContext } from "./api";
 import { captureApiRequestContext, rpc } from "./api";
 import { t } from "./i18n";
+import { explainedError } from "./server-error";
 
 type SpeechOptions = { voiceId?: string; botId?: string };
 export const VOICE_RESPONSE_TIMEOUT_MS = 70_000;
@@ -53,7 +54,7 @@ async function renderUtterance(
     );
     if (!res.ok) {
       const body = await readVoiceError(res, deadline.signal);
-      throw new Error(body.error ?? `Voice failed (${res.status})`);
+      throw body.error ? explainedError(body.error) : new Error(`Voice failed (${res.status})`);
     }
     return await readResponseBytes(res, MAX_VOICE_AUDIO_BYTES, deadline.signal);
   } finally {
@@ -86,15 +87,15 @@ async function playWithHtmlAudio(AudioCtor: typeof Audio, bytes: Uint8Array): Pr
         else resolve();
       };
       audio.onended = () => finish();
-      audio.onerror = () => finish(new Error(t("Could not play that clip.")));
+      audio.onerror = () => finish(explainedError(t("Could not play that clip.")));
       try {
         void audio
           .play()
           .catch((error: unknown) =>
-            finish(error instanceof Error ? error : new Error(t("Could not play that clip."))),
+            finish(error instanceof Error ? error : explainedError(t("Could not play that clip."))),
           );
       } catch (error) {
-        finish(error instanceof Error ? error : new Error(t("Could not play that clip.")));
+        finish(error instanceof Error ? error : explainedError(t("Could not play that clip.")));
       }
     });
   } finally {
@@ -116,7 +117,7 @@ async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
   try {
     await new Promise<void>((resolve, reject) => {
       let settled = false;
-      let timer = setTimeout(() => finish(new Error(t("Could not play that clip."))), 15_000);
+      let timer = setTimeout(() => finish(explainedError(t("Could not play that clip."))), 15_000);
       const finish = (error?: Error) => {
         if (settled) return;
         settled = true;
@@ -131,7 +132,7 @@ async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
           return;
         }
         if (status.playbackState === "failed") {
-          finish(new Error(t("Could not play that clip.")));
+          finish(explainedError(t("Could not play that clip.")));
           return;
         }
         if (status.didJustFinish) {
@@ -141,7 +142,7 @@ async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
         if (status.playing && status.duration > 0) {
           clearTimeout(timer);
           timer = setTimeout(
-            () => finish(new Error(t("Could not play that clip."))),
+            () => finish(explainedError(t("Could not play that clip."))),
             Math.min(120_000, Math.ceil(status.duration * 1000) + 8_000),
           );
         }
@@ -149,7 +150,7 @@ async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
       try {
         player.play();
       } catch (error) {
-        finish(error instanceof Error ? error : new Error(t("Could not play that clip.")));
+        finish(error instanceof Error ? error : explainedError(t("Could not play that clip.")));
       }
     });
   } finally {

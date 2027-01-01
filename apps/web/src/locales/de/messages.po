@@ -22,6 +22,18 @@ msgstr "Schwarzer Gürtel in To-do-Listen."
 msgid "Reload"
 msgstr "Neu laden"
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "Verbunden, aber die Ansicht konnte nicht aktualisiert werden"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "Anmeldung konnte nicht abgeschlossen werden"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "Anmeldung konnte nicht gestartet werden"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

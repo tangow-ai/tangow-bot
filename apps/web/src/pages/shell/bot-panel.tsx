@@ -9,6 +9,7 @@ import {
 } from "@tangow/contracts";
 import { Button, Input, Textarea, Toggle } from "@tangow/ui-web";
 import { useId, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { CharacterPicker } from "../bot-page/CharacterPicker";
 
 const fieldLabelClass = "mt-4 block text-[14px] text-muted-foreground";
@@ -87,7 +88,7 @@ export function CreateBotForm({
         computerMode,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not create bot`);
+      setError(failureText(err, t`Could not create bot`));
     } finally {
       setSubmitting(false);
     }

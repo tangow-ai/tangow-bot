@@ -22,6 +22,18 @@ msgstr "टू-डू लिस्ट में ब्लैक बेल्ट�
 msgid "Reload"
 msgstr "रीलोड करें"
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "कनेक्ट हो गया, लेकिन रीफ़्रेश नहीं हो सका"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "साइन-इन पूरा नहीं हो सका"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "साइन-इन शुरू नहीं हो सका"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."
