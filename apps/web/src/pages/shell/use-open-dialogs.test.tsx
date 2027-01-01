@@ -46,6 +46,7 @@ function Shell({ children }: { children: ReactNode }) {
       <DetachedVoicePill
         voice={dialogs.top ? voice : null}
         onReturn={onReturn}
+        onReconnect={vi.fn()}
         beside={null}
         dialog={dialogs.top}
         pillRef={dialogs.pillRef}

@@ -220,6 +220,12 @@ export function ShellPage() {
     if (panels.panelCoversColumn) setPanel(null);
     sidebar.openSpaceChat(spaceId, `/app/${id}`);
   }
+  function reconnectVoice() {
+    const connection = voiceLine?.fix?.connection;
+    // First: uncovering the bot's conversation ends a voice that still has a failure to show.
+    voice.dismissLine();
+    if (dialogs.closeAll()) overlays.openSettings("providers", { connection });
+  }
   // The transcript is memoized, so its Needs you card calls the latest openComputer through a ref.
   const openComputerRef = useRef(control.openComputer);
   openComputerRef.current = control.openComputer;
@@ -523,6 +529,7 @@ export function ShellPage() {
           <DetachedVoicePill
             voice={detachedVoice}
             onReturn={returnToVoice}
+            onReconnect={reconnectVoice}
             dialog={dialogs.top}
             pillRef={dialogs.pillRef}
             beside={besidePill}

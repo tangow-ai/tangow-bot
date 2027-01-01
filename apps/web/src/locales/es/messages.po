@@ -14,36 +14,6 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:45
-msgid "Read your memory"
-msgstr "Consultar tu memoria"
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:46
-msgid "Your memories and your conversations with your bots, in all your spaces."
-msgstr "Tus recuerdos y tus conversaciones con tus bots en todos tus espacios."
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:50
-msgid "Talk to your primary bot"
-msgstr "Hablar con tu bot principal"
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:52
-msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
-msgstr "Actúa con tus apps y bots en todos tus espacios. Lo que siempre permites se hace sin preguntar."
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:56
-msgid "Configure {spaceName}"
-msgstr "Configurar {spaceName}"
-
-#. js-lingui-explicit-id
-#: ../../packages/chat-ui/src/external-agents.ts:58
-msgid "View, create and update your bots, channels, routines and skills in this space."
-msgstr "Ver, crear y editar tus bots, canales, rutinas y habilidades en este espacio."
-
-#. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "Cinturón negro en listas de tareas."
@@ -142,6 +112,36 @@ msgstr "Pega el comando en una terminal de tu ordenador. Se abrirá el navegador
 #: ../../packages/chat-ui/src/external-agents.ts:37
 msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
 msgstr "Pega el comando en una terminal. Se abrirá el navegador para que elijas los permisos."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:45
+msgid "Read your memory"
+msgstr "Consultar tu memoria"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:46
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "Tus recuerdos y tus conversaciones con tus bots en todos tus espacios."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:50
+msgid "Talk to your primary bot"
+msgstr "Hablar con tu bot principal"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:52
+msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+msgstr "Actúa con tus apps y bots en todos tus espacios. Lo que siempre permites se hace sin preguntar."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:56
+msgid "Configure {spaceName}"
+msgstr "Configurar {spaceName}"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:58
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "Ver, crear y editar tus bots, canales, rutinas y habilidades en este espacio."
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:47
@@ -357,7 +357,7 @@ msgstr "{name} falló"
 msgid "{name} finished"
 msgstr "{name} terminó"
 
-#: src/pages/shell/voice-pill.tsx:104
+#: src/pages/shell/voice-pill.tsx:121
 msgid "{name} is waiting for you"
 msgstr "{name} te espera"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "Token de acceso"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:374
+#: src/pages/Shell.tsx:380
 msgid "Account"
 msgstr "Cuenta"
 
@@ -2400,7 +2400,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Habilidad en borrador"
 
-#: src/pages/shell/shell-main.tsx:238
+#: src/pages/shell/shell-main.tsx:240
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2467,7 +2467,7 @@ msgstr "Correo"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:200
+#: src/pages/shell/voice-pill.tsx:235
 msgid "End voice"
 msgstr "Terminar la voz"
 
@@ -2839,7 +2839,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "Imagen de {sender}"
 
-#: src/pages/shell/shell-main.tsx:241
+#: src/pages/shell/shell-main.tsx:243
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3316,7 +3316,7 @@ msgstr "Muévelas a tu memoria compartida."
 msgid "Move to"
 msgstr "Mover a"
 
-#: src/pages/shell/voice-pill.tsx:177
+#: src/pages/shell/voice-pill.tsx:212
 msgid "Mute microphone"
 msgstr "Silenciar el micrófono"
 
@@ -3529,7 +3529,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "Límite alcanzado"
 
-#: src/pages/shell/shell-main.tsx:263
+#: src/pages/shell/shell-main.tsx:265
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3905,6 +3905,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:217
 #: src/pages/shell/use-voice-line.ts:43
+#: src/pages/shell/voice-pill.tsx:64
 #: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "Reconectar"
@@ -4175,7 +4176,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:168
+#: src/pages/shell/voice-pill.tsx:192
 msgid "Resume"
 msgstr "Reanudar"
 
@@ -4415,6 +4416,10 @@ msgstr "Buscando…"
 
 #: src/components/AskCard.tsx:175
 msgid "Section"
+msgstr ""
+
+#: src/pages/shell/voice-pill.tsx:70
+msgid "See why"
 msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:205
@@ -4786,7 +4791,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Enseñar una tarea"
 
-#: src/pages/shell/shell-main.tsx:360
+#: src/pages/shell/shell-main.tsx:362
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Enseñanza en curso: detén la enseñanza antes de enviar un nuevo mensaje."
 
@@ -4947,6 +4952,7 @@ msgstr "Disparador"
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
 #: src/pages/ProvidersSettings.tsx:390
+#: src/pages/shell/voice-pill.tsx:66
 msgid "Try again"
 msgstr "Intentarlo de nuevo"
 
@@ -5270,7 +5276,7 @@ msgid "Yesterday"
 msgstr "Ayer"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:317
+#: src/pages/Shell.tsx:323
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
@@ -5315,6 +5321,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:329
+#: src/pages/shell/shell-main.tsx:331
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Tu voz y las respuestas de {name} pasan por {company}."

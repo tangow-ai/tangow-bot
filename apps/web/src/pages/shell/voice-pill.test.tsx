@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import type { SpaceBot } from "@tangow/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@lingui/core/macro", () => ({ plural: () => "" }));
 vi.mock("@lingui/react/macro", () => ({
@@ -12,12 +13,14 @@ vi.mock("@lingui/react/macro", () => ({
 }));
 
 import { ThreadHeader } from "./thread-header";
-import { VoiceControls } from "./voice-pill";
+import type { LiveVoice } from "./use-voice";
+import { DetachedVoicePill, VoiceControls } from "./voice-pill";
 
 const voice = {
   bot: undefined,
   detached: false,
   waiting: false,
+  failure: undefined,
   resume: vi.fn(),
   phase: "on" as const,
   microphone: "held" as const,
@@ -87,6 +90,60 @@ it("gives Resume the focus only when the pill had it before the pause", async ()
     </div>,
   );
   expect(document.activeElement).toBe(resume());
+});
+
+describe("away from a voice that could not resume", () => {
+  const onReturn = vi.fn();
+  const onReconnect = vi.fn();
+  const bot = {
+    id: "A",
+    name: "Dan",
+    avatarCharacter: null,
+    status: "idle",
+  } as unknown as SpaceBot;
+  const pill = (change: Partial<LiveVoice>) =>
+    render(
+      <DetachedVoicePill
+        voice={{ ...voice, bot, detached: true, ...change }}
+        onReturn={onReturn}
+        onReconnect={onReconnect}
+        beside={null}
+        dialog={undefined}
+        pillRef={null}
+      />,
+    );
+  const offered = () =>
+    [...container.querySelectorAll<HTMLButtonElement>('[data-slot="button"]')].filter(
+      (button) => button.textContent && !button.disabled,
+    );
+
+  it.each([
+    ["refused", "Reconnect", onReconnect],
+    ["quota", "See why", onReturn],
+    ["blocked", "See why", onReturn],
+    ["noMicrophone", "See why", onReturn],
+    ["unavailable", "Try again", voice.resume],
+  ] as const)("offers one thing to do when it is %s", async (failure, label, action) => {
+    for (const other of [onReturn, onReconnect, voice.resume]) other.mockClear();
+    await pill({ phase: "paused", failure });
+    expect(offered().map((button) => button.textContent)).toEqual([label]);
+    act(() => offered()[0]!.click());
+    for (const each of [onReturn, onReconnect, voice.resume])
+      expect(each).toHaveBeenCalledTimes(each === action ? 1 : 0);
+  });
+
+  it("gives the link only a focus the pill had, then back to Resume once dismissed", async () => {
+    await pill({});
+    act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    await pill({ phase: "paused", failure: "refused" });
+    expect(document.activeElement).toBe(document.body);
+    await pill({});
+    act(() => container.querySelector<HTMLElement>('[aria-label="Mute microphone"]')!.focus());
+    await pill({ phase: "paused", failure: "refused" });
+    expect(document.activeElement?.textContent).toBe("Reconnect");
+    await pill({ phase: "paused" });
+    expect(document.activeElement?.textContent).toBe("Resume");
+  });
 });
 
 it("ends a paused voice, but does not resume it, while a skill is taught", async () => {
