@@ -327,7 +327,7 @@ msgstr "{name} 失败"
 msgid "{name} finished"
 msgstr "{name} 已完成"
 
-#: src/pages/shell/voice-pill.tsx:111
+#: src/pages/shell/voice-pill.tsx:104
 msgid "{name} is waiting for you"
 msgstr "{name}正在等你"
 
@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · 已暂停"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:252
-#: src/pages/shell/transcript.tsx:473
+#: src/pages/shell/transcript.tsx:476
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 正在工作"
 
@@ -755,7 +755,7 @@ msgid "Archiving…"
 msgstr ""
 
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
-#: src/pages/shell/use-thread-send.ts:294
+#: src/pages/shell/use-thread-send.ts:298
 msgid "Argh, your message didn't send"
 msgstr "哎呀，这条消息没发出去"
 
@@ -986,7 +986,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "默认情况下 Bot 会直接执行。只有当你想先审核某类操作时，才添加例外。"
 
-#: src/pages/shell/transcript.tsx:474
+#: src/pages/shell/transcript.tsx:477
 msgid "Bots are working"
 msgstr "Bot 正在工作"
 
@@ -1863,7 +1863,7 @@ msgstr "无法更新电脑"
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:114
+#: src/pages/shell/use-thread-send.ts:117
 msgid "Could not update reaction"
 msgstr "无法更新反应"
 
@@ -2306,7 +2306,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "技能草稿"
 
-#: src/pages/shell/shell-main.tsx:196
+#: src/pages/shell/shell-main.tsx:199
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2372,7 +2372,7 @@ msgstr "邮箱"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:207
+#: src/pages/shell/voice-pill.tsx:200
 msgid "End voice"
 msgstr "结束语音"
 
@@ -2489,8 +2489,8 @@ msgstr "{when}失败"
 
 #: src/pages/bot-page/BotActivity.tsx:462
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
-#: src/pages/shell/use-thread-send.ts:326
-#: src/pages/shell/use-thread-send.ts:345
+#: src/pages/shell/use-thread-send.ts:331
+#: src/pages/shell/use-thread-send.ts:350
 msgid "Failed to stop"
 msgstr "停止失败"
 
@@ -2724,7 +2724,7 @@ msgstr "第 {n} 张，共 {total} 张，来自 {sender}"
 msgid "Image, from {sender}"
 msgstr "图片，来自 {sender}"
 
-#: src/pages/shell/shell-main.tsx:199
+#: src/pages/shell/shell-main.tsx:202
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2916,7 +2916,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:519
+#: src/pages/shell/transcript.tsx:522
 msgid "Load earlier messages"
 msgstr "加载更早的消息"
 
@@ -2945,7 +2945,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:519
+#: src/pages/shell/transcript.tsx:522
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -3188,7 +3188,7 @@ msgstr "把它们移到共享记忆。"
 msgid "Move to"
 msgstr "移动到"
 
-#: src/pages/shell/voice-pill.tsx:184
+#: src/pages/shell/voice-pill.tsx:177
 msgid "Mute microphone"
 msgstr "将麦克风静音"
 
@@ -3392,7 +3392,7 @@ msgstr "无触发器"
 msgid "No usage in this period."
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:221
+#: src/pages/shell/shell-main.tsx:224
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -4032,7 +4032,7 @@ msgstr ""
 msgid "Result"
 msgstr "结果"
 
-#: src/pages/shell/voice-pill.tsx:175
+#: src/pages/shell/voice-pill.tsx:168
 msgid "Resume"
 msgstr "继续"
 
@@ -4631,7 +4631,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "示范任务"
 
-#: src/pages/shell/shell-main.tsx:315
+#: src/pages/shell/shell-main.tsx:319
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "正在示范，发送新消息前请先停止示范。"
 
@@ -4834,7 +4834,7 @@ msgid "Unpin"
 msgstr "取消置顶"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:198
+#: src/pages/shell/use-thread-send.ts:201
 msgid "Unsupported file type: {0}"
 msgstr "不支持的文件类型：{0}"
 
@@ -4985,6 +4985,14 @@ msgstr "语音与回复"
 msgid "Voice mode"
 msgstr "语音模式"
 
+#: src/pages/shell/voice-line.ts:8
+msgid "Voice stopped after 2 minutes without speech."
+msgstr "2 分钟无人说话，语音已停止。"
+
+#: src/pages/shell/voice-line.ts:10
+msgid "Voice stopped after 30 minutes."
+msgstr "语音在 30 分钟后已停止。"
+
 #: src/pages/bot-page/BotActivity.tsx:402
 msgid "Waiting"
 msgstr "等待中"
@@ -5101,7 +5109,7 @@ msgid "Yesterday"
 msgstr "昨天"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:296
+#: src/pages/Shell.tsx:299
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:47
 msgid "You"
@@ -5150,6 +5158,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:286
+#: src/pages/shell/shell-main.tsx:289
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "你的语音和 {name} 的回复会经过 {company}。"

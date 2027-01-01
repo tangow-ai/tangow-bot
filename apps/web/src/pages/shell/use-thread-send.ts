@@ -51,6 +51,7 @@ export function useThreadSend({
   thread,
   draft,
   showLatest,
+  onSentToBot,
   flushPendingBrowserNotifications,
 }: {
   roster: Roster;
@@ -60,6 +61,7 @@ export function useThreadSend({
   draft: ComposerDraft;
   /** Leaves a jump's window for the thread's end, and drops a jump still loading. */
   showLatest: () => void;
+  onSentToBot: (botId: string) => void;
   flushPendingBrowserNotifications: () => void;
 }) {
   const { t } = useLingui();
@@ -250,6 +252,7 @@ export function useThreadSend({
               { signal: sendDeadline() },
             )
             .catch(unlessArrived(attempt));
+          onSentToBot(botTarget);
           const { runId, taskId } = sent;
           // A bot's own thread always answers with a run; only a group message may have none.
           if (activeBotId.current === botTarget && runId && taskId) {
@@ -303,6 +306,7 @@ export function useThreadSend({
       attemptFor,
       cancelRewind,
       flushPendingBrowserNotifications,
+      onSentToBot,
       pendingAttachments,
       rewindArtifacts,
       sending,

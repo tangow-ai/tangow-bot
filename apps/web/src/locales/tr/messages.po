@@ -327,7 +327,7 @@ msgstr "{name} başarısız oldu"
 msgid "{name} finished"
 msgstr "{name} çalışmasını tamamladı"
 
-#: src/pages/shell/voice-pill.tsx:111
+#: src/pages/shell/voice-pill.tsx:104
 msgid "{name} is waiting for you"
 msgstr "{name} sizi bekliyor"
 
@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · duraklatıldı"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:252
-#: src/pages/shell/transcript.tsx:473
+#: src/pages/shell/transcript.tsx:476
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} çalışıyor"
 
@@ -755,7 +755,7 @@ msgid "Archiving…"
 msgstr ""
 
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
-#: src/pages/shell/use-thread-send.ts:294
+#: src/pages/shell/use-thread-send.ts:298
 msgid "Argh, your message didn't send"
 msgstr "Tüh, mesajın gitmedi"
 
@@ -986,7 +986,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Botlar varsayılan olarak sormadan hareket eder. Yalnızca belirli bir işlem türünü önce incelemek istediğinde istisna ekle."
 
-#: src/pages/shell/transcript.tsx:474
+#: src/pages/shell/transcript.tsx:477
 msgid "Bots are working"
 msgstr "Botlar çalışıyor"
 
@@ -1863,7 +1863,7 @@ msgstr "Bilgisayar güncellenemedi"
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:114
+#: src/pages/shell/use-thread-send.ts:117
 msgid "Could not update reaction"
 msgstr "Tepki güncellenemedi"
 
@@ -2306,7 +2306,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Taslak beceri"
 
-#: src/pages/shell/shell-main.tsx:196
+#: src/pages/shell/shell-main.tsx:199
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2372,7 +2372,7 @@ msgstr "E-posta"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:207
+#: src/pages/shell/voice-pill.tsx:200
 msgid "End voice"
 msgstr "Sesi sonlandır"
 
@@ -2489,8 +2489,8 @@ msgstr "{when} başarısız oldu"
 
 #: src/pages/bot-page/BotActivity.tsx:462
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
-#: src/pages/shell/use-thread-send.ts:326
-#: src/pages/shell/use-thread-send.ts:345
+#: src/pages/shell/use-thread-send.ts:331
+#: src/pages/shell/use-thread-send.ts:350
 msgid "Failed to stop"
 msgstr "Durdurulamadı"
 
@@ -2724,7 +2724,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender} tarafından gönderilen görsel"
 
-#: src/pages/shell/shell-main.tsx:199
+#: src/pages/shell/shell-main.tsx:202
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2916,7 +2916,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:519
+#: src/pages/shell/transcript.tsx:522
 msgid "Load earlier messages"
 msgstr "Önceki mesajları yükle"
 
@@ -2945,7 +2945,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:519
+#: src/pages/shell/transcript.tsx:522
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
@@ -3188,7 +3188,7 @@ msgstr "Bunları ortak hafızana taşı."
 msgid "Move to"
 msgstr "Taşı"
 
-#: src/pages/shell/voice-pill.tsx:184
+#: src/pages/shell/voice-pill.tsx:177
 msgid "Mute microphone"
 msgstr "Mikrofonu sessize al"
 
@@ -3392,7 +3392,7 @@ msgstr "Tetikleyici yok"
 msgid "No usage in this period."
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:221
+#: src/pages/shell/shell-main.tsx:224
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -4032,7 +4032,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:175
+#: src/pages/shell/voice-pill.tsx:168
 msgid "Resume"
 msgstr "Devam et"
 
@@ -4631,7 +4631,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Görev öğret"
 
-#: src/pages/shell/shell-main.tsx:315
+#: src/pages/shell/shell-main.tsx:319
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Öğretme sürüyor. Yeni mesaj göndermeden önce öğretmeyi durdur."
 
@@ -4834,7 +4834,7 @@ msgid "Unpin"
 msgstr "Sabitlemeyi kaldır"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:198
+#: src/pages/shell/use-thread-send.ts:201
 msgid "Unsupported file type: {0}"
 msgstr "Desteklenmeyen dosya türü: {0}"
 
@@ -4985,6 +4985,14 @@ msgstr "Ses ve yanıtlar"
 msgid "Voice mode"
 msgstr "Ses modu"
 
+#: src/pages/shell/voice-line.ts:8
+msgid "Voice stopped after 2 minutes without speech."
+msgstr "Ses, 2 dakika konuşma olmayınca durdu."
+
+#: src/pages/shell/voice-line.ts:10
+msgid "Voice stopped after 30 minutes."
+msgstr "Ses 30 dakika sonra durdu."
+
 #: src/pages/bot-page/BotActivity.tsx:402
 msgid "Waiting"
 msgstr "Bekliyor"
@@ -5101,7 +5109,7 @@ msgid "Yesterday"
 msgstr "Dün"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:296
+#: src/pages/Shell.tsx:299
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:47
 msgid "You"
@@ -5150,6 +5158,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:286
+#: src/pages/shell/shell-main.tsx:289
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Sesiniz ve {name} yanıtları {company} üzerinden geçer."

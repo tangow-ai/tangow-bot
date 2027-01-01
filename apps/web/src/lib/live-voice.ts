@@ -6,7 +6,10 @@ import { rpc } from "./rpc";
 const ICE_GATHERING_LIMIT_MS = 1_000;
 const BAR_BINS = [4, 2, 1, 3, 5];
 
+export type LiveVoiceStop = "idle" | "limit";
+
 type LiveVoiceEnd =
+  | { reason: LiveVoiceStop }
   | {
       reason: "lost";
       /** Why the server could not open the voice. Missing when it opened, or when nobody knows. */
@@ -93,7 +96,9 @@ export function openLiveVoice({
       // Only the bars need it: the voice goes on with them at rest.
     }
     setMicrophone(microphoneOpen);
-    deadline = startLiveVoiceDeadline(lost);
+    deadline = startLiveVoiceDeadline((cause) =>
+      end({ reason: cause === "limit" ? "limit" : "lost" }),
+    );
     for (const track of stream.getTracks()) {
       track.addEventListener("ended", lost);
       peer.addTrack(track, stream);
@@ -107,7 +112,12 @@ export function openLiveVoice({
       { botId, sdpOffer },
       { signal, context: { spaceId } },
     )) {
-      if (event.type === "ended") return end({ reason: "lost", cause: event.cause });
+      if (event.type === "ended") {
+        const { reason, cause } = event;
+        return end(
+          reason === "idle" || reason === "limit" ? { reason } : { reason: "lost", cause },
+        );
+      }
       deadline.heartbeat();
       if (event.type === "relay") relay?.send(event.message);
       if (event.type !== "ready") continue;

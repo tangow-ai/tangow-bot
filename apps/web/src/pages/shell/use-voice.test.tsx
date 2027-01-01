@@ -584,18 +584,21 @@ describe("voice mode", () => {
     expect(live.close).toHaveBeenCalled();
   });
 
-  it("makes the offer the provider needs, even after it changed elsewhere", async () => {
-    await show();
-    const { opened } = await start();
-    expect(opened.relays).toBeFalsy();
-    status.mockResolvedValueOnce({ live: true, relay: true });
-    await act(async () => opened.onEnd({ reason: "lost" }));
-    const resumed = await start();
-    expect(resumed.opened.relays).toBe(true);
-    status.mockRejectedValueOnce(new Error("offline"));
-    await act(async () => resumed.opened.onEnd({ reason: "lost" }));
-    expect((await start()).opened.relays).toBe(true);
-  });
+  it.each(["lost", "idle"] as const)(
+    "makes the offer the provider needs, even after it changed elsewhere (%s)",
+    async (reason) => {
+      await show();
+      const { opened } = await start();
+      expect(opened.relays).toBeFalsy();
+      status.mockResolvedValueOnce({ live: true, relay: true });
+      await act(async () => opened.onEnd({ reason }));
+      const resumed = await start();
+      expect(resumed.opened.relays).toBe(true);
+      status.mockRejectedValueOnce(new Error("offline"));
+      await act(async () => resumed.opened.onEnd({ reason: "lost" }));
+      expect((await start()).opened.relays).toBe(true);
+    },
+  );
 
   it("keeps a newer status when the one read after a loss arrives late", async () => {
     await show();
@@ -613,11 +616,66 @@ describe("voice mode", () => {
     expect(voice.voiceStatus).toEqual({ live: true, relay: true });
   });
 
+  describe("once it stopped by itself", () => {
+    const line = { botId: "A", end: "idle", here: true };
+    async function stopByItself() {
+      await show();
+      const { opened } = await start();
+      await act(async () => opened.onReady());
+      await act(async () => opened.onEnd({ reason: "idle" }));
+      expect(voice.live?.phase).toBe("paused");
+      expect(voice.line).toEqual(line);
+    }
+
+    it.each([
+      ["another bot", { active: { ...OWN, id: "B" } }],
+      ["a group", { inGroup: true }],
+    ])("keeps its line out of %s, and shows it again on return", async (_where, change) => {
+      await stopByItself();
+      await show(change);
+      expect(voice.line).toEqual({ ...line, here: false });
+      await show({ active: OWN, inGroup: false });
+      expect(voice.line).toEqual(line);
+    });
+
+    it("says so from another conversation when it stops there", async () => {
+      await show();
+      const { opened } = await start();
+      await show({ active: { ...OWN, id: "B" } });
+      await act(async () => opened.onEnd({ reason: "limit" }));
+      expect(voice.line).toEqual({ botId: "A", end: "limit", here: false });
+    });
+
+    it("drops its line when the voice opens again, and a silent end brings none", async () => {
+      await stopByItself();
+      await act(async () => voice.live?.resume());
+      expect(voice.line).toBeNull();
+      await act(async () => live.open.mock.lastCall?.[0].onEnd({ reason: "lost" }));
+      expect(voice.line).toBeNull();
+    });
+
+    it("drops its line on a message to its bot, not to another", async () => {
+      await stopByItself();
+      await act(async () => voice.messageSent("B"));
+      expect(voice.line).toEqual(line);
+      await act(async () => voice.messageSent("A"));
+      expect(voice.line).toBeNull();
+      expect(voice.live?.phase).toBe("paused");
+    });
+
+    it("keeps its line when the person closes the pill", async () => {
+      await stopByItself();
+      await act(async () => voice.live?.end());
+      expect(voice.line).toEqual(line);
+    });
+  });
+
   it("pauses when the session is lost, with nothing to explain", async () => {
     await show();
     const { opened, onRefused } = await start();
     await act(async () => opened.onEnd({ reason: "lost" }));
     expect(voice.live?.phase).toBe("paused");
+    expect(voice.line).toBeNull();
     expect(onRefused).not.toHaveBeenCalled();
   });
 

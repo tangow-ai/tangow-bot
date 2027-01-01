@@ -6,7 +6,7 @@ export const LIVE_VOICE_MAX_DURATION_MS = 30 * 60_000;
 /** The largest body of one `voice.relay` call. */
 export const LIVE_VOICE_RELAY_MAX_BYTES = 64 * 1024;
 
-export function startLiveVoiceDeadline(disconnect: () => void) {
+export function startLiveVoiceDeadline(disconnect: (cause: "limit" | "noSignal") => void) {
   const startedAt = performance.now();
   const limit = startedAt + LIVE_VOICE_MAX_DURATION_MS;
   let expiresAt = startedAt + LIVE_VOICE_SIGNAL_TIMEOUT_MS;
@@ -22,7 +22,7 @@ export function startLiveVoiceDeadline(disconnect: () => void) {
 
   function expire() {
     cancel();
-    disconnect();
+    disconnect(expiresAt === limit ? "limit" : "noSignal");
   }
 
   function heartbeat() {
