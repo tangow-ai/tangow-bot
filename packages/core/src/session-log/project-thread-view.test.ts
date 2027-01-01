@@ -383,6 +383,16 @@ describe("projectThreadView cards", () => {
     expect(view.open.map((card) => card.runId)).toEqual(["run_mine", "run_theirs"]);
   });
 
+  it("closes the card of a routine run that ended before its answer", () => {
+    const usage = { inputTokens: 0, outputTokens: 0 };
+    const chain = linkEntries("rtn", [
+      { ...run, type: "assistant.ask", payload: { block: { kind: "ask", text: "Which day?" } } },
+      { ...run, type: "routine.finished", payload: { status: "cancelled", usage, result: "" } },
+    ]);
+    expect(projectThreadView(chain.slice(0, 1)).open).toHaveLength(1);
+    expect(projectThreadView(chain).open).toEqual([]);
+  });
+
   it("shows a multi-question card's answers given in the card", () => {
     const ask = {
       kind: "ask",
