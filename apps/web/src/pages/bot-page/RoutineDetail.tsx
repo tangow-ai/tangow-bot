@@ -11,6 +11,7 @@ import {
   useFieldSave,
 } from "@tangow/ui-web";
 import { useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { DeleteItemDialog } from "../shell/dialogs";
 import { BotActivity } from "./BotActivity";
 import type { BotPageContext, Confirm } from "./page-kit";
@@ -85,7 +86,7 @@ export function RoutineDetail({
       await commands.updateRoutine(bot.id, routine.id, patch);
       return null;
     } catch (error) {
-      return error instanceof Error && error.message ? error.message : t`Could not save`;
+      return failureText(error, t`Could not save`);
     }
   };
 
@@ -96,9 +97,7 @@ export function RoutineDetail({
       await commands.testRun(bot.id, routine.id);
       setTestRuns((count) => count + 1);
     } catch (error) {
-      setRunError(
-        error instanceof Error && error.message ? error.message : t`Could not run routine`,
-      );
+      setRunError(failureText(error, t`Could not run routine`));
     } finally {
       setRunning(false);
     }

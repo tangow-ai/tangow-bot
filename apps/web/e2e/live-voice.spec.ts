@@ -45,6 +45,18 @@ async function signUpWithVoice(page: Page) {
   await page.reload();
 }
 
+/** Holds the next voice while it opens, until the returned function is called. */
+async function holdOpening(page: Page) {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/rpc/voice/live", (route) => answered.then(() => route.continue()), {
+    times: 1,
+  });
+  return answer;
+}
+
 async function expectRoomAround(page: Page) {
   const box = (await page.getByTestId("voice-pill").boundingBox())!;
   const back = (await page.getByRole("link", { name: "Back" }).boundingBox())!;
@@ -102,20 +114,24 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await captureBothThemes(page, testInfo, "voice-disc");
   const resting = await avatar.boundingBox();
 
-  let answer = () => {};
-  const answered = new Promise<void>((resolve) => {
-    answer = resolve;
-  });
-  await page.route("**/rpc/voice/live", (route) => answered.then(() => route.continue()), {
-    times: 1,
-  });
+  const answer = await holdOpening(page);
   await disc.click();
   await expect(end).toBeVisible();
-  await expect(bars).toBeHidden();
+  await expect(bars).toHaveCount(0);
+  await expect(mute).toHaveCount(0);
+  await expect(end).not.toBeFocused();
+  const light = page.getByTestId("voice-light");
+  await expect(light).toBeVisible();
+  await captureBothThemes(page, testInfo, "voice-opening");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "voice-opening-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
   answer();
   await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
   await expect.poll(() => botIsHeard(page)).toBe(true);
   await expect(bars).toBeVisible();
+  await expect(mute).toBeFocused();
+  await expect(light).toHaveCount(0);
   expect(await tallestBarInASecond()).toBeGreaterThan(4);
   await hear(page, "voice");
   await expect.poll(tallestBarInASecond).toBe(20);
@@ -194,9 +210,14 @@ test("voice mode pauses when it ends on its own, and resumes", async ({ page }, 
   await expect(page.getByTestId("voice-bars")).toHaveCount(0);
   await expect(disc).toHaveCount(0);
   await captureBothThemes(page, testInfo, "voice-paused");
+  const paused = await pill.boundingBox();
+  const answer = await holdOpening(page);
   await resume.click();
-  await expect.poll(() => liveVoice(page)).toEqual(listening);
   await expect(mute).toBeFocused();
+  expect(await pill.boundingBox()).toEqual(paused);
+  answer();
+  await expect.poll(() => liveVoice(page)).toEqual(listening);
+  expect(await pill.boundingBox()).toEqual(paused);
 
   await replaceLiveVoice(page, chief!.id);
   await expect(resume).toBeVisible();
@@ -210,6 +231,7 @@ test("voice mode pauses when it ends on its own, and resumes", async ({ page }, 
   await expect.poll(() => liveVoice(page)).toEqual(listening);
   await replaceLiveVoice(page, chief!.id);
   await expect(resume).toBeVisible();
+  await restingPill(page);
   await expectRoomAround(page);
   expect(await resume.evaluate((button) => button.scrollWidth > button.clientWidth)).toBe(false);
   const capsule = (await resume.boundingBox())!;
@@ -960,7 +982,11 @@ const restingPill = (page: Page) =>
     for (let still = 0; still < 10; still++) {
       await new Promise(requestAnimationFrame);
       const pill = document.querySelector('[data-testid="voice-pill"]');
-      if (!pill || pill.getAnimations().length) still = 0;
+      // The fade of a cut name follows its scroll, and never ends.
+      const moving = pill
+        ?.getAnimations({ subtree: true })
+        .some(({ timeline }) => timeline === document.timeline);
+      if (!pill || moving) still = 0;
     }
   });
 
@@ -978,10 +1004,36 @@ function expectTravel(frames: Frame[], where: string) {
   expect(Math.max(...gone), `${where}: past its place`).toBeLessThan(1.02);
 }
 
-async function endVoice(page: Page) {
-  await restingPill(page);
-  return page.getByTestId("voice-pill").evaluate(async (pill) => {
+/** The pill grows to its open width, whatever happens meanwhile. */
+function expectOpening(frames: Frame[], where: string) {
+  const widths = frames.map(({ width }) => width);
+  const grown = widths.at(-1)! - widths[0]!;
+  const steps = widths.slice(1).map((width, index) => width - widths[index]!);
+  expect(grown, where).toBeGreaterThan(80);
+  expect(Math.min(...steps), `${where}: it never shrinks`).toBeGreaterThan(-1);
+  expect(Math.max(...steps), `${where}: the longest step`).toBeLessThan(grown / 4);
+}
+
+/** Presses `target` from within the page, on the frame where the pill is partly open. */
+const pressWhileOpening = (target: Locator) =>
+  target.evaluate(async (element: HTMLElement) => {
+    const width = () =>
+      document.querySelector('[data-testid="voice-pill"]')!.getBoundingClientRect().width;
+    const closed = width();
+    while (width() < closed + 20) await new Promise(requestAnimationFrame);
+    element.click();
+  });
+
+async function endVoice(page: Page, whileOpening?: () => void) {
+  if (!whileOpening) await restingPill(page);
+  const ending = page.getByTestId("voice-pill").evaluate(async (pill, opens) => {
+    const closed = pill.getBoundingClientRect().width;
+    while (opens && pill.getBoundingClientRect().width < closed + 20) {
+      await new Promise(requestAnimationFrame);
+    }
     const from = pill.getBoundingClientRect();
+    const title = pill.firstElementChild!.getBoundingClientRect().width;
+    let titleMoved = 0;
     const cross = pill.querySelector<HTMLElement>('[aria-label="End voice"]')!;
     const face = pill.querySelector("button > *")!.getBoundingClientRect();
     const at = cross.getBoundingClientRect();
@@ -1012,6 +1064,8 @@ async function endVoice(page: Page) {
         .map(Number.parseFloat);
       const width = box.width - Math.max(0, right) - Math.max(0, left);
       widths.push(width);
+      const drawn = copy.firstElementChild!.getBoundingClientRect().width;
+      titleMoved = Math.max(titleMoved, Math.abs(drawn - title));
       if (room() === kept) narrowestWithRoom = Math.min(narrowestWithRoom, width);
       for (const button of copy.querySelectorAll("button")) button.focus();
       const under = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
@@ -1026,13 +1080,17 @@ async function endVoice(page: Page) {
       listens,
       narrowestWithRoom,
       roomLeft,
+      titleMoved,
     };
-  });
+  }, Boolean(whileOpening));
+  whileOpening?.();
+  return ending;
 }
 
 test("the pill travels between its places, closes as the voice ends, only jumps with reduced motion, and a pause moves nothing", async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   await signUpWithVoice(page);
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
   await createNamedBot(page, "Ana");
@@ -1040,11 +1098,31 @@ test("the pill travels between its places, closes as the voice ends, only jumps 
   const pill = page.getByTestId("voice-pill");
   const resume = pill.getByRole("button", { name: "Resume" });
   const end = pill.getByRole("button", { name: "End voice" });
-  await page.getByTestId("open-voice").click();
-  await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
   const slow = await page.context().newCDPSession(page);
   await slow.send("Animation.enable");
   await slow.send("Animation.setPlaybackRate", { playbackRate: 0.25 });
+
+  const startHeld = async () => {
+    const answer = await holdOpening(page);
+    await page.getByTestId("open-voice").click();
+    await restingPill(page);
+    return answer;
+  };
+  const answerCut = await startHeld();
+  const cut = await endVoice(page, answerCut);
+  expect(cut.widths[0], "ending as it opens").toBeCloseTo(cut.from, 0);
+  expect(Math.max(...cut.widths), "ending as it opens").toBeLessThan(cut.from + 1);
+  expect(cut.titleMoved, "ending as it opens").toBeLessThan(1);
+  const answerLeft = await startHeld();
+  const left = await pillFrames(page, async () => {
+    const other = page.locator("aside").first().getByRole("button", { name: "Ana" }).first();
+    const leaving = pressWhileOpening(other);
+    answerLeft();
+    await leaving;
+  });
+  expectOpening(left, "leaving as it opens");
+  expectTravel(left, "leaving as it opens");
+  await pill.getByRole("button", { name: chief!.name }).click();
 
   const leave = async () => {
     if (page.viewportSize()!.width < 768) await page.getByRole("link", { name: "Back" }).click();
@@ -1141,7 +1219,13 @@ test("the pill travels between its places, closes as the voice ends, only jumps 
     await expect(resume).toBeVisible();
     expect([await pill.boundingBox(), await end.boundingBox()]).toEqual(listening);
     if (width === 390) break;
+    const light = page.getByTestId("voice-light");
+    await expect(light).toHaveCount(0);
+    const answer = await holdOpening(page);
     await resume.click();
+    await expect(pill.getByRole("button", { name: "Mute microphone" })).toBeVisible();
+    expect(await light.count(), "resumed from another page").toBe(0);
+    answer();
     await expect(page.getByTestId("voice-bars")).toBeVisible();
   }
   await home();

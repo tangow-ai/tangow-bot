@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 import { AgentSkills } from "./KnowledgeSection";
 
@@ -26,14 +27,14 @@ export function SkillsOverlay({
 
   useEffect(() => {
     void loadCatalog().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : t`Could not load skills`),
+      setError(failureText(err, t`Could not load skills`)),
     );
   }, [botId]);
 
   function afterMutation() {
     onSkillsChanged?.();
     void loadCatalog().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : t`Could not load skills`),
+      setError(failureText(err, t`Could not load skills`)),
     );
   }
 

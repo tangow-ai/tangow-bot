@@ -106,6 +106,31 @@ export const narrowBackgroundFade = 22;
 /** Widths below this take the `narrow` ambient (Tailwind's `md`). */
 export const narrowMaxWidth = 767;
 
+/**
+ * The light on the window's edges while a voice opens: one pale tint per clay, from its own hue
+ * (red leans to peach, so it never reads as an alarm). It is blended over the whole app, so that it
+ * tints what is pale and leaves ink as it is in light, and only adds light in dark.
+ */
+export const voiceLight = {
+  tint: {
+    ball: { light: "rgba(245, 202, 183, 0.88)", dark: "rgba(164, 115, 93, 0.53)" },
+    capsule: { light: "rgba(186, 195, 255, 0.88)", dark: "rgba(121, 127, 214, 0.53)" },
+    block: { light: "rgba(146, 221, 174, 0.88)", dark: "rgba(53, 160, 103, 0.53)" },
+  },
+  blend: { light: "multiply", dark: "screen" },
+  /** How far it reaches inwards, in px, and at phone width. */
+  reach: 50,
+  reachNarrow: 32,
+  /** Opacity of the frame that stays lit, of the light that sweeps down, and of the still frame under reduced motion. */
+  frame: 0.32,
+  sweep: 0.69,
+  still: 0.58,
+} as const satisfies {
+  tint: Record<string, PerAppearance>;
+  blend: PerAppearance;
+  [key: string]: unknown;
+};
+
 /** The scroll edge's backdrop blur under the header, in px. */
 export const scrollEdgeBlur = 20;
 

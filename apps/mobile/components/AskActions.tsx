@@ -6,6 +6,7 @@ import { Alert, Pressable, Text, View } from "react-native";
 import Animated, { withTiming } from "react-native-reanimated";
 import { askActionLabel } from "../lib/ask-action-label";
 import { CHAT_MOTION, useChatReducedMotion, usePressScaleStyle } from "../lib/chat-motion";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
@@ -150,10 +151,7 @@ export function AskActions({
     try {
       await onAnswer(answer);
     } catch (error) {
-      Alert.alert(
-        t("Could not submit answer"),
-        error instanceof Error ? error.message : t("Please try again."),
-      );
+      Alert.alert(t("Could not submit answer"), failureText(error, t("Please try again.")));
     } finally {
       setPendingAction(null);
     }

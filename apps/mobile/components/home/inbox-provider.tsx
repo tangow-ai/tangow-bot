@@ -29,6 +29,7 @@ import {
 } from "../../lib/api";
 import { subscribeBotSaved, withSavedAvatar } from "../../lib/bot-page-state";
 import { syncDeviceContext } from "../../lib/device-context";
+import { failureText } from "../../lib/failure-text";
 import { useI18n } from "../../lib/i18n";
 import { startInboxPoll } from "../../lib/inbox-poll";
 import type { InboxSpace } from "../../lib/inbox-spaces";
@@ -45,7 +46,7 @@ import { syncAppBadge } from "../../lib/live-notifications";
 import { followOnboarding } from "../../lib/primary-onboarding";
 import { refreshProfilePhoto } from "../../lib/profile-photo";
 import { registerPushToken } from "../../lib/push";
-import { serverMessage } from "../../lib/server-error";
+import { explainedError, serverMessage } from "../../lib/server-error";
 
 /** What Organize shows for a space: its sections, the section of each chat, Direct messages' place. */
 export type OrganizedSpace = {
@@ -243,10 +244,10 @@ function useInboxState() {
         spaceActionRef.current.recoveryId === spaceId
           ? await retryInboxSpaceFallback(spaceId, refresh)
           : await selectInboxSpace(spaceId, refresh);
-      if (!selected) throw new Error(t("Could not switch spaces"));
+      if (!selected) throw explainedError(t("Could not switch spaces"));
       return true;
     } catch (err) {
-      const message = serverMessage(err) || t("Could not switch spaces");
+      const message = failureText(err, t("Could not switch spaces"));
       setError(message);
       Alert.alert(message, t("Try again."));
       return false;
@@ -279,10 +280,7 @@ function useInboxState() {
         setUnreachable(null);
       }
     } catch (err) {
-      Alert.alert(
-        t("Could not delete space"),
-        err instanceof Error ? err.message : t("Try again."),
-      );
+      Alert.alert(t("Could not delete space"), failureText(err, t("Try again.")));
     } finally {
       spaceActionRef.current.busy = false;
       setSpaceBusy(false);

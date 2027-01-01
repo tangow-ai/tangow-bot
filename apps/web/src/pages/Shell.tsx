@@ -50,6 +50,7 @@ import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
 import { useVoiceLine } from "./shell/use-voice-line";
+import { VoiceLight } from "./shell/voice-light";
 import { DetachedVoicePill } from "./shell/voice-pill";
 import { VoicePillTravel } from "./shell/voice-pill-travel";
 import { OpenHomeWidget } from "./shell/widget-block";
@@ -548,6 +549,10 @@ export function ShellPage() {
                     ? "dialog"
                     : `page ${besidePill}`
           }
+        />
+        <VoiceLight
+          phase={voice.live && !voice.live.detached ? voice.live.phase : null}
+          character={voice.live?.bot?.avatarCharacter}
         />
       </div>
 

@@ -10,9 +10,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDebugMode } from "../../lib/debug-mode";
 import { desktopBridge } from "../../lib/desktop";
+import { failureText } from "../../lib/failure-text";
 import { hasRenderableBlock } from "../../lib/message-blocks";
 import { rpc, setWindowSpace } from "../../lib/rpc";
-import { sendFailureText } from "../../lib/send-failure";
 import type { ThreadState } from "../../lib/thread-events";
 import {
   activeThreadRuns,
@@ -194,7 +194,7 @@ export function useQuickBarThread() {
         void refresh().catch(() => undefined);
         return true;
       } catch (error) {
-        setSendError(sendFailureText(error, t`Argh, your message didn't send`));
+        setSendError(failureText(error, t`Argh, your message didn't send`));
         return false;
       } finally {
         setSending(false);
@@ -209,7 +209,7 @@ export function useQuickBarThread() {
     try {
       await rpc.threads.stop({ botId });
     } catch (error) {
-      setSendError(error instanceof Error ? error.message : t`Failed to stop`);
+      setSendError(failureText(error, t`Failed to stop`));
       return;
     }
     // Stop has no terminal event: the run's state clears here, before the refresh.

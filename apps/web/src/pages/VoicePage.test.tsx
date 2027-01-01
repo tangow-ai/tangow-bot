@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ORPCError } from "@orpc/client";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -209,7 +210,9 @@ it("says why the server refused a choice, and shows what is still connected", as
   const { container, row, chosen } = await show("voice-live", {
     status: onLive("openai"),
   });
-  rpc.voice.setLive.mockRejectedValue(new Error("Connect a voice provider first."));
+  rpc.voice.setLive.mockRejectedValue(
+    new ORPCError("BAD_REQUEST", { message: "Connect a voice provider first." }),
+  );
   rpc.voice.status.mockResolvedValue({
     liveProvider: "openai",
     liveConnections: { openai: "connected" },
@@ -333,9 +336,7 @@ it("saves nothing for a service without a voice, and says so", async () => {
   rpc.voice.voices.mockResolvedValue([]);
   await act(async () => row("Cartesia").click());
   expect(rpc.voice.setVoice).not.toHaveBeenCalled();
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-    "Could not load voice settings",
-  );
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe("Could not save");
   expect(chosen()).toEqual(["OpenAI"]);
 });
 

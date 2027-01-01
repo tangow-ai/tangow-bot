@@ -3,9 +3,9 @@ import { useState } from "react";
 import { Alert, StyleSheet, TextInput } from "react-native";
 import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
+import { failureText } from "../../lib/failure-text";
 import { useI18n } from "../../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../../lib/native";
-import { serverMessage } from "../../lib/server-error";
 import { nativeTextStyle } from "../../lib/typography";
 import { Group, LoadFailed, LoadingRows, QuietLine, Row, useFocusedRead } from "./kit";
 
@@ -44,7 +44,7 @@ export function ScratchpadGroup({
         current.kind === "ready" ? { kind: "ready", value: next(current.value) } : current,
       );
     } catch (error) {
-      Alert.alert(serverMessage(error) || t("Could not save"));
+      Alert.alert(failureText(error, t("Could not save")));
     } finally {
       setBusy(false);
     }

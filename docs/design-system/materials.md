@@ -72,6 +72,32 @@ bottom 22%, since Safari paints its toolbar in that colour. Don't: darken the
 dark gradients further (their steps are already near the edge of perception),
 or reuse the desktop values on iPhone.
 
+## The light of an opening voice
+
+While a voice opens in its own conversation, a pale light lies on the window's
+edges: a frame that stays lit at 32%, and a wider light at 69% that goes down both
+sides, one starting every `sweep`. When the voice is on, the light goes back up
+from where it is, closes on the pill and fills it for a moment. Anything else
+puts it out in `stepOut`: an error, the cross, another page or a dialog. It never
+shows for a voice that opens away from its conversation.
+
+| Clay | Light | Dark |
+| --- | --- | --- |
+| `ball` | `rgba(245, 202, 183, 0.88)` | `rgba(164, 115, 93, 0.53)` |
+| `capsule` | `rgba(186, 195, 255, 0.88)` | `rgba(121, 127, 214, 0.53)` |
+| `block` | `rgba(146, 221, 174, 0.88)` | `rgba(53, 160, 103, 0.53)` |
+
+It is the one colour that lies over the whole app, above the glass: `multiply` in
+light, which tints what is pale and leaves ink as it is, and `screen` in dark,
+which only adds light. It takes no press and assistive tech never meets it. It
+fades over about 130 px from the edge, 83 at phone width. Under reduced motion it
+is the frame alone, still, at 58%. Under Reduce Transparency it stays, like the
+ambient light: it is light, not a surface that something shows through.
+
+Values: `voiceLight` in `packages/ui-tokens/src/materials.ts`; classes:
+`rk-voice-light*`; component: `VoiceLight`. Don't: use a red, mix two hues, or let
+it reach the messages.
+
 ## Scroll edge
 
 Content passing under the header fades out instead of meeting a band.
@@ -128,7 +154,10 @@ passing under it.
   drawn (`VoicePillTravel`). Between two pages it flies on the `list` fill, as the title or the
   thread it crosses is already in place. When the voice ends, an inert copy of it, on that
   same fill, closes on the face, behind the title in the header. What it covers takes no press
-  until it is gone, and no hover until the pointer moves. Pausing moves neither its edges nor its cross: the bars and the
+  until it is gone, and no hover until the pointer moves. While a first voice opens the pill is
+  closed, without bars, microphone or room for them. They come when the person can speak. A resumed
+  voice keeps the open pill, so that its cross never comes under the finger that pressed "Resume".
+  A pill that travels or ends while it opens starts from the width it had. Pausing moves neither its edges nor its cross: the bars and the
   microphone share the width of "Resume". When "Resume" fails, one link stands centred in its place,
   in ink with a 35% underline, solid on hover: "Reconnect" opens the service's connection, "See why"
   leads back to the bot's conversation for a spent limit or a microphone, "Try again" resumes in

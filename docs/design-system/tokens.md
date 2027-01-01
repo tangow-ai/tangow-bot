@@ -223,6 +223,8 @@ not count as an elevation.
 | `slide` | 420 ms, `steps(6)` | a bot's cut-out sliding across the onboarding plate (instant under reduced motion) |
 | `dots` | 1.2 s per cycle | the three dots of the first bot's "is stretching" screen (still under reduced motion) |
 | `blink`, `blinkEvery` | 130 ms, every 5.2 s | Dan's blink on the onboarding plate, while the bot choice rests on him (none under reduced motion) |
+| `sweep` | 3 s | from one light going down the window's edges to the next, while a voice opens (a still frame under reduced motion) |
+| `gather` | 460 ms | that light going back up into the voice's pill once the voice is on (gone at once under reduced motion) |
 
 ## Sizes
 

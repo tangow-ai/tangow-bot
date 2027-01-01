@@ -4,6 +4,7 @@ import { Badge, SettingRow } from "@tangow/ui-web";
 import { useEffect, useRef, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { VoiceServiceRow } from "../components/VoiceServiceRow";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 import { PendingRead, SettingsGroup } from "./bot-page/page-kit";
 import type { ProviderDetail } from "./provider-detail";
@@ -83,7 +84,7 @@ export function VoicePage({
           },
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save`);
+      setError(failureText(err, t`Could not save`));
       await load();
     } finally {
       saving.current = false;

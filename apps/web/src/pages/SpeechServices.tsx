@@ -6,6 +6,7 @@ import { ChevronsUpDown, Play, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { VoiceServiceRow } from "../components/VoiceServiceRow";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 import { speaker } from "../lib/tts";
 import { SettingsGroup } from "./bot-page/page-kit";
@@ -38,8 +39,7 @@ export function SpeechServices({
     let active = true;
     rpc.voice.voices({ provider: chosen }).then(
       (listed) => active && setVoices(listed),
-      (err: unknown) =>
-        active && onError(err instanceof Error ? err.message : t`Could not load voice settings`),
+      (err: unknown) => active && onError(failureText(err, t`Could not load voice settings`)),
     );
     return () => {
       active = false;

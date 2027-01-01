@@ -167,72 +167,76 @@ export function VoiceControls({
   const open = voice.microphone === "open";
   const paused = voice.phase === "paused";
   const resumes = paused && !repair;
+  const closed = voice.phase === "opening" && !voice.resumed;
   return (
     <>
-      {/* One width for every state, so that pausing or failing moves nothing. Listening gives
-          back what only "Resume" needs before the name is cut. */}
-      <span
-        className={cn(
-          "grid min-w-17.75 grid-cols-1 items-center *:col-start-1 *:row-start-1",
-          paused ? "shrink-0" : "shrink-9999",
-        )}
-      >
-        <Button
-          key={resumes ? "resume" : "room"}
-          ref={resumes ? focusIfLeftPill : undefined}
-          variant="capsule"
-          size="quickReply"
-          aria-hidden={!resumes}
-          disabled={!resumes || resumeDisabled}
-          onClick={onResume}
-          onKeyDown={ignoreHeldKey}
+      {/* Once open, one width for every state, so that pausing or failing moves nothing. Listening
+          gives back what only "Resume" needs before the name is cut. */}
+      {closed ? null : (
+        <span
           className={cn(
-            "app-no-drag relative border-0 after:absolute after:inset-x-0 after:-inset-y-1.5",
-            resumes ? "animate-arrive" : "invisible",
+            "grid min-w-17.75 animate-room-in grid-cols-1 items-center *:col-start-1 *:row-start-1",
+            paused ? "shrink-0" : "shrink-9999",
           )}
         >
-          {t`Resume`}
-        </Button>
-        {paused && repair ? (
           <Button
-            ref={focusIfLeftPill}
-            variant="link"
+            key={resumes ? "resume" : "room"}
+            ref={resumes ? focusIfLeftPill : undefined}
+            variant="capsule"
             size="quickReply"
-            onClick={repair.onClick}
+            aria-hidden={!resumes}
+            disabled={!resumes || resumeDisabled}
+            onClick={onResume}
             onKeyDown={ignoreHeldKey}
-            className="app-no-drag relative animate-arrive border-0 px-0 text-capsule text-foreground underline decoration-foreground/35 decoration-1 duration-(--duration-hover) ease-quiet after:absolute after:inset-x-0 after:-inset-y-1.5 hover:decoration-foreground"
+            className={cn(
+              "app-no-drag relative border-0 after:absolute after:inset-x-0 after:-inset-y-1.5",
+              resumes ? "animate-arrive" : "invisible",
+            )}
           >
-            {repair.label}
+            {t`Resume`}
           </Button>
-        ) : null}
-        {paused ? null : (
-          <span className="flex items-center gap-3 justify-self-end">
-            <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />
+          {paused && repair ? (
             <Button
-              ref={focusIfLost}
-              variant="roundIconSecondary"
-              size="roundIcon"
-              aria-label={t`Mute microphone`}
-              aria-pressed={!open}
-              disabled={voice.microphone === "held"}
-              focusableWhenDisabled
-              onClick={voice.toggleMicrophone}
-              className={cn(
-                PILL_BUTTON,
-                "aria-pressed:bg-primary aria-pressed:text-primary-foreground",
-              )}
+              ref={focusIfLeftPill}
+              variant="link"
+              size="quickReply"
+              onClick={repair.onClick}
+              onKeyDown={ignoreHeldKey}
+              className="app-no-drag relative animate-arrive border-0 px-0 text-capsule text-foreground underline decoration-foreground/35 decoration-1 duration-(--duration-hover) ease-quiet after:absolute after:inset-x-0 after:-inset-y-1.5 hover:decoration-foreground"
             >
-              {open ? (
-                <Mic size={16} strokeWidth={1.8} aria-hidden="true" />
-              ) : (
-                <MicOff size={16} strokeWidth={1.8} aria-hidden="true" />
-              )}
+              {repair.label}
             </Button>
-          </span>
-        )}
-      </span>
+          ) : null}
+          {paused ? null : (
+            <span className="flex items-center gap-3 justify-self-end">
+              <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />
+              <Button
+                ref={focusIfLost}
+                variant="roundIconSecondary"
+                size="roundIcon"
+                aria-label={t`Mute microphone`}
+                aria-pressed={!open}
+                disabled={voice.microphone === "held"}
+                focusableWhenDisabled
+                onClick={voice.toggleMicrophone}
+                onKeyDown={ignoreHeldKey}
+                className={cn(
+                  PILL_BUTTON,
+                  "aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+                )}
+              >
+                {open ? (
+                  <Mic size={16} strokeWidth={1.8} aria-hidden="true" />
+                ) : (
+                  <MicOff size={16} strokeWidth={1.8} aria-hidden="true" />
+                )}
+              </Button>
+            </span>
+          )}
+        </span>
+      )}
       <Button
-        ref={focusIfLost}
+        ref={closed ? undefined : focusIfLost}
         variant="roundIconSecondary"
         size="roundIcon"
         aria-label={t`End voice`}

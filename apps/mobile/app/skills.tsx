@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 
@@ -31,7 +32,7 @@ Steps the agent should follow.
 `;
 
 function errorMessage(reason: unknown, fallback: string) {
-  return reason instanceof Error && reason.message ? reason.message : fallback;
+  return failureText(reason, fallback);
 }
 
 export default function Skills() {
