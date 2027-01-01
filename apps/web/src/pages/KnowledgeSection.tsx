@@ -21,6 +21,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 import type { MemorySource, useMemoryRecords } from "./MemoryLines";
 import { MemoryLine, RemovedMemories, useMemoryEditor } from "./MemoryLines";
@@ -394,7 +395,7 @@ export function AgentSkills({
       }
       onChanged?.();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : t`Could not import skill`);
+      setError(failureText(err, t`Could not import skill`));
     } finally {
       setBusy(false);
     }
@@ -809,7 +810,7 @@ export function AgentFiles({ botId }: { botId: string }) {
       if (current !== generation.current) return;
       // A binary file fails the server's UTF-8 decode, and an oversized one
       // comes back as a readable BAD_REQUEST message.
-      setError(failure instanceof Error ? failure.message : t`Could not read this file`);
+      setError(failureText(failure, t`Could not read this file`));
     } finally {
       setBusy(false);
     }

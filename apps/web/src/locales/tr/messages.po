@@ -18,6 +18,18 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "Yapılacaklarda siyah kuşak."
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "Bağlandı, ancak yenilenemedi"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "Oturum açma tamamlanamadı"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "Oturum açma başlatılamadı"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { failureText } from "../lib/failure-text";
 import { SettingsGroup } from "./bot-page/page-kit";
 import { DecisionModelSettingsPanel } from "./DecisionModelSettingsPanel";
 import { RoutingSettings } from "./model-settings/routing-settings";
@@ -19,7 +20,7 @@ export function ModelSettingsPanel({
     try {
       await settings.refresh();
     } catch (error) {
-      settings.setError(error instanceof Error ? error.message : t`Could not load model settings`);
+      settings.setError(failureText(error, t`Could not load model settings`));
     }
   }
 
