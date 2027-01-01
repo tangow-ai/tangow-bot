@@ -80,7 +80,7 @@ import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
 import type { ParamListBase } from "expo-router/react-navigation";
 import { useHeaderHeight } from "expo-router/react-navigation";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   cloneElement,
   memo,
@@ -119,6 +119,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { ScrollViewMarker } from "react-native-screens/experimental";
 import { AppConnectCard } from "../../../components/AppConnectCard";
 import { AgentSteps } from "../../../components/agent-steps";
 import {
@@ -3121,60 +3122,63 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               {workingFooter}
             </ScrollView>
           ) : (
-            <FlatList
-              key={threadKey}
-              ref={scroll}
-              data={shownRows}
-              // FlatList's own prop, missing from its TypeScript types: it keeps the cells' renderer
-              // while `renderItem` is unchanged, so a composer resize does not re-render each row.
-              {...{ strictMode: true }}
-              inverted
-              keyExtractor={(row) => row.item.id}
-              extraData={listExtraData}
-              style={[{ flex: 1 }, BLEED_STYLE]}
-              // Inverted: the top padding is the thread's bottom edge, the bottom one its top, under the
-              // bar; the scroll indicator stops below the bar too.
-              scrollIndicatorInsets={{ top: composerHeight, bottom: underBar }}
-              // iOS would add the safe area on top of these, and on the inverted list its top lands
-              // at the visual bottom: the indicator stopped well above the composer.
-              automaticallyAdjustsScrollIndicatorInsets={false}
-              contentContainerStyle={{
-                paddingHorizontal: THREAD_GUTTER,
-                paddingTop: composerHeight,
-                paddingBottom: underBar + 8,
-              }}
-              maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
-              scrollEventThrottle={16}
-              // dragging the thread down dismisses the keyboard following the
-              // finger on iOS (Android has no true interactive equivalent, so it
-              // dismisses on the drag instead); a tap that lands on a row's own
-              // control still fires that control instead of just closing the keyboard.
-              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-              keyboardShouldPersistTaps="handled"
-              onScrollBeginDrag={() => {
-                userDragging.current = true;
-              }}
-              onScroll={(event) => {
-                listOffset.current = event.nativeEvent.contentOffset.y;
-                if (userDragging.current) updateUserScroll(event);
-              }}
-              onScrollEndDrag={(event) => {
-                updateUserScroll(event);
-                userDragging.current = false;
-              }}
-              onMomentumScrollEnd={updateUserScroll}
-              onLayout={() => performScroll(scrollBehavior.current.onLayout(userDragging.current))}
-              onContentSizeChange={() => {
-                if (loadingOlderContent.current) {
-                  loadingOlderContent.current = false;
-                  return;
+            <InvertedThreadViewport key={threadKey}>
+              <FlatList
+                ref={scroll}
+                data={shownRows}
+                // FlatList's own prop, missing from its TypeScript types: it keeps the cells' renderer
+                // while `renderItem` is unchanged, so a composer resize does not re-render each row.
+                {...{ strictMode: true }}
+                inverted
+                keyExtractor={(row) => row.item.id}
+                extraData={listExtraData}
+                style={[{ flex: 1 }, BLEED_STYLE]}
+                // Inverted: the top padding is the thread's bottom edge, the bottom one its top, under the
+                // bar; the scroll indicator stops below the bar too.
+                scrollIndicatorInsets={{ top: composerHeight, bottom: underBar }}
+                // iOS would add the safe area on top of these, and on the inverted list its top lands
+                // at the visual bottom: the indicator stopped well above the composer.
+                automaticallyAdjustsScrollIndicatorInsets={false}
+                contentContainerStyle={{
+                  paddingHorizontal: THREAD_GUTTER,
+                  paddingTop: composerHeight,
+                  paddingBottom: underBar + 8,
+                }}
+                maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
+                scrollEventThrottle={16}
+                // dragging the thread down dismisses the keyboard following the
+                // finger on iOS (Android has no true interactive equivalent, so it
+                // dismisses on the drag instead); a tap that lands on a row's own
+                // control still fires that control instead of just closing the keyboard.
+                keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+                keyboardShouldPersistTaps="handled"
+                onScrollBeginDrag={() => {
+                  userDragging.current = true;
+                }}
+                onScroll={(event) => {
+                  listOffset.current = event.nativeEvent.contentOffset.y;
+                  if (userDragging.current) updateUserScroll(event);
+                }}
+                onScrollEndDrag={(event) => {
+                  updateUserScroll(event);
+                  userDragging.current = false;
+                }}
+                onMomentumScrollEnd={updateUserScroll}
+                onLayout={() =>
+                  performScroll(scrollBehavior.current.onLayout(userDragging.current))
                 }
-                contentChanged.current();
-              }}
-              ListFooterComponent={pageOpened ? loadEarlierControl : null}
-              ListHeaderComponent={workingFooter}
-              renderItem={renderItem}
-            />
+                onContentSizeChange={() => {
+                  if (loadingOlderContent.current) {
+                    loadingOlderContent.current = false;
+                    return;
+                  }
+                  contentChanged.current();
+                }}
+                ListFooterComponent={pageOpened ? loadEarlierControl : null}
+                ListHeaderComponent={workingFooter}
+                renderItem={renderItem}
+              />
+            </InvertedThreadViewport>
           )}
           {(showPinnedPage ? jumpId : threadScrollState.detached) ? (
             <Pressable
@@ -3463,6 +3467,16 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       </AnimatedKeyboardAvoidingView>
       {barTransparent ? <ThreadScrollEdge height={headerHeight + 40} /> : null}
     </ThreadProviders>
+  );
+}
+
+// The native edge can dim the entire inverted list. The thread already draws both fades.
+function InvertedThreadViewport({ children }: { children: ReactElement }) {
+  if (Platform.OS !== "ios" || Number.parseInt(Platform.Version, 10) < 26) return children;
+  return (
+    <ScrollViewMarker style={{ flex: 1 }} scrollEdgeEffects={{ top: "hidden", bottom: "hidden" }}>
+      {children}
+    </ScrollViewMarker>
   );
 }
 
