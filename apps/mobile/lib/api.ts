@@ -22,7 +22,7 @@ import type {
   ThreadMessagePage,
 } from "@tangow/contracts";
 import { HOME_WIDGET_FORMAT, WIDGET_LINES_HEADER } from "@tangow/contracts";
-import type { ProgressLayer } from "@tangow/core";
+import type { EndedRuns, ProgressLayer } from "@tangow/core";
 import {
   applyEntryEvent,
   authErrorText,
@@ -956,6 +956,8 @@ export type MobileSnapshot = {
   entries: ThreadEntry[];
   olderCursor: EntryId | null;
   layer: ProgressLayer;
+  /** Once a page of history took the place of the thread's end: the runs that ended after it. */
+  endedRuns?: EndedRuns;
   run: MobileRun | null;
   activeRuns?: MobileRun[];
   members?: MobileGroup["members"];

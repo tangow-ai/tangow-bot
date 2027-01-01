@@ -219,7 +219,7 @@ export function projectThreadView(
 }
 
 /** Each bot's newest run that completed or failed. A cancelled run settles nothing. */
-type EndedRuns = ReadonlyMap<string, { runId: string; seq: number }>;
+export type EndedRuns = ReadonlyMap<string, { runId: string; seq: number }>;
 
 function lastEndedRuns(entries: readonly ThreadEntry[], known: EndedRuns = new Map()): EndedRuns {
   const last = new Map(known);
@@ -413,6 +413,11 @@ export function withOlderEntries<S extends ThreadEntries>(
   };
 }
 
+/** The newest ended runs of a thread, to keep when a page of history takes the place of its end. */
+export function endedRunsOf(held: Pick<ThreadEntries, "entries" | "endedRuns">): EndedRuns {
+  return lastEndedRuns(onChain(held.entries), held.endedRuns);
+}
+
 /**
  * Shows the page around one entry in place of the held ones. Newer held entries stay when they carry
  * on from the page, or when they landed after `seen`, the last one held when its read began. Without
@@ -432,7 +437,7 @@ export function withEntriesAround<S extends ThreadEntries>(
     ...held,
     entries: mergeEntries(page.entries, joinsHeld(newer, page.entries) ? newer : landed),
     olderCursor: page.olderCursor,
-    endedRuns: lastEndedRuns(onChain(held.entries), held.endedRuns),
+    endedRuns: endedRunsOf(held),
   };
 }
 

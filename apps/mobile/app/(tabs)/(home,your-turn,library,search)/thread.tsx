@@ -15,6 +15,7 @@ import type {
   MessageBlock,
   MessageReaction,
   Routine,
+  RunFailureKind,
   SessionEntry,
   SessionId,
   ThreadItem,
@@ -46,6 +47,8 @@ import {
   composerSegments,
   drawsNothing,
   editedWaitingDraft,
+  endedRunsOf,
+  failureRepair,
   failureSinceLabel,
   groupLeadBotId,
   imagesOf,
@@ -93,6 +96,7 @@ import {
 } from "react";
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
   AppState,
@@ -166,6 +170,12 @@ import { NativeSymbol } from "../../../components/native-symbol";
 import { PreviewSheet } from "../../../components/preview-sheet";
 import { QuestionCard } from "../../../components/question-card";
 import { ReactionPill } from "../../../components/reaction-pill";
+import {
+  FailureCross,
+  FailureFix,
+  RunFailureLine,
+  runFailureSentence,
+} from "../../../components/run-failure-line";
 import { SecretAskBlock } from "../../../components/secret-ask-block";
 import { StackedAvatars } from "../../../components/stacked-avatars";
 import { StopContour } from "../../../components/stop-contour";
@@ -610,7 +620,6 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dismissedRunErrorId, setDismissedRunErrorId] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   // The sheet a long press opened, closed if the screen moves to another thread.
   const messageSheetOwner = useRef<string | null>(null);
@@ -669,18 +678,17 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const drawnRows = useRef<ReadonlyMap<string, ThreadRow>>(new Map());
   const liveView = useMemo((): ThreadView => {
     const projected = projectThreadView(snap?.entries ?? [], {
-      // A failed run still shows in the box above the composer here, not as a line in the thread.
       rendersNothing: (item) =>
-        item.kind === "failure" ||
         drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)),
       progress: snap?.layer,
       imageStacks: true,
       othersRun: (runId) => othersRuns.has(runId),
+      endedRuns: snap?.endedRuns,
     });
     const rows = keepUnchangedRows(drawnRows.current, projected.rows);
     drawnRows.current = new Map(rows.map((row) => [row.item.id, row]));
     return { ...projected, rows };
-  }, [snap?.entries, snap?.layer, showSteps, othersRuns]);
+  }, [snap?.entries, snap?.layer, snap?.endedRuns, showSteps, othersRuns]);
   // The image viewer zooms out of a stack in the list. A run adding images, a helper's report or a
   // recap while it is open can fold that stack's row away, and the list would recycle the very view
   // the system hid as the zoom's source, leaving a hole. So the thread keeps the view it had until
@@ -1212,7 +1220,14 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     pinnedJump.current.rowId = null;
     pinnedJump.current.content = 0;
     setSnap(
-      targetInPage ? { ...snap, entries: page.entries, olderCursor: page.olderCursor } : snap,
+      targetInPage
+        ? {
+            ...snap,
+            entries: page.entries,
+            olderCursor: page.olderCursor,
+            endedRuns: endedRunsOf(snap),
+          }
+        : snap,
     );
   }
 
@@ -1889,11 +1904,6 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     () => ({ answerableAskMessageId, viewerUserId, tasksByMessage }),
     [answerableAskMessageId, viewerUserId, tasksByMessage],
   );
-  const runError =
-    snap?.run?.status === "failed" && snap.run.id !== dismissedRunErrorId
-      ? (snap.run.error ?? null)
-      : null;
-  const shownError = error ?? runError;
   const liveRows = useMemo(() => [...rows].reverse(), [rows]);
   // While the page slides in, only what fits the screen; the rest joins above it once it is there.
   const shownRows = useMemo(
@@ -1937,6 +1947,18 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const newMessageIds = useMessageArrivals(snap?.threadId, arrivals, {
     seed: loadingOlderContent.current || showPinnedPage,
   });
+  // Read out once, when it happens: the line itself is silent.
+  const announcedFailures = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { item } of rows) {
+      if (item.kind !== "failure" || !newMessageIds.has(item.id)) continue;
+      if (announcedFailures.current.has(item.id)) continue;
+      announcedFailures.current.add(item.id);
+      const sentence = runFailureSentence(item.failure);
+      const author = groupId ? memberName(snap?.members, item.botId) : undefined;
+      AccessibilityInfo.announceForAccessibility(author ? `${author}: ${sentence}` : sentence);
+    }
+  }, [rows, newMessageIds, groupId, snap?.members]);
   const arrivalStaggerMs = useMemo(
     () => messageArrivalStaggerMs(arrivals.filter((arrival) => newMessageIds.has(arrival.id))),
     [arrivals, newMessageIds],
@@ -2212,6 +2234,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       return 0;
     }
     if (row.chained) return 0;
+    if (row.cutsReply) return WITHIN_GROUP_GAP;
     return row.firstOfGroup ? GROUP_GAP : WITHIN_GROUP_GAP;
   }
 
@@ -3256,7 +3279,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             fade={24}
             style={{ left: -THREAD_GUTTER, right: -THREAD_GUTTER }}
           />
-          {shownError ? (
+          {error ? (
             <View
               accessibilityRole="alert"
               style={{
@@ -3271,14 +3294,8 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 gap: 8,
               }}
             >
-              <Text style={{ color: tokens.destructive, fontSize: 13, flex: 1 }}>{shownError}</Text>
-              <Pressable
-                accessibilityLabel={t("Dismiss error")}
-                onPress={() => {
-                  if (error) setError(null);
-                  else if (snap?.run) setDismissedRunErrorId(snap.run.id);
-                }}
-              >
+              <Text style={{ color: tokens.destructive, fontSize: 13, flex: 1 }}>{error}</Text>
+              <Pressable accessibilityLabel={t("Dismiss error")} onPress={() => setError(null)}>
                 <Text style={{ color: tokens.destructive }}>✕</Text>
               </Pressable>
             </View>
@@ -4230,10 +4247,44 @@ const ItemRow = memo(function ItemRow({
             peerCharacter: avatarOf(peerBotId).character ?? undefined,
           },
         });
+  const failureFix = (failedBotId: string, failure: RunFailureKind) => {
+    if (readOnly) return undefined;
+    const ownBotIds = bots.flatMap((bot) => (bot.isOwner ? [bot.id] : []));
+    const repair = failureRepair(failedBotId, failure, ownBotIds);
+    if (repair === "connections") return () => router.push("/providers");
+    if (repair === "model")
+      return () => router.push({ pathname: "/bot-model", params: { botId: failedBotId } });
+    return undefined;
+  };
   const body = (() => {
     switch (item.kind) {
       case "message":
         return null;
+      case "failure": {
+        const inGroup = Boolean(groupId);
+        const named = inGroup && !row.cutsReply;
+        return (
+          <MessageRow
+            avatar={
+              // Level with the sentence, under the name.
+              <View style={{ paddingTop: 24 }}>
+                <BotAvatar {...avatarOf(item.botId)} size={sizes.message} />
+              </View>
+            }
+            author={memberName(members, item.botId) ?? botName}
+            showAuthor={named}
+            showAvatar={named}
+            mono={!inGroup}
+            style={{ alignItems: "flex-start" }}
+          >
+            <RunFailureLine
+              item={item}
+              settled={row.settled}
+              onFix={failureFix(item.botId, item.failure)}
+            />
+          </MessageRow>
+        );
+      }
       case "routine": {
         const role = row.routine;
         if (role?.kind === "message") {
@@ -4277,6 +4328,10 @@ const ItemRow = memo(function ItemRow({
             item={item}
             count={role.count}
             since={role.since}
+            settled={row.settled}
+            onFix={
+              item.finished?.failure ? failureFix(item.botId, item.finished.failure) : undefined
+            }
             onOpen={() => setSession(runSession(item))}
           />
         ) : null;
@@ -4703,11 +4758,6 @@ function CardSkillLines({
   return lines.length > 0 ? <BubbleMeta lines={lines} standalone /> : null;
 }
 
-/** The run's state as one symbol: the shape tells it apart without colour, the colour only confirms. */
-const ROUTINE_STATE_SYMBOL = {
-  failed: { ios: "xmark.circle.fill", android: "close-circle" },
-} as const;
-
 function runSession(item: RoutineItem): OpenedSession {
   return {
     title: item.name,
@@ -4723,16 +4773,22 @@ function RoutineFailureLine({
   item,
   count: failures,
   since,
+  settled = false,
+  onFix,
   onOpen,
 }: {
   item: RoutineItem;
   count: number;
   since: string;
+  /** The bot ended another run since. */
+  settled?: boolean;
+  onFix?: () => void;
   onOpen: () => void;
 }) {
   const tokens = mobileTokens();
   const { t } = useI18n();
-  const reason = failureReason(item.finished?.failure ?? null);
+  const failure = item.finished?.failure ?? null;
+  const reason = failureReason(failure);
   const count =
     failures > 1
       ? t("{count} failures since {time}", {
@@ -4740,7 +4796,7 @@ function RoutineFailureLine({
           time: failureSinceLabel(since, item.ts, dateLocaleForUi()),
         })
       : null;
-  return (
+  const line = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[item.name, reason ?? t("Failed"), count].filter(Boolean).join(", ")}
@@ -4749,49 +4805,52 @@ function RoutineFailureLine({
       style={({ pressed }) => ({
         minHeight: 44,
         flexDirection: "row",
-        alignItems: "center",
+        alignItems: "flex-start",
         gap: 10,
         marginHorizontal: -8,
         paddingHorizontal: 8,
+        paddingVertical: 12,
         borderRadius: radii.row,
         backgroundColor: pressed ? tokens.secondary : "transparent",
       })}
     >
-      <NativeSymbol
-        ios={ROUTINE_STATE_SYMBOL.failed.ios}
-        android={ROUTINE_STATE_SYMBOL.failed.android}
-        size={18}
-        color={tokens.destructive}
-      />
-      <Text
-        style={{
-          flex: 1,
-          color: tokens.foreground,
-          ...nativeTextStyle("rowName", { weight: 500 }),
-        }}
-      >
-        {item.name}
-        {reason ? (
+      <FailureCross settled={settled} />
+      {/* The count goes under the reason rather than squeeze it. */}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: tokens.foreground, ...nativeTextStyle("rowName", { weight: 500 }) }}>
+          {item.name}
+          {reason ? (
+            <Text
+              style={{
+                color: tokens.mutedForeground,
+                ...nativeTextStyle("rowName", { weight: 400 }),
+              }}
+            >{` · ${reason}`}</Text>
+          ) : null}
+        </Text>
+        {count ? (
           <Text
             style={{
               color: tokens.mutedForeground,
-              ...nativeTextStyle("rowName", { weight: 400 }),
+              ...nativeTextStyle("time"),
+              fontVariant: ["tabular-nums"],
             }}
-          >{` · ${reason}`}</Text>
+          >
+            {count}
+          </Text>
         ) : null}
-      </Text>
-      {count ? (
-        <Text
-          style={{
-            color: tokens.mutedForeground,
-            ...nativeTextStyle("time"),
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          {count}
-        </Text>
-      ) : null}
+      </View>
     </Pressable>
+  );
+  if (!failure || !onFix || settled) return line;
+  return (
+    <View>
+      {line}
+      {/* Under the routine's name, past the cross and its gap. */}
+      <View style={{ alignItems: "flex-start", paddingStart: 28, paddingBottom: 8 }}>
+        <FailureFix failure={failure} onFix={onFix} />
+      </View>
+    </View>
   );
 }
 
