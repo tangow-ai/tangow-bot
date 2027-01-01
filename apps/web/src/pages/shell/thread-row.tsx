@@ -192,7 +192,12 @@ function itemBody(
   switch (item.kind) {
     case "message":
       return (
-        <MessageRowView item={item} imageStack={row.imageStack} context={context} {...frame} />
+        <>
+          <MessageRowView item={item} imageStack={row.imageStack} context={context} {...frame} />
+          {item.role === "user" && item.agent && row.lastOfGroup ? (
+            <AgentLabel name={item.agent.name} />
+          ) : null}
+        </>
       );
     case "routine":
       if (row.routine?.kind === "message")
@@ -230,6 +235,15 @@ function itemBody(
     case "note":
       return <NoteLine item={item} onOpenSkill={context.onOpenSkill} />;
   }
+}
+
+function AgentLabel({ name }: { name: string }) {
+  const { t } = useLingui();
+  return (
+    <div className="mt-1 max-w-39/50 truncate pe-3 text-meta text-muted-foreground" title={name}>
+      {t`via ${name}`}
+    </div>
+  );
 }
 
 function MessageRowView({

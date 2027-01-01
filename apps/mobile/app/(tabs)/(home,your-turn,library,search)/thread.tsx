@@ -172,7 +172,7 @@ import { TablePreview } from "../../../components/table-preview";
 import { ThreadProviders } from "../../../components/thread-providers";
 import { TypingBubble } from "../../../components/typing-bubble";
 import { UserAvatar } from "../../../components/user-avatar";
-import { UserBubble } from "../../../components/user-bubble";
+import { AgentLabel, UserBubble } from "../../../components/user-bubble";
 import { WidgetCard } from "../../../components/widget-card";
 import type {
   MobileBot,
@@ -1975,7 +1975,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               },
             ]
           : []),
-        ...(message.role === "user" && !sharedHistory
+        ...(message.role === "user" && !message.agent && !sharedHistory
           ? [
               {
                 name: "rewind",
@@ -2350,7 +2350,10 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             stack.front.item.id !== message.id &&
             newMessageIds.has(stack.front.item.id),
         )}
-        authorName={person?.name ?? (message.role === "user" ? t("You") : author.name)}
+        authorName={
+          person?.name ??
+          (message.role === "user" ? (message.agent?.name ?? t("You")) : author.name)
+        }
         incoming={Boolean(person)}
         // The card shows the link, so the bubble does not repeat the line that is only that link.
         previewedUrl={previewCard && !cardReplacesBubbleView ? previewCard.url : undefined}
@@ -2512,6 +2515,9 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         ) : (
           <View>{bubble}</View>
         )}
+        {message.role === "user" && message.agent && row.lastOfGroup ? (
+          <AgentLabel name={message.agent.name} />
+        ) : null}
         {renderReactions(row, chrome === "row" && !mine && inGroup ? FRAMED_INDENT : 0, mine)}
       </>
     );
@@ -3532,7 +3538,7 @@ function ComposerButton({
   );
 }
 
-function previewMessageText(message: MobileMessage): string {
+function previewMessageText(message: MobileMessage, quote?: string): string {
   const text = message.blocks
     .flatMap((block) => {
       if (block.kind === "channel_message" && block.text) {
@@ -3545,7 +3551,11 @@ function previewMessageText(message: MobileMessage): string {
     })
     .join(" ")
     .trim();
-  if (text) return text;
+  const preview = quote ? `“${quote}”` : text;
+  if (preview)
+    return message.role === "user" && message.agent
+      ? `${message.agent.name} · ${preview}`
+      : preview;
   if (message.blocks.some((block) => block.kind === "image" || block.kind === "file")) {
     return t("Attachment");
   }
@@ -4468,7 +4478,11 @@ function SessionSheet({
                 onPreviewMarkdown={() => {}}
                 actionProps={NO_ACTIONS}
                 isNew={false}
-                authorName={row.item.role === "bot" ? botNameOf(row.item.botId) : t("You")}
+                authorName={
+                  row.item.role === "bot"
+                    ? botNameOf(row.item.botId)
+                    : (row.item.agent?.name ?? t("You"))
+                }
                 openImageViewer={openViewer}
               />
             ) : (
@@ -4483,6 +4497,12 @@ function SessionSheet({
                 readOnly
               />
             )}
+            {row.item.kind === "message" &&
+            row.item.role === "user" &&
+            row.item.agent &&
+            row.lastOfGroup ? (
+              <AgentLabel name={row.item.agent.name} />
+            ) : null}
           </View>
         ))}
         {report ? (
@@ -4694,8 +4714,8 @@ function ReplyQuote({
 function replyQuote(message: MobileMessage, replyPreview: MobileMessage | undefined): string {
   const replyTo = message.role === "user" ? message.replyTo : undefined;
   if (!replyTo) return "";
-  if (replyTo.quote) return `“${replyTo.quote}”`;
-  return replyPreview ? previewMessageText(replyPreview) : "";
+  if (replyPreview) return previewMessageText(replyPreview, replyTo.quote);
+  return replyTo.quote ? `“${replyTo.quote}”` : "";
 }
 
 /**
@@ -4739,6 +4759,7 @@ function MessageText({
       <View style={{ alignItems: incoming ? "flex-start" : "flex-end" }}>
         {parent}
         <UserBubble
+          agent={!!message.agent}
           style={incoming ? { alignSelf: "flex-start" } : undefined}
           accessibilityActions={actionProps.accessibilityActions}
           onAccessibilityAction={actionProps.onAccessibilityAction}

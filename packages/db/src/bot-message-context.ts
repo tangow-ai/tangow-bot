@@ -20,6 +20,7 @@ export type BotMessageContext = {
   intent: BotMessageIntent;
   hop: number;
   exchangeId: EntryId;
+  externalAgentRunId?: string;
   /** It answers a request or a question this bot sent that peer earlier in the exchange. */
   repliesToRequest: boolean;
   /** The run of this bot that sent the request it answers. */
@@ -33,10 +34,20 @@ export async function loadBotMessageContexts(
 ): Promise<Map<string, BotMessageContext>> {
   if (entryIds.length === 0) return new Map();
   const rows = await prisma.$queryRaw<
-    Array<SessionEntryRow & { requestId: string | null; requestRunId: string | null }>
+    Array<
+      SessionEntryRow & {
+        externalAgentRunId: string | null;
+        requestId: string | null;
+        requestRunId: string | null;
+      }
+    >
   >`
-    SELECT r.*, request.id AS "requestId", request."runId" AS "requestRunId"
+    SELECT r.*, opener."externalAgentRunId", request.id AS "requestId", request."runId" AS "requestRunId"
     FROM session_entries r
+    LEFT JOIN session_entries first_sent ON first_sent.id = r.payload ->> 'exchangeId'
+      AND first_sent.type = 'bot.message.sent'
+    LEFT JOIN threads recipient ON recipient."sessionId" = r."sessionId"
+    LEFT JOIN runs opener ON opener.id = first_sent."runId" AND opener."userId" = recipient."userId"
     LEFT JOIN LATERAL (
       SELECT s.id, s."runId" FROM session_entries s
       WHERE s."sessionId" = r."sessionId" AND s.type = 'bot.message.sent' AND s.seq < r.seq
@@ -46,7 +57,7 @@ export async function loadBotMessageContexts(
       ORDER BY s.seq DESC LIMIT 1) request ON r.payload ->> 'intent' <> 'fyi'
     WHERE r.id = ANY(${[...entryIds]}::text[]) AND r.type = 'bot.message.received'`;
   const contexts = new Map<string, BotMessageContext>();
-  for (const { requestId, requestRunId, ...row } of rows) {
+  for (const { requestId, requestRunId, externalAgentRunId, ...row } of rows) {
     const entry = sessionEntryFromRow(row);
     if (entry.type !== "bot.message.received") continue;
     const { from, text, intent, hop, exchangeId } = entry.payload;
@@ -59,6 +70,7 @@ export async function loadBotMessageContexts(
       intent,
       hop,
       exchangeId,
+      ...(externalAgentRunId ? { externalAgentRunId } : {}),
       repliesToRequest: requestId !== null,
       ...(requestRunId ? { requestRunId } : {}),
     });

@@ -71,7 +71,8 @@ msgstr "Разрешить"
 msgid "Choose a space"
 msgstr "Выберите пространство"
 
-#: src/pages/OAuthConsent.tsx:137
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:56
 msgid "Configure {spaceName}"
 msgstr "Настроить {spaceName}"
 
@@ -97,7 +98,8 @@ msgstr "Не удалось отозвать доступ."
 msgid "Never used"
 msgstr "Ещё не использовался"
 
-#: src/pages/OAuthConsent.tsx:115
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "Читать вашу память"
 
@@ -115,7 +117,8 @@ msgstr "Начните заново во внешнем агенте."
 msgid "Unnamed agent"
 msgstr "Агент без имени"
 
-#: src/pages/OAuthConsent.tsx:140
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:58
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "Просматривать, создавать и изменять ваших ботов, каналы, процедуры и навыки в этом пространстве."
 
@@ -135,7 +138,8 @@ msgstr "Что может делать {clientName}?"
 msgid "You don't have access to a space."
 msgstr "У вас нет доступа ни к одному пространству."
 
-#: src/pages/OAuthConsent.tsx:120
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:46
 msgid "Your memories and your conversations with your bots, in all your spaces."
 msgstr "Ваши воспоминания и переписка с вашими ботами во всех ваших пространствах."
 
@@ -4480,7 +4484,7 @@ msgstr "Показать все ({count})"
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"
-msgstr ""
+msgstr "Свернуть"
 
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/PluginsOverlay.tsx:276
@@ -5180,3 +5184,17 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:50
+msgid "Talk to your primary bot"
+msgstr "Общаться с вашим основным ботом"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:52
+msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+msgstr "Он работает с вашими приложениями и ботами во всех ваших пространствах. То, что вы всегда разрешаете, выполняется без запроса."
+
+#: src/pages/shell/thread-row.tsx:236
+msgid "via {name}"
+msgstr "через {name}"

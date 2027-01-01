@@ -7,13 +7,14 @@ import {
 } from "@modelcontextprotocol/server";
 import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import type { McpGrants } from "@tangow/auth";
-import { MCP_ACCESS_SCOPES, MCP_CONFIGURE_SCOPE } from "@tangow/auth";
+import { MCP_ACCESS_SCOPES, MCP_CHAT_SCOPE, MCP_CONFIGURE_SCOPE } from "@tangow/auth";
 import { ActorSchema } from "@tangow/contracts";
 import { getLogger } from "@tangow/logging";
 import type { Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { MAX_RPC_REQUEST_BYTES, requestBodyLimit } from "../request-body-limit.js";
 import type { createRouter } from "../router.js";
+import type { ChatDeps } from "./conversation.js";
 import type { MemoryAccess } from "./memory.js";
 import { INSTRUCTIONS } from "./schemas.js";
 import { registerTools } from "./tools.js";
@@ -23,6 +24,7 @@ const BEARER = /^Bearer +([A-Za-z0-9._~+/-]+=*)$/i;
 export interface McpDeps {
   grants: McpGrants;
   memory: MemoryAccess;
+  chat: ChatDeps;
   router: ReturnType<typeof createRouter>;
   trusted: (origin: string) => boolean;
 }
@@ -97,7 +99,16 @@ export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
       });
       if (!parsed.success || !grant.grantId) return c.body(null, 503);
       const actor = parsed.data;
-      const { grantId, scopes } = grant;
+      const { grantId, scopes, clientName } = grant;
+      const authorized = async () => {
+        const current = await grants.resolveMcpGrant(token);
+        return (
+          current.status === 200 &&
+          current.grantId === grantId &&
+          current.userId === actor.userId &&
+          current.scopes.includes(MCP_CHAT_SCOPE)
+        );
+      };
 
       if (request.method !== "POST") {
         c.header("Allow", "POST");
@@ -148,6 +159,7 @@ export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
             router,
             actor,
             memory: deps.memory,
+            chat: { ...deps.chat, grantId, name: clientName?.trim() || "Agent", authorized },
             scopes,
             signal: limited.signal,
             guide,

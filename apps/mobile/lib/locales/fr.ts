@@ -19,6 +19,10 @@ export const FR_MESSAGES: Record<string, string> = {
   Revoke: "Révoquer",
   "Revoke access": "Révoquer l’accès",
   "Revoke access for {revokingName}?": "Révoquer l’accès de {revokingName} ?",
+  "Talk to your primary bot": "Parler à votre bot principal",
+  "It acts with your apps and bots, in all your spaces. What you always allow happens without asking.":
+    "Il agit avec vos apps et vos bots, dans tous vos espaces. Ce que vous autorisez toujours se fait sans demander.",
+  "via {name}": "via {name}",
   "Unnamed agent": "Agent sans nom",
   "View, create and update your bots, channels, routines and skills in this space.":
     "Voir, créer et modifier vos bots, channels, routines et compétences dans cet espace.",

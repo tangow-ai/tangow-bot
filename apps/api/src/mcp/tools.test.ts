@@ -133,6 +133,7 @@ beforeAll(async () => {
     resolveMcpGrant: async (token) => ({
       status: 200,
       grantId: "grant-1",
+      clientName: null,
       ...actor,
       scopes: token === "both" ? ["tangow:memory", "tangow:configure"] : ["tangow:configure"],
     }),
@@ -141,6 +142,7 @@ beforeAll(async () => {
   app = new Hono();
   await mountMcp(app, {
     grants,
+    chat: {} as import("./conversation.js").ChatDeps,
     router,
     memory: {
       prisma,

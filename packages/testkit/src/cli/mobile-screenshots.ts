@@ -251,7 +251,7 @@ async function seedExternalAgents(prisma: PrismaClient, userId: string, referenc
   const day = 86_400_000;
   const createdAt = new Date(now - 20 * day);
   for (const [name, scopes, lastUsedAt] of [
-    ["Claude Code", ["tangow:memory", "tangow:configure"], new Date(now)],
+    ["Claude Code", ["tangow:memory", "tangow:chat", "tangow:configure"], new Date(now)],
     ["Codex", ["tangow:configure"], new Date(now - 3 * day)],
     ["Claude", ["tangow:memory"], null],
   ] as const) {
@@ -439,6 +439,23 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     widget: true,
   });
   await seedImageStacks(app, cookie, prisma, botThread, researcher.id);
+  await prisma.$transaction((tx) =>
+    appendSessionEntryInTransaction(tx, {
+      sessionId: botThread.sessionId as SessionId,
+      feedBotId: researcher.id,
+      type: "user.message",
+      payload: {
+        source: "channel",
+        agent: { name: "Claude Code" },
+        blocks: [
+          {
+            kind: "text",
+            text: "Compare the notes from our last two project reviews with the launch checklist. Pull out the decisions we still need to make, starting with the ones that could change the release date. For each one, include the options we discussed and who can make the final call.",
+          },
+        ],
+      },
+    }),
+  );
   const { scoutId } = await seedChannelCards(app, cookie, prisma, {
     primary: researcher.id,
     lead: writer.id,

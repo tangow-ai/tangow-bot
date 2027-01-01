@@ -380,6 +380,15 @@ it("reads main-session questions, replies and run facts as context, never as the
           },
         },
       },
+      {
+        id: "agent",
+        type: "user.message",
+        payload: {
+          source: "channel",
+          agent: { name: "Client" },
+          blocks: [{ kind: "text", text: "Use red" }],
+        },
+      },
       { id: "answer", type: "user.message", payload: { ...reply("ask", "Blue"), source: "card" } },
       {
         id: "choice",
@@ -413,13 +422,14 @@ it("reads main-session questions, replies and run facts as context, never as the
   });
   const results: unknown[] = [];
   await f.night(async (r) => {
-    for (const because of ["ask", "choice", "facts", "result", "answer"])
+    for (const because of ["ask", "choice", "facts", "result", "agent", "answer"])
       results.push(
         await r.executeTool!("remember", { about: "bot", content: "Blue paper", because }, because),
       );
   });
   expect(JSON.parse(f.runs[0]!.prompt).messages).toMatchObject([
     { author: "bot", text: expect.stringMatching(/Paper.*Red.*Blue/) },
+    { author: "external", text: "Use red" },
     { author: "person", text: "Blue", replyTo: "ask" },
     { author: "bot", text: expect.stringMatching(/Ink.*A.*Red.*B.*Blue/s) },
     { author: "bot", text: expect.stringMatching(/Cover.*Red.*Blue/s) },
@@ -429,8 +439,12 @@ it("reads main-session questions, replies and run facts as context, never as the
     { author: "person", text: "Check it", replyTo: "result", quote: "Proof" },
     { author: "person", text: "👍", replyTo: "result" },
   ]);
+  const scope = { ...f.target, ownerId: f.userId, botIds: [botId], sharedBotIds: [] };
+  expect(
+    await searchMemory(prisma, scope, "memory_grep", { in: "conversations", pattern: "Use red" }),
+  ).toMatchObject({ lines: [{ id: "agent", author: expect.stringMatching(/^external /) }] });
   expect(results).toMatchObject([
-    ...Array(4).fill({ error: expect.any(String) }),
+    ...Array(5).fill({ error: expect.any(String) }),
     { created: true },
   ]);
 });

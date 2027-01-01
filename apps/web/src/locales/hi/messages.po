@@ -71,7 +71,8 @@ msgstr "अनुमति दें"
 msgid "Choose a space"
 msgstr "स्पेस चुनें"
 
-#: src/pages/OAuthConsent.tsx:137
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:56
 msgid "Configure {spaceName}"
 msgstr "{spaceName} सेट अप करें"
 
@@ -97,7 +98,8 @@ msgstr "ऐक्सेस रद्द नहीं हो सका।"
 msgid "Never used"
 msgstr "कभी इस्तेमाल नहीं हुआ"
 
-#: src/pages/OAuthConsent.tsx:115
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "आपकी मेमोरी पढ़ना"
 
@@ -115,7 +117,8 @@ msgstr "अपने बाहरी एजेंट से फिर शुर�
 msgid "Unnamed agent"
 msgstr "बिना नाम का एजेंट"
 
-#: src/pages/OAuthConsent.tsx:140
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:58
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "इस स्पेस में आपके बॉट, चैनल, रूटीन और स्किल देखना, बनाना और बदलना।"
 
@@ -135,7 +138,8 @@ msgstr "{clientName} क्या कर सकता है?"
 msgid "You don't have access to a space."
 msgstr "आपके पास किसी भी स्पेस का ऐक्सेस नहीं है।"
 
-#: src/pages/OAuthConsent.tsx:120
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:46
 msgid "Your memories and your conversations with your bots, in all your spaces."
 msgstr "आपके सभी स्पेस की यादें और आपके बॉट के साथ आपकी बातचीत।"
 
@@ -4480,7 +4484,7 @@ msgstr "सभी {count} दिखाएँ"
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"
-msgstr ""
+msgstr "कम दिखाएँ"
 
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/PluginsOverlay.tsx:276
@@ -5180,3 +5184,17 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:50
+msgid "Talk to your primary bot"
+msgstr "अपने मुख्य बॉट से बात करें"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:52
+msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+msgstr "यह आपके सभी स्पेस में आपके ऐप्स और बॉट्स की मदद से काम करता है। जिन कामों की आप हमेशा अनुमति देते हैं, वे बिना पूछे किए जाते हैं।"
+
+#: src/pages/shell/thread-row.tsx:236
+msgid "via {name}"
+msgstr "{name} के ज़रिए"
