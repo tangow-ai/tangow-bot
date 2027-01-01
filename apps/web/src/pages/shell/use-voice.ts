@@ -244,6 +244,16 @@ export function useVoice({
     setVoiceStatus(status);
   }
 
+  const canOffer = Boolean(
+    voiceStatus &&
+      !inGroup &&
+      active?.isOwner &&
+      !active.isShared &&
+      !hidden &&
+      !away &&
+      mode.kind === "off",
+  );
+
   return {
     live:
       mode.kind === "live"
@@ -261,15 +271,8 @@ export function useVoice({
             end: close,
           }
         : null,
-    canOpenLive: Boolean(
-      voiceStatus?.live &&
-        !inGroup &&
-        active?.isOwner &&
-        !active.isShared &&
-        !hidden &&
-        !away &&
-        mode.kind === "off",
-    ),
+    canOpenLive: canOffer && Boolean(voiceStatus?.live),
+    needsService: canOffer && !voiceStatus?.live,
     openLive,
     composerFocusRef,
     voiceStatus,

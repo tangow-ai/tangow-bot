@@ -8,6 +8,7 @@ import type { CustomizeSection } from "../CustomizeOverlay";
 import type { SettingsSection } from "../settings-sections";
 import type { RunView } from "./bot-commands";
 import { isCommandPaletteHotkey } from "./command-palette";
+import type { VoiceRequest } from "./use-requested-voice";
 
 type ChatTarget = { kind: "bot"; chat: Bot } | { kind: "group"; chat: Group };
 
@@ -48,6 +49,7 @@ export function useShellOverlays(sessionUser: unknown) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [settingsAccount, setSettingsAccount] = useState<MissingModelAccount | null>(null);
+  const [voiceRequest, setVoiceRequest] = useState<VoiceRequest | null>(null);
   const [messagingSettingsOpen, setMessagingSettingsOpen] = useState(false);
   const [messagingSurfaceEnabled, setMessagingSurfaceEnabled] = useState(false);
   const [messagingProviders, setMessagingProviders] = useState<string[]>([]);
@@ -131,7 +133,13 @@ export function useShellOverlays(sessionUser: unknown) {
   ) {
     setSettingsSection(section);
     setSettingsAccount(account);
+    setVoiceRequest(null);
     setSettingsOpen(true);
+  }
+
+  function openVoiceSettings({ id, name }: VoiceRequest["bot"]) {
+    openSettings("voice");
+    setVoiceRequest({ bot: { id, name }, connected: false });
   }
 
   return {
@@ -145,6 +153,10 @@ export function useShellOverlays(sessionUser: unknown) {
     setSettingsSection,
     settingsAccount,
     openSettings,
+    openVoiceSettings,
+    /** Closing Settings, however it happens, ends the request. */
+    voiceRequest: settingsOpen ? voiceRequest : null,
+    setVoiceRequest,
     messagingSettingsOpen,
     setMessagingSettingsOpen,
     messagingSurfaceEnabled,
