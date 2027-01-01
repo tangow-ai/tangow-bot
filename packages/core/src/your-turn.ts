@@ -7,7 +7,7 @@ import type {
 } from "@tangow/contracts";
 import { ReplyQuestionSchema } from "@tangow/contracts";
 
-/** A bad annotation must never prevent an ordinary message from reaching its reader. */
+/** The question must appear in the message. An inexact context excerpt can be omitted. */
 export function replyQuestionOf(text: string, annotation: unknown): ReplyQuestion | undefined {
   const parsed = ReplyQuestionSchema.safeParse(annotation);
   if (!parsed.success || !text.includes(parsed.data.question)) return;

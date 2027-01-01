@@ -3346,31 +3346,29 @@ describe("interactive executor sessions with durable history", () => {
     },
   );
 
-  it("lets a bot close its question on the next turn without posting anything", async () => {
+  it("lets a bot correct a missing question before posting it once and close it on the next turn", async () => {
     const c = await conversation();
     const question = "Which address?";
-    const ask = {
-      message: `Delivery is Friday. ${question}`,
-      your_turn: { question, options: ["Home", "Office"] },
-    };
+    const ask = { message: "Delivery is Friday.", your_turn: { question } };
+    const message = `${ask.message} ${question}`;
+    let rejected: unknown;
+    let accepted: unknown;
     await fixture({
       database: c.prisma,
       run: c.run,
       runtime: async function* (request) {
-        await request.executeTool!(
-          "message_user",
-          { message: "Progress", your_turn: { question: "Fabricated?" } },
-          "plain",
-        );
-        await request.executeTool!("message_user", ask, "ask");
+        rejected = await request.executeTool!("message_user", ask, "missing");
+        accepted = await request.executeTool!("message_user", { ...ask, message }, "corrected");
         yield { type: "done", text: "" };
       },
     }).execute();
+    expect(rejected).toMatchObject({ error: expect.stringContaining("your_turn.question") });
     const requests = async () =>
       (await listReplyRequests(c.prisma, c.run.userId, [c.run.spaceId])).get(c.run.spaceId) ?? [];
     const pending = await requests();
     expect(pending).toMatchObject([{ request: ask.your_turn }]);
     const id = pending[0]!.entryId;
+    expect(accepted).toMatchObject({ ok: true, questionId: id });
     const sent = await createThreadEvents(c.prisma).sendUserMessage({
       spaceId: c.run.spaceId,
       threadId: c.thread.id,
@@ -3395,7 +3393,7 @@ describe("interactive executor sessions with durable history", () => {
       (await c.parent())
         .filter((entry) => entry.type === "assistant.text")
         .map((entry) => entry.payload.blocks),
-    ).toEqual([[{ kind: "text", text: "Progress" }], [{ kind: "text", text: ask.message }]]);
+    ).toEqual([[{ kind: "text", text: message }]]);
   });
 
   it("pages nobody for a sub-bot's follow-up that ends in its own session", async () => {
