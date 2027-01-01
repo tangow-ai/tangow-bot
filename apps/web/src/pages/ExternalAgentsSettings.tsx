@@ -120,7 +120,7 @@ export function ExternalAgentsSettings({
     <div ref={root} className="flex min-h-0 flex-1 flex-col">
       <div className="px-6 pt-5 sm:px-8 sm:pt-7 max-md:in-data-voice-detached:pt-4">
         {phone || page ? (
-          <div className="mb-2 flex items-center">
+          <div className="mb-2 flex items-center max-md:in-data-voice-detached:-me-1">
             {page ? (
               <BackCapsule
                 ref={back}
@@ -139,7 +139,7 @@ export function ExternalAgentsSettings({
             {phone ? closeButton : null}
           </div>
         ) : null}
-        <div aria-hidden="true" className="rk-voice-row md:hidden" />
+        <div aria-hidden="true" className="rk-voice-row -mb-2 md:hidden" />
         <div className="flex flex-wrap items-center gap-3">
           <DialogTitle
             ref={title}

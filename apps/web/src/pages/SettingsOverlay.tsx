@@ -295,12 +295,12 @@ export function SettingsOverlay({
                 <DialogTitle className="me-11 flex-1 text-center text-composer font-semibold">
                   {sectionTitle}
                 </DialogTitle>
-                <div className="absolute end-2.5 top-2.5 flex h-capsule items-center">
+                <div className="absolute end-2.5 top-2.5 flex h-capsule in-data-voice-detached:end-5 items-center">
                   {closeButton}
                 </div>
               </div>
             ) : phone ? (
-              <div className="box-content flex h-capsule shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5">
+              <div className="box-content flex h-capsule shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5 in-data-voice-detached:pe-5">
                 {providerDetail ? (
                   <BackCapsule
                     ref={providerBack}
@@ -327,7 +327,10 @@ export function SettingsOverlay({
               </div>
             ) : null}
             {section === "external-agents" ? null : (
-              <div aria-hidden="true" className="rk-voice-row shrink-0 md:hidden" />
+              <div
+                aria-hidden="true"
+                className={`rk-voice-row shrink-0 md:hidden ${phoneHeader ? "-mb-7" : "-mb-4"}`}
+              />
             )}
             {phoneHeader || section === "external-agents" ? null : (
               <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">

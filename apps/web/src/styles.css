@@ -111,8 +111,8 @@ html[data-surface="quick-bar"] #root {
   }
 }
 
-/* The voice's pill away from its bot takes the row under the header. From 54rem of column, the
-   title keeps 160 px beside a full `--space-voice-pill`, and the pill sits in the header's row. */
+/* The voice's pill away from its bot takes the row under the header. From 66rem of column, the
+   title keeps about 250 px beside a full `--space-voice-pill`, and the pill sits in the header's row. */
 [data-voice-detached] {
   --voice-drop: var(--space-header);
 }
@@ -146,7 +146,7 @@ html[data-surface="quick-bar"] #root {
     padding-top: revert-layer;
   }
 }
-@container voice-room (width >= 54rem) {
+@container voice-room (width >= 66rem) {
   .rk-voice-room > * {
     --voice-drop: 0px;
   }
@@ -154,13 +154,18 @@ html[data-surface="quick-bar"] #root {
     max-width: calc(50% - var(--space-voice-pill) / 2 - 2rem);
   }
   [data-voice-detached] .rk-voice-room .rk-thread-mask {
-    --thread-fade-top-start: 64px;
+    --thread-fade-top-start: 80px;
     --thread-fade-top-end: 112px;
   }
 }
 /* A dialog stands in the room left under the pill's lower row, wherever the pill is. */
 [data-voice-detached] {
   --dialog-top: calc(var(--space-header) * 2 + 0.75rem);
+}
+@media (width < 48rem) {
+  [data-voice-detached] {
+    --dialog-top: calc(var(--space-header) * 2);
+  }
 }
 [data-voice-detached] [data-slot="dialog-content"]:not([data-variant="screen"]) {
   max-height: calc(100dvh - var(--dialog-top) - 2rem);

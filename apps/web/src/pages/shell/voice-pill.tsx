@@ -73,7 +73,7 @@ export function DetachedVoicePill({
             className={cn(
               VOICE_PILL,
               dialog ? "rk-glass-list" : "rk-glass-control",
-              "app-no-drag pointer-events-auto flex min-w-0 max-w-voice-pill items-center",
+              "app-no-drag pointer-events-auto flex min-w-0 items-center md:max-w-voice-pill",
             )}
           >
             <button
