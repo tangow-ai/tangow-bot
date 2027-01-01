@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceDecisionConfig } from "@tangow/contracts";
 import { Button, Field, FieldLabel, Input } from "@tangow/ui-web";
 import { useEffect, useId, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 
 const DECISION_PROVIDER = "openrouter";
@@ -35,7 +36,7 @@ export function DecisionModelSettingsPanel({
       .catch((err) => {
         if (cancelled) return;
         setConfig(null);
-        setError(err instanceof Error ? err.message : t`Could not load decision model settings`);
+        setError(failureText(err, t`Could not load decision model settings`));
       });
     return () => {
       cancelled = true;
@@ -65,7 +66,7 @@ export function DecisionModelSettingsPanel({
       setApiKey("");
       await onChange();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect OpenRouter`);
+      setError(failureText(err, t`Could not connect OpenRouter`));
     } finally {
       markPending(null);
     }
@@ -79,7 +80,7 @@ export function DecisionModelSettingsPanel({
       setConfig(null);
       await onChange();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not disconnect OpenRouter`);
+      setError(failureText(err, t`Could not disconnect OpenRouter`));
     } finally {
       markPending(null);
     }

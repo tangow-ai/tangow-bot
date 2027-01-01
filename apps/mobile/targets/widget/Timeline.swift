@@ -3,26 +3,28 @@ import Foundation
 import WidgetKit
 
 struct Conversation {
-  let bot: String
-  let space: String
+  let url: URL?
   let character: String?
 
-  init?(_ data: Object?) {
-    guard let bot = data?["botId"] as? String, !bot.isEmpty,
-      let space = data?["spaceId"] as? String, !space.isEmpty
+  /// A group's widget opens the group, any other the bot's chat.
+  init?(_ data: Object?, group: Object?) {
+    guard
+      let url = Self.link("group-thread", "groupId", group) ?? Self.link("thread", "botId", data)
     else { return nil }
-    self.bot = bot
-    self.space = space
+    self.url = url
     character = data?["avatarCharacter"] as? String
   }
 
-  // Expo Router's thread screen selects this space before loading the bot's chat.
-  var url: URL? {
+  // Expo Router's thread screen selects this space before loading the conversation.
+  private static func link(_ screen: String, _ key: String, _ data: Object?) -> URL? {
+    guard let id = data?[key] as? String, !id.isEmpty,
+      let space = data?["spaceId"] as? String, !space.isEmpty
+    else { return nil }
     var link = URLComponents()
     link.scheme = "tangow"
-    link.host = "thread"
+    link.host = screen
     link.queryItems = [
-      URLQueryItem(name: "botId", value: bot), URLQueryItem(name: "spaceId", value: space),
+      URLQueryItem(name: key, value: id), URLQueryItem(name: "spaceId", value: space),
     ]
     return link.url
   }
@@ -52,7 +54,7 @@ struct HomeSchedule {
     guard let format = response["format"] as? NSNumber, CFGetTypeID(format) != CFBooleanGetTypeID(),
       format == NSNumber(value: Self.format)
     else {
-      data = response.filter { $0.key == "primaryBot" }
+      data = response.filter { ["primaryBot", "group"].contains($0.key) }
       return
     }
     if response["unchanged"] as? NSNumber === kCFBooleanTrue,
@@ -60,6 +62,7 @@ struct HomeSchedule {
       var previous = cached?.data
     {
       if let primary = response["primaryBot"] { previous["primaryBot"] = primary }
+      previous["group"] = response["group"]
       data = previous
     } else {
       data = response
@@ -69,7 +72,8 @@ struct HomeSchedule {
   var version: String? { data["versionId"] as? String }
 
   func entries(now: Date) -> [HomeEntry] {
-    let primary = Conversation(data["primaryBot"] as? Object)
+    let group = data["group"] as? Object
+    let primary = Conversation(data["primaryBot"] as? Object, group: group)
     let empty = HomeEntry(.empty, at: now, destination: primary)
     let parser = ISO8601DateFormatter()
     parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -79,7 +83,7 @@ struct HomeSchedule {
     }
     guard version != nil, let expiry = date(data["expiresAt"]), expiry > now,
       let frames = data["frames"] as? [Object], (1...8).contains(frames.count),
-      let source = Conversation(data)
+      let source = Conversation(data, group: group)
     else { return [empty] }
 
     var entries: [HomeEntry] = []
@@ -105,6 +109,8 @@ extension ExtensionSession {
 }
 
 enum HomeTimeline {
+  private enum FetchError: Error { case notFound }
+
   private static var directory: URL { URL.cachesDirectory.appending(path: "home-widgets") }
   private static var defaultFile: URL { URL.cachesDirectory.appending(path: "home-widget.json") }
 
@@ -139,7 +145,7 @@ enum HomeTimeline {
     }
   }
 
-  static func entries(id: String?, refresh: Bool) async -> [HomeEntry] {
+  static func entries(id: String?, refresh: Bool, shown: Bool = false) async -> [HomeEntry] {
     do {
       guard let session = try ExtensionSession.load() else { return signedOut() }
       let file = file(for: id)
@@ -150,6 +156,7 @@ enum HomeTimeline {
         var input: Object = ["format": HomeSchedule.format]
         input["knownVersionId"] = cached?.version
         input["id"] = id
+        if shown { input["shown"] = true }
         result = .success(try await fetch(session, "get", input))
       } catch {
         result = .failure(error)
@@ -158,7 +165,10 @@ enum HomeTimeline {
       guard let current = try ExtensionSession.load() else { return signedOut() }
       guard current.owner == session.owner else { return [HomeEntry(.loading)] }
       guard case .success(let answer) = result else {
-        return cached?.entries(now: .now) ?? [HomeEntry(.loading)]
+        if let cached { return cached.entries(now: .now) }
+        // An older server has no widget endpoint.
+        if case .failure(FetchError.notFound) = result { return [HomeEntry(.empty)] }
+        return [HomeEntry(.loading)]
       }
       guard let json = answer else { return signedOut() }
       let schedule = HomeSchedule(json, cached: cached)
@@ -192,6 +202,7 @@ enum HomeTimeline {
     let (bytes, response) = try await client.bytes(for: request, delegate: NoRedirect())
     let status = (response as? HTTPURLResponse)?.statusCode
     if status == 401 { return nil }
+    if status == 404 { throw FetchError.notFound }
     guard status == 200 else { throw URLError(.badServerResponse) }
     var buffer = Data()
     for try await byte in bytes {

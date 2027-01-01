@@ -79,15 +79,13 @@ function createDeps(
     event: {
       create: vi.fn(async ({ data }: { data: object }) => ({ id: "evt-1", seq: 8, ...data })),
     },
-    chatGroupPerson: { updateMany: vi.fn(async () => ({ count: 0 })) },
     thread: {
-      updateMany: vi.fn(async () => ({ count: 2 })),
       findUniqueOrThrow: vi.fn(async () => ({ nextEventSeq: 9 })),
     },
     bot: { findFirst: vi.fn(async () => ({ id: "bot-2" })) },
     // No earlier delivery with this key; what a `SELECT ... FOR UPDATE` on the connection row sees.
     $queryRaw: vi.fn(async (sql: TemplateStringsArray) => {
-      if (sql.join("?").includes("clientNonce")) return [];
+      if (!sql.join("?").includes("agent_connections")) return [];
       if (overrides.connectionRevokedInsideTx || overrides.connectionRevokedAfterReadInsideTx) {
         return [{ status: "revoked" }];
       }

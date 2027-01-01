@@ -1,6 +1,7 @@
 import type { ComputerStatus } from "@tangow/contracts";
 import type { HeldScreenUrl } from "@tangow/core";
 import { computerScreenKey, isScreenUrlReusable, SCREEN_PROXY_TTL_MS } from "@tangow/core";
+import { failureText } from "./failure-text";
 
 export interface ComputerScreenResult {
   url: string | null;
@@ -45,7 +46,7 @@ export async function loadComputerScreen(options: {
     }
     result = {
       url: null,
-      error: error instanceof Error && error.message ? error.message : options.fallbackError,
+      error: failureText(error, options.fallbackError),
     };
   }
   if (!options.isCurrent()) return null;

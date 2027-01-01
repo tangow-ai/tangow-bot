@@ -6,7 +6,7 @@ import SwiftUI
     let output = URL(filePath: CommandLine.arguments[2])
     let bot: Object = ["botId": "primary", "spaceId": "home", "avatarCharacter": "atlas"]
     var entries: [(String, HomeEntry)] = [
-      ("empty", HomeEntry(.empty, destination: Conversation(bot))),
+      ("empty", HomeEntry(.empty, destination: Conversation(bot, group: nil))),
       ("signed-out", HomeEntry(.signedOut)), ("loading", HomeEntry(.loading)),
       ("gallery", HomeEntry(.gallery)),
     ]
@@ -76,12 +76,27 @@ import SwiftUI
     precondition(
       entries.first?.destination?.url?.absoluteString == "tangow://thread?botId=source&spaceId=away"
     )
-    precondition(entries.last?.destination?.bot == "primary")
+    let primary = "tangow://thread?botId=primary&spaceId=home"
+    precondition(entries.last?.destination?.url?.absoluteString == primary)
     let later = entries[1].date
     var reply: Object = ["format": 1, "versionId": "1", "unchanged": true]
     precondition(HomeSchedule(reply, cached: cached).entries(now: later).count == 3)
     let future = HomeSchedule(["format": 2, "primaryBot": bot], cached: cached)
-    precondition(future.entries(now: now).first?.destination?.bot == "primary")
+    precondition(future.entries(now: now).first?.destination?.url?.absoluteString == primary)
+    reply["primaryBot"] = bot
+    reply["group"] = ["groupId": "garden", "spaceId": "shared"]
+    let shared = HomeSchedule(reply, cached: cached)
+    for entry in shared.entries(now: now) {
+      precondition(
+        entry.destination?.url?.absoluteString
+          == "tangow://group-thread?groupId=garden&spaceId=shared")
+    }
+    precondition(shared.entries(now: now).last?.destination?.character == "atlas")
+    // The person left the group, or it was deleted.
+    reply["group"] = NSNull()
+    precondition(
+      HomeSchedule(reply, cached: shared).entries(now: now).last?.destination?.url?.absoluteString
+        == primary)
     reply["unchanged"] = false
     for invalid in [
       reply, ["format": 1, "versionId": "1", "unchanged": NSNumber(value: 1)], ["format": 2], [:],

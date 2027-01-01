@@ -1,7 +1,7 @@
 import { memoryAppNames, memoryDate, memoryOrigin, useObservations } from "@tangow/chat-ui/memory";
 import type { BotSharing, MemoryDocument, MemoryRecord } from "@tangow/contracts";
 import { channelMemoryGroup, memoryGroupLines, showsTeamMemory } from "@tangow/core";
-import { useIsFocused, useNavigation, useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform } from "react-native";
 import { accountMemory, observations } from "../../lib/account-memory";
@@ -230,8 +230,6 @@ export function MemoryDetails({
   onDelete: () => void;
   onLeave?: (leave: () => void) => void;
 }) {
-  const router = useRouter();
-  const navigation = useNavigation();
   const { t } = useI18n();
   const { text, source, createdAt, canDelete } = record;
   const name = memoryOrigin(record);
@@ -240,7 +238,7 @@ export function MemoryDetails({
   const team = record.scope === "team";
   function showSource() {
     if (!source) return;
-    openChat(router, navigation.getState(), {
+    openChat({
       pathname: "/thread",
       params: {
         botId: source.botId,

@@ -88,8 +88,10 @@ Content passing under the header fades out instead of meeting a band.
   It stops above the composer instead while a notice, a reply chip or the
   mention picker sits over the bar: it would show through their tints.
 - iPhone: the bar is transparent. Its back and action buttons take Liquid
-  Glass natively on iOS 26. The native scroll-edge effect does not reach
-  the thread's inverted list, so `ThreadScrollEdge`
+  Glass natively on iOS 26. The native scroll-edge effect can dim the entire
+  inverted list, so the thread disables it with `ScrollViewMarker`. The iOS
+  app builds `react-native-screens` from source because Expo's precompiled
+  module omits the marker. `ThreadScrollEdge`
   (`apps/mobile/components/ambient-background.tsx`) lays the ambient itself
   back over the bar's height plus a short fade (24 pt on Home and Your turn,
   40 pt in a conversation): opaque down to 65%, so nothing reads behind the
@@ -134,8 +136,8 @@ passing under it.
 - Menus, the account menu included, are `menu` at radius 14 with rows of 8;
   the palette is `list` at radius 20 with rows of 14 (`rounded-card`), the
   selected row on `sidebarAccent`, as in menus.
-- A run failure sits above the composer on a 44 px `destructive` tint at 8%,
-  `rounded-full`, never as a block in the thread.
+- On iPhone, a run failure sits above the composer on a 44 px `destructive` tint
+  at 8%, `rounded-full`. On web it is a [line in the thread](thread.md#failed-run-line).
 - Phone width on web and iPhone screens outside the thread take the same
   chrome: round buttons and capsules on `control`, lists and groups on the
   ambient light. On web the bot list is the sidebar itself, as its own page,

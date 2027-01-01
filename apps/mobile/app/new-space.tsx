@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, TextInput } from "react-native";
 import { useSheetCancel } from "../components/sheet-cancel";
 import { rpc, selectSpace } from "../lib/api";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { backToTabList } from "../lib/tab-navigation";
@@ -32,7 +33,7 @@ export default function NewSpace() {
       }
       backToTabList(router, navigation.getState());
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Could not create space"));
+      setError(failureText(reason, t("Could not create space")));
       setPending(false);
     }
   }

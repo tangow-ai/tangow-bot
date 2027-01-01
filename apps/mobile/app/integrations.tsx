@@ -24,6 +24,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ConnectorIcon } from "../components/connector-icon";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { loadLastBotId } from "../lib/last-bot";
 import { native, useThemedStyles } from "../lib/native";
@@ -101,7 +102,7 @@ export default function Integrations() {
   useEffect(() => {
     void refresh().catch((reason) => {
       setCatalogReady(false);
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not load integrations"));
+      setCatalogError(failureText(reason, t("Could not load integrations")));
     });
     void loadLastBotId().then(setLastBotId);
     return () => connectionAttempt.current?.abort();
@@ -196,7 +197,7 @@ export default function Integrations() {
         if (row?.status === "connected") {
           if (controller.signal.aborted) return;
           void notifyAppConnected(item);
-          await refresh();
+          await refresh().catch(() => undefined);
           setToolsTick((tick) => tick + 1);
           return;
         }
@@ -209,7 +210,7 @@ export default function Integrations() {
       );
     } catch (reason) {
       if (controller.signal.aborted) return;
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not connect"));
+      setCatalogError(failureText(reason, t("Could not connect")));
     } finally {
       if (connectionAttempt.current === controller) {
         connectionAttempt.current = null;
@@ -223,10 +224,10 @@ export default function Integrations() {
     setCatalogError(null);
     try {
       await rpc("connections/revoke", { connectionId: row.id });
-      await refresh();
+      await refresh().catch(() => undefined);
       setToolsTick((tick) => tick + 1);
     } catch (reason) {
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not revoke connection"));
+      setCatalogError(failureText(reason, t("Could not revoke connection")));
     } finally {
       setPending(null);
     }
@@ -249,7 +250,7 @@ export default function Integrations() {
       );
       setLabelDrafts((current) => ({ ...current, [row.id]: updated.displayName }));
     } catch (reason) {
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not rename connection"));
+      setCatalogError(failureText(reason, t("Could not rename connection")));
     } finally {
       setPending(null);
     }
@@ -268,10 +269,10 @@ export default function Integrations() {
       for (const row of matches) {
         await rpc("connections/revoke", { connectionId: row.id });
       }
-      await refresh();
+      await refresh().catch(() => undefined);
       closeDetail();
     } catch (reason) {
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not revoke connection"));
+      setCatalogError(failureText(reason, t("Could not revoke connection")));
       await refresh().catch(() => undefined);
     } finally {
       setPending(null);

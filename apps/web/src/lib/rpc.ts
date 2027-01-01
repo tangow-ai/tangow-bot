@@ -2,6 +2,7 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import type { AppContract } from "@tangow/contracts";
+import { WIDGET_LINES_HEADER } from "@tangow/contracts";
 
 const SPACE_STORAGE_KEY = "tangow:space-id";
 
@@ -65,8 +66,10 @@ const link = new RPCLink<RpcClientContext>({
     const request = new Request(input, init);
     const spaceId =
       options.context.spaceId === undefined ? selectedSpaceId() : options.context.spaceId;
+    const headers = withSpaceHeaders(request.headers, spaceId);
+    headers.set(WIDGET_LINES_HEADER, "1");
     return fetch(request, {
-      headers: withSpaceHeaders(request.headers, spaceId),
+      headers,
       credentials: "include",
     });
   },

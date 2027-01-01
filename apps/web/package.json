@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@lingui/core": "6.6.0",
-    "@lingui/message-utils": "6.6.0",
     "@lingui/react": "6.6.0",
     "@novnc/novnc": "1.7.0",
     "@orpc/client": "1.15.0",

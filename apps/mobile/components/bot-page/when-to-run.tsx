@@ -42,6 +42,7 @@ import {
 import { currentApiBase, rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
 import { deviceTimezone } from "../../lib/bot-page";
+import { failureText } from "../../lib/failure-text";
 import { useI18n } from "../../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native";
 import {
@@ -52,7 +53,6 @@ import {
   triggerLabel,
   unitLabel,
 } from "../../lib/routine-copy";
-import { serverMessage } from "../../lib/server-error";
 import { nativeTextStyle } from "../../lib/typography";
 import { readWebhookKey, rotateWebhookKey } from "../../lib/webhook-key";
 import { NativeSymbol } from "../native-symbol";
@@ -563,14 +563,13 @@ function InboundDetails({
   const [rotating, setRotating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const base = `${currentApiBase()}/api/v1/bots/${botId}`;
-  const fail = (failure: unknown) => setError(serverMessage(failure) || t("Couldn't create"));
 
   // Read as the sheet opens, so the key shows before the routine is saved.
   useEffect(() => {
     let open = true;
     readWebhookKey(botId).then(
       (value) => open && setKey(value),
-      (failure) => open && fail(failure),
+      (failure) => open && setError(failureText(failure, t("Could not load"))),
     );
     return () => {
       open = false;
@@ -587,10 +586,13 @@ function InboundDetails({
           setRotating(true);
           setError(null);
           rotateWebhookKey(botId)
-            .then((value) => {
-              setKey(value);
-              setShown(false);
-            }, fail)
+            .then(
+              (value) => {
+                setKey(value);
+                setShown(false);
+              },
+              (failure) => setError(failureText(failure, t("Could not save"))),
+            )
             .finally(() => setRotating(false));
         },
       },

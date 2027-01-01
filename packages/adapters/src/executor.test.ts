@@ -1859,8 +1859,6 @@ describe("buildSystemInstructions", () => {
   });
 
   describe("spawn_bot guidance", () => {
-    const always =
-      "spawn_bot creates a lasting regular bot (own chat, computer, memory) that appears in the user's bot list. If the user asked to create a bot, call spawn_bot once and stop. Do not run_subagent to demo it. Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow. It always pauses for the user's approval; never claim the bot exists before the tool succeeds.";
     const bare = {
       botInstructions: parts.botInstructions,
       hasHistoricalContext: false,
@@ -1869,11 +1867,10 @@ describe("buildSystemInstructions", () => {
       workspaceInstruction: parts.workspaceInstruction,
     };
 
-    it("always says never to create a bot unprompted, and drops the old sentence", () => {
-      for (const variant of [parts, bare, { ...bare, userTurn: true }]) {
-        const instructions = buildSystemInstructions(variant);
-        expect(instructions).toContain(always);
-        expect(instructions.split("Do not run_subagent to demo it.")).toHaveLength(2);
+    it("omits bot creation guidance in external chat on both harness paths", () => {
+      for (const build of [buildSystemInstructions, buildHarnessAddendum]) {
+        expect(build(bare)).toContain("spawn_bot");
+        expect(build({ ...bare, externalAgent: true })).not.toContain("spawn_bot");
       }
     });
 

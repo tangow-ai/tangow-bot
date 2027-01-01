@@ -31,10 +31,10 @@ import {
   useBotPageContext,
 } from "../lib/bot-page";
 import { botRunEpoch, subscribeBotRunEnds } from "../lib/bot-page-state";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
 import { cadenceLine, draftError } from "../lib/routine-copy";
-import { serverMessage } from "../lib/server-error";
 import { leaveTextField, restingText } from "../lib/text-field";
 import { nativeTextStyle } from "../lib/typography";
 import { readWebhookKey } from "../lib/webhook-key";
@@ -169,7 +169,7 @@ function RoutineDetail({
       await update(checked.patch);
       return null;
     } catch (error) {
-      return serverMessage(error) || t("Could not save");
+      return failureText(error, t("Could not save"));
     }
   };
 
@@ -179,7 +179,7 @@ function RoutineDetail({
       await rpc("routines/testRun", { routineId: routine.id });
       setTestRuns((count) => count + 1);
     } catch (error) {
-      Alert.alert(t("Could not run routine"), serverMessage(error) || t("Try again."));
+      Alert.alert(t("Could not run routine"), failureText(error, t("Try again.")));
     } finally {
       setRunning(false);
     }
@@ -195,7 +195,7 @@ function RoutineDetail({
           setDeleting(true);
           void onDelete().catch((error: unknown) => {
             setDeleting(false);
-            Alert.alert(t("Could not delete routine"), serverMessage(error) || t("Try again."));
+            Alert.alert(t("Could not delete routine"), failureText(error, t("Try again.")));
           });
         },
       },

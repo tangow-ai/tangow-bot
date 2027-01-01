@@ -29,7 +29,7 @@ import {
   UserAvatar,
   UserBubble,
 } from "@tangow/ui-web";
-import { BookOpen, Clock, Loader2 } from "lucide-react";
+import { BookOpen, Clock, Loader2, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useMemo, useRef } from "react";
 import { WidgetBlockView } from "./widget-block";
@@ -90,6 +90,13 @@ export function previewMessageText(message: { blocks: readonly MessageBlock[] })
     return t`Attachment`;
   }
   return t`Message`;
+}
+
+export function deletedWidgetLine(title: string): MessageRowMeta {
+  return {
+    label: t`Widget deleted · ${title}`,
+    icon: <Trash2 aria-hidden className="size-3.5 shrink-0" />,
+  };
 }
 
 export function skillLine(
@@ -237,6 +244,9 @@ export const MessageView = memo(function MessageView({
       className="block max-w-3/4 truncate rounded-card bg-muted px-3 py-2 text-start text-meta text-muted-foreground duration-(--duration-hover) ease-quiet hover:text-foreground"
       dir="auto"
     >
+      {replyPreview?.role === "user" && replyPreview.agent ? (
+        <bdi>{replyPreview.agent.name} · </bdi>
+      ) : null}
       {replyPreview ? previewMessageText(replyPreview) : t`Earlier message`}
     </button>
   ) : null;
@@ -479,7 +489,9 @@ export const MessageView = memo(function MessageView({
       if (block.kind === "image") {
         if (i !== firstImageBlock) return null;
         const sender =
-          side === "user" ? t`You` : (person?.name ?? speakerName ?? author?.name ?? t`Bot`);
+          side === "user" && message.role === "user"
+            ? (message.agent?.name ?? t`You`)
+            : (person?.name ?? speakerName ?? author?.name ?? t`Bot`);
         return (
           <ImageStack
             key={i}
@@ -518,7 +530,11 @@ export const MessageView = memo(function MessageView({
               className="wrap-anywhere"
               dir="auto"
             >
-              <UserText text={shown} mentions={mentions} />
+              <UserText
+                text={shown}
+                mentions={mentions}
+                agent={message.role === "user" && !!message.agent}
+              />
             </UserBubble>
           );
         }

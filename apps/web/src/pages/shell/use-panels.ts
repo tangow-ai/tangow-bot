@@ -12,14 +12,27 @@ export function usePanels({ bots, archivedBots, active, activeGroup }: Roster) {
   botPageRef.current = botPage;
   // An archived bot picked from the sidebar, whose page shows instead of the thread's bot.
   const [pickedBotId, setPickedBotId] = useState<string | null>(null);
+  const inGroup = useRef(false);
+  inGroup.current = activeGroup !== undefined;
+  /** The picked bot is a member of the open group, not an archived one. */
+  const memberPage = useRef(false);
   const showBotPage = useCallback((view: BotPageView) => {
+    memberPage.current = false;
     setPickedBotId(null);
     setBotPage(view);
     setPanel("bot");
   }, []);
   const showArchivedBotPage = useCallback((botId: string) => {
+    memberPage.current = false;
     setPickedBotId(botId);
     setBotPage({ tab: "activity", detail: null });
+    setPanel("bot");
+  }, []);
+  // Opens a bot's model choice: the thread's own bot, or a member of the open group.
+  const showBotModel = useCallback((botId: string) => {
+    memberPage.current = inGroup.current;
+    setPickedBotId(inGroup.current ? botId : null);
+    setBotPage({ tab: "settings", detail: { kind: "model" } });
     setPanel("bot");
   }, []);
   const panelCoversThread = useRef(false);
@@ -30,6 +43,17 @@ export function usePanels({ bots, archivedBots, active, activeGroup }: Roster) {
   useEffect(() => {
     setBotPage((view) => (view.detail ? { ...view, detail: null } : view));
   }, [active?.id]);
+
+  // A member's page belongs to the group it was opened from.
+  useEffect(
+    () => () => {
+      if (!memberPage.current) return;
+      memberPage.current = false;
+      setPickedBotId(null);
+      setPanel((current) => (current === "bot" ? null : current));
+    },
+    [activeGroup?.id],
+  );
 
   // A routine open in the panel belongs to the bot that was showing: a switch closes it.
   useEffect(() => {
@@ -60,6 +84,7 @@ export function usePanels({ bots, archivedBots, active, activeGroup }: Roster) {
     setPickedBotId,
     showBotPage,
     showArchivedBotPage,
+    showBotModel,
     pageBot,
     panelCoversThread,
     panelOpen,

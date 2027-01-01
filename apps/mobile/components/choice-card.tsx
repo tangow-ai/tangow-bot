@@ -3,6 +3,7 @@ import { CHOICE_DISMISSED_ANSWER_ID } from "@tangow/contracts";
 import { useState } from "react";
 import { AccessibilityInfo, Text, View } from "react-native";
 import { rpc } from "../lib/api";
+import { failureText } from "../lib/failure-text";
 import { selectionHaptic } from "../lib/haptics";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
@@ -44,7 +45,7 @@ export function ChoiceCard({
       // The answered card and the follow-up messages arrive through the thread's own stream.
       await rpc("onboarding/choose", { botId, optionId });
     } catch (reason) {
-      fail(reason instanceof Error ? reason.message : t("Could not save this choice"));
+      fail(failureText(reason, t("Could not save this choice")));
       setPendingOptionId(null);
     }
   }
@@ -57,7 +58,7 @@ export function ChoiceCard({
       await rpc("onboarding/dismissFocus", { botId });
       setLocallyDismissed(true);
     } catch (reason) {
-      fail(reason instanceof Error ? reason.message : t("Could not dismiss"));
+      fail(failureText(reason, t("Could not dismiss")));
       setDismissing(false);
     }
   }

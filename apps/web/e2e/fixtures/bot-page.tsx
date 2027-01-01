@@ -124,7 +124,7 @@ const ROUTINES: Routine[] = [
       "Every Monday morning, sum up last week's inbox for the team: what was decided, what is still waiting, and what arrives next week. Five lines at most.",
     lastRunAt: at(-26 * HOUR),
     lastRunStatus: "failed",
-    lastRunFailureKind: "provider",
+    lastRunFailureKind: "model_limit",
     messageProvider: "slack",
   }),
   routine("routine-3", "Invoice watch", {
@@ -169,7 +169,7 @@ const RUNS: RunActivityRow[] = NEW
   : [
       run(0, 0.05, { ...sweep, status: "running", completedAt: null }),
       run(1, 1, invoices),
-      run(2, 2, { ...digest, status: "failed", failureKind: "provider" }),
+      run(2, 2, { ...digest, status: "failed", failureKind: "model_limit" }),
       run(4, 24, sweep),
       run(5, 25, sweep),
       run(6, 26, sweep),

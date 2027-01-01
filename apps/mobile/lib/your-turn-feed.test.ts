@@ -1,7 +1,8 @@
 import type { YourTurnItem } from "@tangow/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { rpc } from "./api.js";
 import type { Answered, Phase } from "./your-turn-feed.js";
-import { visibleItems } from "./your-turn-feed.js";
+import { answerYourTurn, visibleItems } from "./your-turn-feed.js";
 
 const card = (entryId: string, createdAt: string) =>
   ({ entryId, createdAt, card: { status: "pending" } }) as unknown as YourTurnItem;
@@ -36,4 +37,36 @@ describe("visibleItems", () => {
       "late",
     ]);
   });
+});
+
+vi.mock("./api.js", () => ({
+  captureApiRequestContext: async (spaceId: string) => ({ spaceId }),
+  rpc: vi.fn(),
+}));
+
+it("reads the card’s own channel before the answer can trigger a new unread reply", async () => {
+  let finishRead!: () => void;
+  vi.mocked(rpc).mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      finishRead = resolve;
+    }),
+  );
+  const item = {
+    ...card("ask", "2026-01-01"),
+    runId: "run",
+    botId: "bot",
+    groupId: "channel",
+    spaceId: "away",
+  };
+  const answering = answerYourTurn(item, "yes");
+  await vi.waitFor(() => expect(rpc).toHaveBeenCalledOnce());
+  const options = { requestContext: { spaceId: "away" } };
+  expect(rpc).toHaveBeenCalledWith("threads/markRead", { groupId: "channel" }, options);
+  finishRead();
+  await answering;
+  expect(rpc).toHaveBeenLastCalledWith(
+    "threads/answer",
+    expect.objectContaining({ groupId: "channel" }),
+    options,
+  );
 });

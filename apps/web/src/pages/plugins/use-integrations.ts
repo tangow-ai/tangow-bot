@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Connection, ConnectionCatalogItem } from "@tangow/contracts";
 import { abortableDelay } from "@tangow/core";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { rpc } from "../../lib/rpc";
 
 type ConnectionTool = { name: string; description: string };
@@ -70,9 +71,7 @@ export function useIntegrations({ activeBotId }: { activeBotId?: string }) {
 
   useEffect(() => {
     void refresh()
-      .catch((err: unknown) =>
-        setCatalogError(err instanceof Error ? err.message : t`Could not load integrations`),
-      )
+      .catch((err: unknown) => setCatalogError(failureText(err, t`Could not load integrations`)))
       .finally(() => setLoading(false));
     return () => connectionAttempt.current?.abort();
   }, []);
@@ -197,7 +196,7 @@ export function useIntegrations({ activeBotId }: { activeBotId?: string }) {
       await refresh().catch(() => undefined);
     } catch (err) {
       if (controller.signal.aborted) return;
-      setCatalogError(err instanceof Error ? err.message : t`Could not connect`);
+      setCatalogError(failureText(err, t`Could not connect`));
     } finally {
       if (connectionAttempt.current === controller) {
         connectionAttempt.current = null;
@@ -218,7 +217,7 @@ export function useIntegrations({ activeBotId }: { activeBotId?: string }) {
       await refresh().catch(() => undefined);
       setToolsTick((tick) => tick + 1);
     } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : t`Could not revoke connection`);
+      setCatalogError(failureText(err, t`Could not revoke connection`));
     } finally {
       setPending(null);
     }
@@ -241,7 +240,7 @@ export function useIntegrations({ activeBotId }: { activeBotId?: string }) {
       await refresh().catch(() => undefined);
       closeDetail();
     } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : t`Could not revoke connection`);
+      setCatalogError(failureText(err, t`Could not revoke connection`));
       await refresh().catch(() => undefined);
     } finally {
       setPending(null);
@@ -262,7 +261,7 @@ export function useIntegrations({ activeBotId }: { activeBotId?: string }) {
       );
       setLabelDrafts((current) => ({ ...current, [row.id]: updated.displayName }));
     } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : t`Could not rename connection`);
+      setCatalogError(failureText(err, t`Could not rename connection`));
     } finally {
       setPending(null);
     }

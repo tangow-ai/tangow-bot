@@ -28,7 +28,8 @@ opens the run. A silent, queued, running or cancelled run draws nothing.
 A failed run is a log line, not a card: no box, a 44 pt row with
 `xmark.circle.fill` in `destructive`, the routine's name (`rowName` 500, never
 truncated) and, muted, the reason in plain words ("No model connected",
-"Computer unavailable", "Model error"). Consecutive failures of one routine
+"Sign-in expired", "No usage left", "Model unavailable", "Computer
+unavailable", "Model error"). Consecutive failures of one routine
 fold onto the newest, which adds "# failures since <time>" (`time`, tabular,
 with the weekday when the first failed on another day) and opens the newest
 failed run. Hidden runs do not break a fold; anything shown between two
@@ -42,6 +43,33 @@ classified by the core, never the raw error. Web renders the message in
 `thread-row.tsx` and the line as `RoutineFailureLine` in
 `apps/web/src/pages/shell/routine-run-line.tsx`, with `lucide-react`'s
 `CircleX`.
+
+The failure's repair, when it has one, is the same button as on a failed run's
+line, under the routine's name.
+
+## Failed run line
+
+A run that failed leaves a line where its reply would have ended, and it stays
+there: `CircleX` (`xmark.circle.fill` on mobile) in `destructive`, one sentence in `rowName`
+500, then under it, aligned on the sentence, the `quickReply` button that repairs
+it. A spent or unavailable model opens that bot's model choice, an expired
+sign-in and a missing model open Connections, and nothing else has a button. A
+missing model is a step to take, not a breakdown: no cross, no exclamation. Only
+the bot's owner sees the button.
+
+Only the newest run a bot ended keeps its red cross and button. Once the bot ends
+another run, completed or failed, the earlier line turns `mutedForeground` at 400
+and loses its button; a stopped run changes nothing. This holds for a routine's
+line too. A line that cut a reply sits 3 px under its bubble. In a group the line
+carries the bot's avatar and name, unless the reply it cut already does.
+
+Debug mode adds "Details" under the line: the original error, whole, in a `mono`
+block that scrolls past about ten lines, with Copy on the same row. A screen
+reader hears the sentence when the failure arrives, never when a conversation
+opens. `packages/core` decides `settled` and `cutsReply` on the row;
+`apps/web/src/pages/shell/run-failure-line.tsx` and
+`apps/mobile/components/run-failure-line.tsx` draw it, and `failureRepair` in
+`packages/core` picks the button.
 
 ## A skill in the conversation
 
@@ -147,8 +175,13 @@ Used by: bot narration (text and progress).
 What the person said: `bg-chat-user` (ink in light, tone on tone in dark),
 `text-chat-user-foreground`, `rounded-bubble`, 12 × 16 padding (11 × 16 on
 iPhone), `whitespace-pre-wrap`, at most 78% of the column, aligned to the end edge. The
-dark fill is the person's alone: a bot never gets it, not even in a
-conversation between bots.
+dark fill belongs to the person or an agent they connected. A bot never gets it.
+
+An agent’s messages carry one “via {name}” under the last bubble in a group,
+aligned to the end with a 12 px inset, in muted `meta`. There’s no avatar.
+On web, desktop and mobile, agent text folds after five displayed lines with a
+fade and “Show more” inside the bubble. “Show less” folds it again. The person’s
+own messages fold after 20 line breaks on web and desktop.
 
 Used by: user messages.
 
