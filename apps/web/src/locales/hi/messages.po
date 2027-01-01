@@ -717,7 +717,7 @@ msgstr "API वापस आ गया है, लेकिन अपडेट �
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "API key"
 msgstr "API कुंजी"
 
@@ -1226,7 +1226,7 @@ msgstr "जाँच हो रही है…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "चेकआउट में स्थानीय बदलाव हैं। अपडेट से पहले उन्हें साफ़ करें।"
 
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:156
 msgid "Choose"
 msgstr "चुनें"
 
@@ -1234,7 +1234,7 @@ msgstr "चुनें"
 msgid "Choose a bot…"
 msgstr "एक बॉट चुनें…"
 
-#: src/pages/VoicePage.tsx:196
+#: src/pages/VoicePage.tsx:203
 msgid "Choose a service to talk to {botName}"
 msgstr "{botName} से बात करने के लिए कोई सेवा चुनें"
 
@@ -1887,7 +1887,7 @@ msgstr "रूटीन चलाया नहीं जा सका"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:87
+#: src/pages/VoicePage.tsx:88
 msgid "Could not save"
 msgstr "सहेजा नहीं जा सका"
 
@@ -2312,7 +2312,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:169
+#: src/pages/VoicePage.tsx:176
 msgid "Dictation and read aloud"
 msgstr "डिक्टेशन और पढ़कर सुनाना"
 
@@ -2744,7 +2744,7 @@ msgstr "हेडर"
 msgid "Header name"
 msgstr "हेडर नाम"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Hear a sample"
 msgstr "एक नमूना सुनें"
 
@@ -3814,7 +3814,7 @@ msgstr ""
 msgid "Pin"
 msgstr "पिन करें"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Playing…"
 msgstr "प्ले हो रहा है…"
 
@@ -3909,7 +3909,7 @@ msgid "Reasoning effort"
 msgstr "रीज़निंग प्रयास"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:216
+#: src/pages/VoicePage.tsx:223
 msgid "Recommended"
 msgstr ""
 
@@ -3922,7 +3922,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:43
 #: src/pages/shell/voice-pill.tsx:80
-#: src/pages/VoicePage.tsx:135
+#: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "फिर से कनेक्ट करें"
 
@@ -4778,7 +4778,7 @@ msgstr ""
 msgid "Submit"
 msgstr "सबमिट करें"
 
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "Subscription"
 msgstr "सब्सक्रिप्शन"
 
@@ -5151,6 +5151,8 @@ msgstr "{name} के ज़रिए"
 msgid "View in conversation"
 msgstr "बातचीत में देखें"
 
+#: src/components/VoiceSelectRow.tsx:23
+#: src/components/VoiceSelectRow.tsx:33
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
@@ -5158,8 +5160,6 @@ msgstr "बातचीत में देखें"
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
-#: src/pages/SpeechServices.tsx:99
-#: src/pages/SpeechServices.tsx:111
 msgid "Voice"
 msgstr "आवाज़"
 
@@ -5170,7 +5170,7 @@ msgstr "आवाज़ और जवाब"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:160
+#: src/pages/VoicePage.tsx:167
 msgid "Voice mode"
 msgstr "वॉइस मोड"
 
