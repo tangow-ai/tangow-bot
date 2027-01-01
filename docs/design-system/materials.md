@@ -98,6 +98,39 @@ Values: `voiceLight` in `packages/ui-tokens/src/materials.ts`; classes:
 `rk-voice-light*`; component: `VoiceLight`. Don't: use a red, mix two hues, or let
 it reach the messages.
 
+## Whose turn it is
+
+The voice's pill shows who speaks and whether the bot has understood, in the header and
+detached. None of it changes the pill's width or the head's size.
+
+| The pill shows | When |
+| --- | --- |
+| bars in ink | the microphone is open: they follow it |
+| an ink arc around the head | words were understood and the microphone has been quiet for 300 ms, or the bot works, and its voice is silent. Without work or an answer it leaves after 8 s |
+| bars in the bot's clay | the bot's voice is heard, and for 600 ms after it so that they hold between two words |
+
+Words are understood about a second after they are said, so the microphone tells when the person
+stops, not the words. Late words never remove the arc; the person talking again does. Nor do they
+bring it back once the voice answers. In a room that has not been quiet for 5 s, the arc shows a
+second after the last word instead.
+
+The arc is a 2 px stroke with round ends on a faint full ring, 34 across, which leaves 1 px of
+glass outside it. A 1 px line of `card` inside it parts it from the head, whatever the character
+wears. It turns once per `flow`. It fades over `arrive`, as does the colour of the
+bars. Both show over a closed microphone, never while the voice opens or is paused. Under reduced
+motion the arc stands still, and the bars rest as dots in the clay.
+
+The clay of a thin mark on glass reads at 3:1 or more, so some differ from the body's:
+
+| Clay | Light | Dark |
+| --- | --- | --- |
+| `ball` | `#A34B50` | `#C9757A` |
+| `capsule` | `#8287AD` | `#9297BE` |
+| `block` | `#67937A` | `#96BCA3` |
+
+Values: `voiceClay` in `packages/ui-tokens/src/materials.ts`; class: `rk-voice-arc`; timing:
+`apps/web/src/lib/live-voice-turn.ts`.
+
 ## Scroll edge
 
 Content passing under the header fades out instead of meeting a band.

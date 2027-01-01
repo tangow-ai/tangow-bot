@@ -1393,6 +1393,10 @@ export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("relay"), message: z.string() }),
   z.object({ type: z.literal("heartbeat") }),
+  /** The provider understood words of the person. */
+  z.object({ type: z.literal("heard") }),
+  /** The bot starts or stops working on what the voice passed on. */
+  z.object({ type: z.literal("working"), working: z.boolean() }),
   z.object({
     type: z.literal("ended"),
     reason: z.enum(["idle", "limit", "replaced", "failure"]),

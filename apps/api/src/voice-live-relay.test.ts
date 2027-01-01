@@ -174,7 +174,9 @@ it("carries a spoken request up to the bot and its answer down to the app, in or
     ["c2", "There is nothing else to pass on."],
     ["c1", "All done."],
   ]) {
-    const event = (await stream.next()).value as LiveVoiceStreamEvent;
+    let event = (await stream.next()).value as LiveVoiceStreamEvent;
+    while (event.type === "heard" || event.type === "working")
+      event = (await stream.next()).value as LiveVoiceStreamEvent;
     if (event.type !== "relay") throw new Error(`Unexpected ${event.type}`);
     expect(JSON.parse(event.message)).toMatchObject({ call_id, result: { answer } });
   }

@@ -1,6 +1,7 @@
 import { createRouterClient } from "@orpc/server";
 import type { LiveVoiceEvent } from "@tangow/adapter-kit";
 import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
+import type { LiveVoiceStreamEvent } from "@tangow/contracts";
 import { SessionId } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import {
@@ -17,7 +18,14 @@ import { createRouter } from "./router.js";
 import { createLiveVoiceSessions } from "./voice-live.js";
 
 const sdpOffer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
-const ended = { done: false, value: { type: "ended", reason: "failure" } };
+const ended = { type: "ended", reason: "failure" };
+
+/** The next event that is not about whose turn it is. */
+async function nextOf(stream: AsyncIterator<LiveVoiceStreamEvent>) {
+  let next = await stream.next();
+  while (!next.done && ["heard", "working"].includes(next.value.type)) next = await stream.next();
+  return next.value;
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -169,7 +177,7 @@ it.each(["remove", "archive"] as const)(
     if (action === "remove") await client.bots.remove({ botId: bot.id, deleteMemories: true });
     else await client.bots.archive({ botId: bot.id });
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
-    expect((await stream.next()).value).toEqual({ type: "ended", reason: "failure" });
+    expect(await nextOf(stream)).toEqual(ended);
   },
 );
 
@@ -245,7 +253,7 @@ it("ends sessions on shutdown even when the provider never closes", async () => 
   const stream = await open();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const stopped = liveVoice.shutdown();
-  expect(await stream.next()).toEqual(ended);
+  expect(await nextOf(stream)).toEqual(ended);
   await vi.advanceTimersByTimeAsync(2_000);
   await stopped;
 });
@@ -264,7 +272,7 @@ it("waits for a send in flight before shutdown completes", async () => {
   const shutdown = liveVoice.shutdown().then(() => {
     stopped = true;
   });
-  expect(await stream.next()).toEqual(ended);
+  expect(await nextOf(stream)).toEqual(ended);
   await new Promise((resolve) => setImmediate(resolve));
   expect(stopped).toBe(false);
   release();

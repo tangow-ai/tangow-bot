@@ -26,17 +26,60 @@ export async function answerScriptedVoice(page: Page) {
       },
     });
     Object.assign(window, { liveVoiceSpeakers: speakers, Audio: recorded });
+
+    const voices = new WeakSet<AnalyserNode>();
+    const connect = AudioNode.prototype.connect as (to: AudioNode) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, ...to: [AudioNode]) {
+      const [analyser] = to;
+      const voice = this instanceof MediaStreamAudioSourceNode && this.mediaStream;
+      const app = (window as unknown as Peers).liveVoice?.app;
+      const received = app?.getReceivers()[0]?.track;
+      if (voice && analyser instanceof AnalyserNode && voice.getTracks()[0] === received)
+        voices.add(analyser);
+      return connect.apply(this, to);
+    } as typeof AudioNode.prototype.connect;
+    const measure = AnalyserNode.prototype.getByteFrequencyData;
+    AnalyserNode.prototype.getByteFrequencyData = function (bins) {
+      const { liveVoiceHeard } = window as unknown as Peers;
+      if (liveVoiceHeard && !voices.has(this)) bins.set(liveVoiceHeard);
+      else measure.call(this, bins);
+    };
+
+    /** A silent line until `botSpeaks` opens it: one tone in each band the bars draw. */
+    const mouth = () => {
+      const context = new AudioContext();
+      const volume = context.createGain();
+      volume.gain.value = 0;
+      for (const [hertz, strength] of [
+        [750, 0.16],
+        [1500, 0.1],
+        [2250, 0.06],
+        [3000, 0.03],
+        [3750, 0.02],
+      ] as const) {
+        const tone = context.createOscillator();
+        const share = context.createGain();
+        tone.frequency.value = hertz;
+        share.gain.value = strength;
+        tone.connect(share).connect(volume);
+        tone.start();
+      }
+      const line = context.createMediaStreamDestination();
+      volume.connect(line);
+      return { volume, track: line.stream.getAudioTracks()[0]! };
+    };
     const accept = RTCPeerConnection.prototype.setRemoteDescription;
     RTCPeerConnection.prototype.setRemoteDescription = async function (description) {
       if (description.sdp !== "scripted-answer") return accept.call(this, description);
       const bot = new RTCPeerConnection();
       const toApp: string[] = [];
-      Object.assign(window, { liveVoice: { app: this, bot, toApp } });
+      const { volume, track } = mouth();
+      Object.assign(window, { liveVoice: { app: this, bot, toApp, volume } });
       bot.addEventListener("datachannel", ({ channel }) => {
         channel.addEventListener("message", ({ data }) => toApp.push(data));
       });
       await accept.call(bot, this.localDescription!);
-      bot.addTrack(this.getSenders()[0]!.track!.clone());
+      bot.addTrack(track);
       await bot.setLocalDescription();
       while (bot.iceGatheringState !== "complete") {
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -79,8 +122,14 @@ export function endLiveVoice(page: Page, reason: "idle" | "limit") {
 }
 
 type Peers = {
-  liveVoice?: { app: RTCPeerConnection; bot: RTCPeerConnection; toApp: string[] };
+  liveVoice?: {
+    app: RTCPeerConnection;
+    bot: RTCPeerConnection;
+    toApp: string[];
+    volume: GainNode;
+  };
   liveVoiceSpeakers: HTMLAudioElement[];
+  liveVoiceHeard?: number[];
 };
 
 /** Whether the app plays what the bot sends. */
@@ -142,8 +191,15 @@ export function replaceLiveVoice(page: Page, botId: string) {
 export function hear(page: Page, sound: "voice" | "silence") {
   return page.evaluate(
     (bands) => {
-      AnalyserNode.prototype.getByteFrequencyData = (bins) => bins.set(bands);
+      (window as unknown as Peers).liveVoiceHeard = bands;
     },
     sound === "voice" ? [0, 255, 190, 170, 110, 90] : [0, 0, 0, 0, 0, 0],
   );
+}
+
+/** Opens or closes the bot's mouth: its sound crosses the real connection. */
+export function botSpeaks(page: Page, speaks: boolean) {
+  return page.evaluate((open) => {
+    (window as unknown as Peers).liveVoice!.volume.gain.value = open ? 1 : 0;
+  }, speaks);
 }

@@ -142,6 +142,7 @@ export function voiceLoop(
     threadId: string,
     signal: AbortSignal,
     failed: () => Promise<void>,
+    onWorking: (working: boolean) => void,
   ) => {
     const id = randomUUID();
     let permit = false;
@@ -149,6 +150,7 @@ export function voiceLoop(
     // An ended run takes no more requests but counts as work until its last answer is given.
     const watched = new Set<Tracked>();
     let sending = false;
+    let toldWorking = false;
     const requested = new Set<string>();
     const saved = new Set<string>();
     let announced: Announced | undefined;
@@ -160,6 +162,17 @@ export function voiceLoop(
     const held = new Map<string, { text: string; carries: boolean }>();
     let dropped: string | undefined;
     signal.addEventListener("abort", () => void writeHeld(), { once: true });
+
+    function isWorking() {
+      return sending || Array.from(watched).some((run) => run.working);
+    }
+
+    function tellWorking() {
+      const working = isWorking();
+      if (working === toldWorking) return;
+      toldWorking = working;
+      onWorking(working);
+    }
 
     function track(runId: string, request: Request, beforePause?: string) {
       const current = runs.get(runId);
@@ -178,6 +191,7 @@ export function voiceLoop(
         .catch(failed)
         .finally(() => {
           watched.delete(tracked);
+          tellWorking();
           if (runs.get(runId) === tracked) runs.delete(runId);
         });
     }
@@ -286,6 +300,7 @@ export function voiceLoop(
           return true;
         }
         tracked.working = run.status !== "waiting_input" && run.status !== "waiting_takeover";
+        tellWorking();
         if (tracked.working) {
           if (request.tell) await tellNew(request.tell);
           return false;
@@ -451,6 +466,7 @@ export function voiceLoop(
       const carried = tried.flatMap(([turnId, { text }]) => (turnId === event.turnId ? [] : text));
       await writeHeld();
       sending = true;
+      tellWorking();
       let sent: Awaited<ReturnType<typeof send>> | undefined;
       try {
         sent = await send(deps, actor, {
@@ -506,8 +522,10 @@ export function voiceLoop(
       }
     }
     return {
-      accept,
-      isWorking: () => sending || Array.from(watched).some((run) => run.working),
+      // Told once the event is handled: a message sent is work even before its run is followed.
+      accept: (event: LiveVoiceEvent, session: LiveVoiceSession) =>
+        accept(event, session).finally(tellWorking),
+      isWorking,
     };
   };
 }

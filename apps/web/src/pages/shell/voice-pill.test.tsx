@@ -26,6 +26,8 @@ const voice = {
   resumed: false,
   microphone: "held" as const,
   toggleMicrophone: vi.fn(),
+  speaking: false,
+  arc: false,
   levels: () => [],
   end: vi.fn(),
 };
