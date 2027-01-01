@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import type { Actor, MessageBlock } from "@tangow/contracts";
 import {
@@ -34,6 +35,7 @@ const waiting = "The bot is waiting for you on the screen.";
 const inProgress = "That is in progress. The result will follow.";
 const withheld = "The message was not sent, because it may contain a secret.";
 const EARLY_ANSWER_MS = 5_000;
+const NEW_WORK_CHECK_MS = 500;
 const MAX_HELD_CHARS = 20_000;
 
 function bounded(text: string, end: string) {
@@ -101,7 +103,8 @@ type Request = Replies & {
   settled?: true;
   tookCard: boolean;
 };
-type Tracked = { working: boolean; requests: Request[] };
+/** `answeredBy` is the message told last, until the run has more to do than end. */
+type Tracked = { working: boolean; requests: Request[]; answeredBy?: string };
 
 /** The request that hears about a run: the one that answered its last card, or the oldest. */
 function listener(requests: Request[]) {
@@ -128,6 +131,22 @@ async function informedMessages(prisma: RouterDeps["prisma"], runId: string) {
       WHERE result.type = 'tool.result' AND lookup.type = 'tool.call'
         AND lookup.name NOT IN ('message_user', 'tool_search'))`;
   return new Set(rows.map((row) => row.id));
+}
+
+/** Whether a run has looked up anything that it had not read when it sent this message. */
+async function worksAfter(prisma: RouterDeps["prisma"], runId: string, messageId: string) {
+  const [row] = await prisma.$queryRaw<[{ works: boolean }]>`
+    SELECT EXISTS (
+      SELECT 1 FROM session_entries lookup
+      WHERE lookup."runId" = ${runId} AND lookup.type = 'tool.call'
+        AND lookup.payload ->> 'name' <> 'message_user'
+        AND NOT EXISTS (
+          SELECT 1 FROM session_entries result
+          WHERE result."runId" = ${runId} AND result.type = 'tool.result'
+            AND result.payload ->> 'callId' = lookup.payload ->> 'callId'
+            AND result."createdAt" <= (
+              SELECT "createdAt" FROM session_entries WHERE id = ${messageId}))) AS works`;
+  return row.works;
 }
 
 export function voiceLoop(
@@ -167,8 +186,9 @@ export function voiceLoop(
       return sending || Array.from(watched).some((run) => run.working);
     }
 
+    /** The app waits for the voice once it has the answer, not for the run's private end. */
     function tellWorking() {
-      const working = isWorking();
+      const working = sending || Array.from(watched).some((run) => run.working && !run.answeredBy);
       if (working === toldWorking) return;
       toldWorking = working;
       onWorking(working);
@@ -180,11 +200,12 @@ export function voiceLoop(
         if (current.requests.includes(request)) return;
         current.requests.push(request);
         current.requests.sort((a, b) => a.arrival - b.arrival);
+        current.answeredBy = undefined;
         const told = listener(current.requests);
         for (const other of current.requests) if (other !== told) other.acknowledge().catch(failed);
         return;
       }
-      const tracked = { working: true, requests: [request] };
+      const tracked: Tracked = { working: true, requests: [request] };
       runs.set(runId, tracked);
       watched.add(tracked);
       void watch(runId, tracked, beforePause)
@@ -225,7 +246,20 @@ export function voiceLoop(
           const text = informed.has(id) && liveVoiceReply(blocks);
           if (!text) continue;
           told = { id, to: [...tracked.requests] };
+          tracked.answeredBy = id;
           await tell(text);
+          tellWorking();
+          void followNewWork(id).catch(failed);
+        }
+      }
+      /** A tool call gives the thread no event, so this looks for one. */
+      async function followNewWork(id: string) {
+        for (;;) {
+          await delay(NEW_WORK_CHECK_MS);
+          if (signal.aborted || !watched.has(tracked) || tracked.answeredBy !== id) return;
+          if (!(await worksAfter(prisma, runId, id))) continue;
+          if (tracked.answeredBy === id) tracked.answeredBy = undefined;
+          return tellWorking();
         }
       }
       async function refresh() {
@@ -300,6 +334,7 @@ export function voiceLoop(
           return true;
         }
         tracked.working = run.status !== "waiting_input" && run.status !== "waiting_takeover";
+        if (!tracked.working) tracked.answeredBy = undefined;
         tellWorking();
         if (tracked.working) {
           if (request.tell) await tellNew(request.tell);

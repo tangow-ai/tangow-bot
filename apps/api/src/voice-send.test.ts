@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { LiveVoiceEvent, LiveVoiceRequest, LiveVoiceSession } from "@tangow/adapter-kit";
 import { runContinueJob } from "@tangow/adapter-kit";
 import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
@@ -1626,7 +1627,7 @@ async function answeredEarly() {
 }
 
 it("says each message written after a lookup at once, in order, and none again at the end", async () => {
-  const { run, messageUser, finish, answers, working } = await answeredEarly();
+  const { run, messageUser, finish, answers, working, told } = await answeredEarly();
   await messageUser(run.id, "Rain is due tonight.");
   const both = [sunny, ["weather", "Rain is due tonight."]];
   await vi.waitFor(() => expect(answers).toEqual(both));
@@ -1634,7 +1635,32 @@ it("says each message written after a lookup at once, in order, and none again a
   await finish(run.id, []);
   await vi.waitFor(() => expect(working()).toBe(false));
   expect(answers).toEqual(both);
+  expect(told).toEqual([true, false]);
 });
+
+it.each(["a new lookup", "a card answered on the screen", "another request"])(
+  "tells the app that the bot works again after a message and %s, until the next message",
+  async (cause) => {
+    const data = await answeredEarly();
+    const { run, callTool, ask, request, messageUser, finish, answers, working, told, prisma } =
+      data;
+    await vi.waitFor(() => expect(told).toEqual([true, false]));
+    if (cause === "a new lookup") await callTool(run.id, "search_runs");
+    else if (cause === "another request") request("tomorrow", "And tomorrow?");
+    else {
+      await ask(run.id, { kind: "ask", text: "Which city?" });
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+      await data.logUnrelated();
+    }
+    await vi.waitFor(() => expect(told).toEqual([true, false, true]));
+    await messageUser(run.id, "Rain is due tonight.");
+    await vi.waitFor(() => expect(told).toEqual([true, false, true, false]));
+    await finish(run.id, []);
+    await vi.waitFor(() => expect(working()).toBe(false));
+    expect(told).toEqual([true, false, true, false]);
+  },
+);
 
 it("gives its answer at the end to a request that joined after the run's last message", async () => {
   const { run, request, taken, finish, answers } = await answeredEarly();
@@ -1775,7 +1801,7 @@ it("speaks message_user from the real executor without private final text", asyn
 
 it("speaks the real executor's answer before the run ends, never what it said before looking", async () => {
   const ending = Promise.withResolvers<void>();
-  const { worker, request, sent, answers, working } = await workerConversation([
+  const { worker, request, sent, answers, working, told } = await workerConversation([
     {
       expect() {},
       response: {
@@ -1801,11 +1827,16 @@ it("speaks the real executor's answer before the run ends, never what it said be
   const run = await sent();
   const done = worker.continueRun(run.id);
   const answer = ["list", "Your list is empty."];
-  await vi.waitFor(() => expect(answers).toEqual([answer]), 10_000).finally(ending.resolve);
+  await vi.waitFor(() => expect(answers).toEqual([answer]), 10_000);
+  await vi.waitFor(() => expect(told).toEqual([true, false]));
+  // The private end lasts long enough for the loop to look for new work.
+  await delay(700);
   expect(working()).toBe(true);
+  ending.resolve();
   await done;
   await vi.waitFor(() => expect(working()).toBe(false));
   expect(answers).toEqual([answer]);
+  expect(told).toEqual([true, false]);
 });
 
 it("speaks the reply of a scheduled routine that a request joined", async () => {
