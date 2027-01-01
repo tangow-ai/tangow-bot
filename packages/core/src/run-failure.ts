@@ -60,3 +60,33 @@ export function classifyRunFailure(
   if (PROVIDER_ERROR.test(text)) return "provider";
   return "other";
 }
+
+/** What a notification says about a failed run: the sentence its conversation shows, in English. */
+const FAILURE_SENTENCES: Record<RunFailureKind, string> = {
+  missing_model: "No model connected",
+  model_sign_in: "Argh, your sign-in to this model expired",
+  model_limit: "Argh, this model has no usage left",
+  model_unavailable: "Huh, this model isn't available",
+  computer: "Huh, your bot's computer isn't responding",
+  provider: "Huh, the model isn't responding",
+  other: "Huh, your bot stopped partway through",
+};
+
+export function runFailureSentence(error: string | null | undefined): string {
+  return FAILURE_SENTENCES[classifyRunFailure("failed", error) ?? "other"];
+}
+
+/** The same causes told to the bot that gave the work, which repeats them in its own words. */
+const DELEGATED_FAILURES: Record<RunFailureKind, string> = {
+  missing_model: "no model is connected",
+  model_sign_in: "the sign-in to its model expired",
+  model_limit: "its model has no usage left",
+  model_unavailable: "its model isn't available",
+  computer: "its computer isn't responding",
+  provider: "its model isn't responding",
+  other: "it stopped partway through",
+};
+
+export function delegatedFailureText(error: string | null | undefined): string {
+  return `Could not complete the delegated request: ${DELEGATED_FAILURES[classifyRunFailure("failed", error) ?? "other"]}.`;
+}
