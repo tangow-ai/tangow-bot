@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  isSpokenAgreement,
   isSpokenChoice,
   isSpokenRefusal,
   LIVE_VOICE_HEARTBEAT_MS,
@@ -41,6 +42,43 @@ describe("isSpokenRefusal", () => {
     "Nein",
     "Annulé",
   ])("does not take %j as a no", (text) => expect(isSpokenRefusal(text)).toBe(false));
+});
+
+describe("isSpokenAgreement", () => {
+  it.each([
+    "Oui.",
+    "Oui, merci",
+    "D’accord, envoie",
+    "Ok, envoie-le maintenant",
+    "Envoie le mail, merci",
+    "Vas-y !",
+    "C'est bon pour moi",
+    "Go ahead, send it",
+    "Yes please",
+    "Alright, send the e-mail now",
+    "Yes, that's fine",
+    "Oui, tu peux y aller",
+  ])("takes %j as a yes", (text) => expect(isSpokenAgreement(text)).toBe(true));
+
+  it.each([
+    "",
+    "Ok, mets dix minutes",
+    "Oui mais demain",
+    "Envoie un autre mail à Paul",
+    "Envoyer un autre mail à Paul",
+    "Mets plutôt dix minutes, oui",
+    "Non",
+    "Yesterday I wrote to Paul",
+    "Send another one to Paul",
+    "Ok, envoie-le à Paul",
+    "Envoie-le plutôt à Marie",
+    "Ok, envoie-le mais mets dix minutes",
+    "Envoie-moi mon agenda de demain",
+    "Fais-le plus court",
+    "Send it, but make it ten minutes",
+    "Send it to Marie instead",
+    "Send me my calendar for tomorrow",
+  ])("does not take %j as a yes", (text) => expect(isSpokenAgreement(text)).toBe(false));
 });
 
 describe("isSpokenChoice", () => {
