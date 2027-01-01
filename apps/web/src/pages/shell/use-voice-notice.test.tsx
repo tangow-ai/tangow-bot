@@ -21,6 +21,7 @@ type Props = {
   entries: ThreadEntry[];
   shownBot: string;
   historyPage: number;
+  detached: boolean;
 };
 const initial: Props = {
   userId: "person",
@@ -29,6 +30,7 @@ const initial: Props = {
   entries: [],
   shownBot: "A",
   historyPage: 0,
+  detached: false,
 };
 let props: Props;
 let company: string | undefined;
@@ -50,11 +52,11 @@ const botText = (seq: number, marks: object) =>
   entry(seq, "assistant.text", { blocks, ...marks }, "run");
 const botReply = (seq: number) => botText(seq, {});
 
-function Probe({ userId, phase, service, entries, shownBot, historyPage }: Props) {
+function Probe({ userId, phase, service, entries, shownBot, historyPage, detached }: Props) {
   company = useVoiceNotice({
     userId,
     voice: {
-      live: phase && { phase, bot: { id: "A" } },
+      live: phase && { phase, bot: { id: "A" }, detached },
       voiceStatus: { liveProvider: service },
     } as unknown as Voice,
     snapshot: { botId: shownBot, entries } as unknown as ThreadState,
@@ -162,6 +164,31 @@ it("stays in the conversation of the bot that speaks", async () => {
   expect(company).toBeUndefined();
   await show({ shownBot: "A", entries: [] });
   expect(company).toBe("OpenAI");
+});
+
+it("stays when the first reply came before the line was on screen", async () => {
+  const services = await catalog();
+  let answer = () => {};
+  catalog.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = () => resolve(services);
+    }),
+  );
+  await show({ phase: "on" });
+  await show({ entries: [spoken(1), voiceReply(2)] });
+  await act(async () => answer());
+  expect(company).toBe("OpenAI");
+  await show({ entries: [...props.entries, spoken(3), voiceReply(4)] });
+  expect(company).toBeUndefined();
+});
+
+it("stays when the first reply came while something hid the conversation", async () => {
+  await show({ phase: "on", detached: true });
+  await show({ entries: [spoken(1), voiceReply(2)] });
+  await show({ detached: false });
+  expect(company).toBe("OpenAI");
+  await show({ entries: [...props.entries, spoken(3), voiceReply(4)] });
+  expect(company).toBeUndefined();
 });
 
 it("tells each person who uses the device", async () => {

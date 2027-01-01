@@ -58,6 +58,7 @@ export function useVoiceNotice({
   const speaking = live !== null && live.phase !== "paused";
   const service = voiceStatus?.liveProvider;
   const entries = live && snapshot?.botId === live.bot?.id ? snapshot?.entries : undefined;
+  const onScreen = speaking && !live.detached && notice !== null;
 
   useEffect(() => {
     if (!speaking || !userId || !service || readAcknowledged(userId) === service) return;
@@ -76,14 +77,17 @@ export function useVoiceNotice({
   }, [speaking]);
 
   useLayoutEffect(() => {
-    if (!speaking) since.current = null;
-    if (!speaking || !entries) return;
+    // Only an exchange that comes while the line is on screen proves that it could be read.
+    if (!onScreen || !entries) {
+      since.current = null;
+      return;
+    }
     if (since.current?.page !== historyPage)
       since.current = { page: historyPage, seq: entries.at(-1)?.seq ?? -1 };
-    if (!notice || !userId || !repliedAloud(entries, since.current.seq)) return;
+    if (!userId || !repliedAloud(entries, since.current.seq)) return;
     acknowledge(userId, notice.service);
     setNotice(null);
-  }, [speaking, entries, historyPage, notice, userId]);
+  }, [onScreen, entries, historyPage, notice, userId]);
 
   return speaking && entries ? notice?.company : undefined;
 }
