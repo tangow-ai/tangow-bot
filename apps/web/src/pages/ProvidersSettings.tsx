@@ -6,6 +6,7 @@ import type { MissingModelAccount } from "@tangow/core";
 import { connectedFirst } from "@tangow/core";
 import { Button, Field, FieldLabel, Input } from "@tangow/ui-web";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { harnessAuth, rpc } from "../lib/rpc";
 import { ModelDetail } from "./model-settings/model-detail";
 import { useModelSettings } from "./model-settings/use-model-settings";
@@ -87,7 +88,7 @@ export function ProvidersSettings({
 
   useEffect(() => {
     void refreshVoice().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : t`Could not load voice settings`),
+      setError(failureText(err, t`Could not load voice settings`)),
     );
   }, []);
 
@@ -113,7 +114,7 @@ export function ProvidersSettings({
       await refreshVoice();
       setNotice(t`Connected ${selectedVoice.name}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect this voice provider`);
+      setError(failureText(err, t`Could not connect this voice provider`));
     } finally {
       markPending(null);
     }
@@ -129,7 +130,7 @@ export function ProvidersSettings({
       setApiKey("");
       await refreshVoice();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not disconnect this voice provider`);
+      setError(failureText(err, t`Could not disconnect this voice provider`));
     } finally {
       markPending(null);
     }

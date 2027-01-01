@@ -1,6 +1,6 @@
 import type { RunFailureKind, RunStatus } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { classifyRunFailure } from "./run-failure.js";
+import { classifyRunFailure, delegatedFailureText, runFailureSentence } from "./run-failure.js";
 
 describe("classifyRunFailure", () => {
   const failed: Array<[string, string | null, RunFailureKind]> = [
@@ -146,5 +146,23 @@ describe("classifyRunFailure", () => {
     "cancelled",
   ])("returns null for a %s run even with error text", (status) => {
     expect(classifyRunFailure(status, "Bot has no computer")).toBeNull();
+  });
+});
+
+describe("what a failed run says outside its conversation", () => {
+  const raw = "Run setup failed after 3 attempts: 402 insufficient_quota (request req_123)";
+
+  it("tells the person the sentence of its conversation, never the error", () => {
+    expect(runFailureSentence(raw)).toBe("Argh, this model has no usage left");
+    expect(runFailureSentence(null)).toBe("Huh, your bot stopped partway through");
+  });
+
+  it("tells the ordering bot the cause, never the error", () => {
+    expect(delegatedFailureText(raw)).toBe(
+      "Could not complete the delegated request: its model has no usage left.",
+    );
+    expect(delegatedFailureText("fetch failed")).toBe(
+      "Could not complete the delegated request: it stopped partway through.",
+    );
   });
 });

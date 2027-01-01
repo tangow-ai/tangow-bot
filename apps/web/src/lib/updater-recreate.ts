@@ -65,19 +65,31 @@ export function confirmUpdaterRecreate(input: {
   return { confirmed: false, reason: "unchanged" };
 }
 
-/** Timeout copy after recreate reconnect polling. */
+/** Why the reconnect polling gave up; `apiBack` when the API answered but the update did not end. */
+export class RecreateWaitTimeout extends Error {
+  constructor(
+    message: string,
+    readonly apiBack: boolean,
+  ) {
+    super(message);
+  }
+}
+
 export function recreateWaitTimeoutError(input: {
   sawApi: boolean;
   sawSidecar: boolean;
   lastError?: unknown;
-}): Error {
+}): RecreateWaitTimeout {
   if (input.sawSidecar) {
-    return new Error("The updater was still running when the wait timed out.");
+    return new RecreateWaitTimeout("The updater was still running when the wait timed out.", true);
   }
   if (input.sawApi) {
-    return new Error("The updater sidecar was unavailable after reconnect.");
+    return new RecreateWaitTimeout("The updater sidecar was unavailable after reconnect.", true);
   }
-  return input.lastError instanceof Error
-    ? input.lastError
-    : new Error("The API did not come back after the update.");
+  return new RecreateWaitTimeout(
+    input.lastError instanceof Error
+      ? input.lastError.message
+      : "The API did not come back after the update.",
+    false,
+  );
 }

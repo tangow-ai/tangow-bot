@@ -3,6 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ActionApprovalRule } from "@tangow/contracts";
 import { Button } from "@tangow/ui-web";
 import { useEffect, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 
 function describeRule(rule: ActionApprovalRule): string {
@@ -37,7 +38,7 @@ export function ApprovalRulesSettings() {
     try {
       setRules(await rpc.approvalRules.list());
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not load approval rules`);
+      setError(failureText(err, t`Could not load approval rules`));
     } finally {
       setLoading(false);
     }
@@ -69,7 +70,7 @@ export function ApprovalRulesSettings() {
       });
       setRules((current) => [...current, saved]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save rule`);
+      setError(failureText(err, t`Could not save rule`));
     } finally {
       setSavingPreset(null);
     }
@@ -81,7 +82,7 @@ export function ApprovalRulesSettings() {
       await rpc.approvalRules.remove({ id });
       setRules((current) => current.filter((rule) => rule.id !== id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not remove rule`);
+      setError(failureText(err, t`Could not remove rule`));
     }
   }
 

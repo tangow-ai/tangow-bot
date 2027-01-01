@@ -444,7 +444,9 @@ describe("link previews of a run (CA 13, CA 14, CA 70, CA 72)", () => {
     await failed.run();
 
     expect(finished.pushes.mock.calls.map(([message]) => message.body)).toEqual([]);
-    expect(failed.pushes.mock.calls.map(([message]) => message.body)).toEqual(["model exploded"]);
+    expect(failed.pushes.mock.calls.map(([message]) => message.body)).toEqual([
+      "Huh, your bot stopped partway through",
+    ]);
   });
 
   it("queues nothing for a bot-to-bot run", async () => {
