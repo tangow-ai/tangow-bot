@@ -6,7 +6,8 @@ import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { VoiceServiceRow } from "../components/VoiceServiceRow";
 import { rpc } from "../lib/rpc";
 import { PendingRead, SettingsGroup } from "./bot-page/page-kit";
-import type { ProviderDetail } from "./ProvidersSettings";
+import type { ProviderDetail } from "./provider-detail";
+import { liveVoiceDetailOf } from "./provider-detail";
 import { SpeechServices } from "./SpeechServices";
 
 export type VoiceUse = "voice-live" | "voice-speech";
@@ -218,12 +219,7 @@ function LiveServices({
             connected={connection === "connected"}
             chosen={id === status.liveProvider}
             onChoose={() => onChoose(id)}
-            onOpenConnection={() =>
-              onOpenConnection({
-                key: subscription ? `model:${subscription}` : `voice:${id}`,
-                title: name,
-              })
-            }
+            onOpenConnection={() => onOpenConnection(liveVoiceDetailOf(id, live))}
           />
         );
       })}

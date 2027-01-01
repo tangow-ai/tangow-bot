@@ -13,6 +13,7 @@ import { canTakeComputerControl } from "../lib/thread-events";
 import { useMediaQuery } from "../lib/use-media-query";
 import { userInitials } from "../lib/user-initials";
 import { forgetPlate } from "./onboarding-screen";
+import { providerDetailOf } from "./provider-detail";
 import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
@@ -353,7 +354,10 @@ export function ShellPage() {
     panelCoversThread: panels.panelCoversThread,
     closePanel: () => setPanel(null),
     viewRun: overlays.setRunView,
-    openProviders: (account) => overlays.openSettings("providers", account),
+    openProviders: (account) =>
+      overlays.openSettings("providers", {
+        connection: account && providerDetailOf(account, t`Account`),
+      }),
     activityEpoch: sync.activityEpoch,
     settingsOpen: overlays.settingsOpen,
     refreshSkills: refreshAgentSkills,
