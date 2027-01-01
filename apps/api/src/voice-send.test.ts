@@ -1037,6 +1037,24 @@ it.each([
   },
 );
 
+it("settles nothing with a choice said before the question was asked", async () => {
+  const { request, sent, ask, heard, replied, answers, taken, prisma } = await conversation();
+  request("mail");
+  const run = await sent();
+  heard("earlier", "Porto.");
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual(expect.objectContaining({ role: "person", turnId: "earlier" })),
+  );
+  await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+  await ask(run.id, city);
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  replied("Lisbonne or Porto?");
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual({ type: "turn", role: "voice", text: "Lisbonne or Porto?" }),
+  );
+  expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+});
+
 it("settles nothing with a no said before the voice spoke of the draft, whose turn ends after", async () => {
   const { push, replied, taken, enqueue, prisma } = await cardWaiting("draft");
   push({ type: "speech" });

@@ -179,7 +179,8 @@ export function voiceLoop(
     let settled: { turnId: string; text: string } | undefined;
     let arrivals = 0;
     const awaitingFinal = new Set<number>();
-    const held = new Map<string, { text: string; carries: boolean }>();
+    /** `about` is the card announced when the sentence ended. */
+    const held = new Map<string, { text: string; carries: boolean; about?: string }>();
     let dropped: string | undefined;
     signal.addEventListener("abort", () => void writeHeld(), { once: true });
 
@@ -402,7 +403,7 @@ export function voiceLoop(
       const carries = (awaitingFinal.size > 0 || follows) && !requested.has(turnId);
       const all = [...held].flatMap(([heldId, { text }]) => [heldId, text]).concat(turnId, text);
       const writing = all.join("\n").length > MAX_HELD_CHARS ? writeHeld() : undefined;
-      held.set(turnId, { text, carries });
+      held.set(turnId, { text, carries, about: announced?.entryId });
       await writing;
       // The card may close before the write, which would then keep a secret said aloud.
       const secret = await secretWaits(prisma, threadId).catch((error) => {
@@ -424,7 +425,7 @@ export function voiceLoop(
       const settles =
         block.draft || block.approvalEffectId
           ? card.spokenTo && card.heard === turnId && isSpokenRefusal(text)
-          : isSpokenChoice(block, text);
+          : words.about === entryId && isSpokenChoice(block, text);
       if (!settles || requested.has(turnId)) return;
       let sent: Awaited<ReturnType<typeof send>> | undefined;
       try {

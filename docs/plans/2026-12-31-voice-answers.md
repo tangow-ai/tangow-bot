@@ -36,7 +36,7 @@ The voice model sometimes replies to an answer or a "no" by itself. When its tur
 - the sentence is the only one held, and its turn made no request;
 - the person has spoken since the last request;
 - the card still waits;
-- for a question, the whole sentence is one of its choices, even if the person began it before the voice had finished asking;
+- for a question, the whole sentence is one of its choices. The person may begin it before the voice has finished asking, but it must end after the card was given to the voice: an older "yes" answers nothing;
 - for an approval or a draft, it is a refusal of the closed list, it is the first sentence since the card was said, and speech came after that. A "no" said before the card, whose turn ends after it, refuses nothing by itself.
 
 | The voice kept | Question | Approval or draft | Secret, or several questions |
@@ -100,7 +100,7 @@ If the card was already answered on the screen, nothing is refused and the "no" 
 - **Changes typed on a draft's card.** A spoken correction puts away the draft as the bot wrote it. What the person typed on the card without sending is lost.
 - **A pause after "no".** If the provider sends "no" as a request before the person adds "change the date", the card is refused. Waiting for the end of the turn would take seconds or never finish.
 - **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said too early. The gap lasts as long as what the voice was saying: a few seconds for a waiting phrase, longer for a result it was reading. A "no" about that result then refuses the card.
-- **A "no" or a choice meant for something else.** A choice settles the question whenever it is the whole sentence. A "no" settles the card if it is the first sentence after it, or after the unrelated turn above. Both do even if the voice kept them. The adapters report the end of a voice's turn, not its start, so the loop cannot tell which turn says the card. The person hears "You refused it." after a refusal, and the bot's next words after an answer.
+- **A "no" or a choice meant for something else.** A choice settles the question if it is the whole sentence and ends after the card was given to the voice. A "no" settles the card if it is the first sentence after it, or after the unrelated turn above. Both do even if the voice kept them. The adapters report the end of a voice's turn, not its start, so the loop cannot tell which turn says the card. The person hears "You refused it." after a refusal, and the bot's next words after an answer.
 - **A result of another run between the card and the next sentence.** The loop then forgets the card and what was said about it. A choice or a "no" that the voice keeps then settles nothing. A request still answers a question. This needs two runs followed at once. The answer to a sentence withheld because it may contain a secret forgets the card in the same way.
 - **The voice's own words heard by the microphone.** If echo cancellation fails and the transcript of the echo is exactly one choice, it answers the question as a kept sentence would. An approval or a draft can only be refused this way. Measure it in the microphone trial.
 - **A "no" spoken over the end of the voice's turn.** Its speech came before the card counted as said, so a kept "no" does not refuse the card. A request for it still can. If the voice keeps it, only the screen can, even if the person repeats it.
