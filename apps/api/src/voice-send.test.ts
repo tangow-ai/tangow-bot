@@ -42,7 +42,6 @@ async function setup() {
     isDeploymentOwner: false,
   };
   const jobs = new InMemoryJobQueue();
-  onTestFinished(() => jobs.close());
   const deps = {
     prisma,
     jobs,
@@ -1811,7 +1810,6 @@ async function workerConversation(steps: Parameters<typeof startWorkerRun>[0]["s
   onTestFinished(() => worker.close());
   const { prisma, bot, userId, spaceId } = worker;
   const jobs = new InMemoryJobQueue();
-  onTestFinished(() => jobs.close());
   const deps = {
     prisma,
     events: createThreadEvents(prisma, undefined, { catchUpMs: 10 }),
