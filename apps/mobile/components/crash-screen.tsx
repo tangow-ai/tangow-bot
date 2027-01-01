@@ -9,7 +9,7 @@ import { LoadFailure } from "./load-failure";
 export function CrashScreen({ error }: { error: Error }) {
   const { t } = useI18n();
   const reload = () => {
-    // The app would start again on the last link it opened, often the very screen that crashed.
+    // iOS would start again on the last link it opened, often the very screen that crashed.
     Linking.clearInitialURL();
     void reloadAppAsync();
   };
