@@ -5,6 +5,7 @@ import {
   LIVE_VOICE_HEARTBEAT_MS,
   liveVoiceInstructions,
   startLiveVoiceDeadline,
+  startsWithAgreement,
 } from "./live-voice.js";
 
 describe("liveVoiceInstructions", () => {
@@ -41,6 +42,29 @@ describe("isSpokenRefusal", () => {
     "Nein",
     "Annulé",
   ])("does not take %j as a no", (text) => expect(isSpokenRefusal(text)).toBe(false));
+});
+
+describe("startsWithAgreement", () => {
+  it.each([
+    "Oui.",
+    "Oui mais mets dix minutes",
+    "D’accord, envoie",
+    "Vas-y !",
+    "C'est bon",
+    "Très bien",
+    "Envoie-le",
+    "Go ahead",
+    "Yes, but tomorrow",
+  ])("hears a yes at the start of %j", (text) => expect(startsWithAgreement(text)).toBe(true));
+
+  it.each([
+    "",
+    "Envoyer un autre mail à Paul",
+    "Mets plutôt dix minutes, oui",
+    "Non",
+    "Yesterday I wrote to Paul",
+    "C'est bonjour qu'il faut écrire",
+  ])("hears no yes at the start of %j", (text) => expect(startsWithAgreement(text)).toBe(false));
 });
 
 describe("isSpokenChoice", () => {

@@ -42,7 +42,20 @@ export function startLiveVoiceDeadline(disconnect: (cause: "limit" | "noSignal")
 }
 
 const REFUSALS = new Set(["non", "nonmerci", "refuse", "annule", "no", "nothanks", "cancel"]);
+/** Without accents, and with a space for each apostrophe or hyphen. */
+const AGREEMENTS = [
+  "oui|ouais|ok|okay|d accord|vas y|allez y|c est bon|c est ok|c est parfait|ca marche|ca me va",
+  "parfait|tres bien|bien sur|envoie|envoyez|tu peux envoyer|tu peux l envoyer|valide|validez",
+  "je valide|confirme|confirmez|je confirme|approuve|j approuve|yes|yeah|yep|sure|of course",
+  "go ahead|go for it|do it|looks good|sounds good|perfect|send|please send|you can send",
+  "approve|i approve|approved|confirm|i confirm",
+].join("|");
+const AGREES = new RegExp(`^(${AGREEMENTS})( |$)`);
 const MAX_SPOKEN_CHOICES = 500;
+
+function withoutAccents(text: string) {
+  return text.normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1");
+}
 
 export function bareWords(text: string) {
   return text.toLowerCase().replace(/[\p{P}\p{S}\s]/gu, "");
@@ -50,6 +63,12 @@ export function bareWords(text: string) {
 
 export function isSpokenRefusal(sentence: string) {
   return REFUSALS.has(bareWords(sentence));
+}
+
+/** Whether the sentence opens with a yes, whatever follows it. */
+export function startsWithAgreement(sentence: string) {
+  const spoken = withoutAccents(sentence).toLowerCase();
+  return AGREES.test(spoken.replace(/[^\p{L}\p{N}]+/gu, " ").trim());
 }
 
 /** The options of a card's single question, as the voice says them. None if one cannot be said. */
@@ -64,8 +83,7 @@ export function spokenChoices(card: AskBlock) {
 /** Whether the whole sentence is one of the choices, whatever its case, Latin accents and punctuation. */
 export function isSpokenChoice(card: AskBlock, sentence: string) {
   if (card.questions?.[0]?.multiSelect) return false;
-  const plain = (text: string) =>
-    bareWords(text.normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1"));
+  const plain = (text: string) => bareWords(withoutAccents(text));
   const said = plain(sentence);
   return spokenChoices(card).filter((label) => plain(label) === said).length === 1;
 }

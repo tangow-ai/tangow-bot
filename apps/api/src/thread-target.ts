@@ -24,9 +24,11 @@ import {
   blocksToAgentHistoryText,
   groupLeadBotId,
   isActive,
+  isSpokenRefusal,
   resolveGroupTargetBotIds,
   routineResultBlocks,
   runFailureError,
+  startsWithAgreement,
   stripMentionToken,
 } from "@tangow/core";
 import type { DraftLeft, Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
@@ -946,8 +948,12 @@ export async function sendThreadMessage(
           if (pending) {
             const ask = await latestRunAsk(tx, pending.id);
             const card = ask?.block;
-            if (card?.draft) throw new VoiceInputRequired(pending.id, "draft");
-            if (card?.approvalEffectId) throw new VoiceInputRequired(pending.id, "approval");
+            const text = input.text ?? "";
+            const decides = isSpokenRefusal(text) || startsWithAgreement(text);
+            if (card?.draft && (decides || activeRuns.length > 1))
+              throw new VoiceInputRequired(pending.id, "draft");
+            if (card?.approvalEffectId && !card.draft)
+              throw new VoiceInputRequired(pending.id, "approval");
             if (card?.input === "secret") throw new VoiceInputRequired(pending.id, "secret");
             if (!ask || activeRuns.length > 1) throw new VoiceInputRequired(pending.id, "question");
           }
@@ -997,6 +1003,7 @@ export async function sendThreadMessage(
             message,
             runs: [{ id: waitingRun.id, taskId: waitingRun.taskId, status: putAway.status }],
             eventSeq: await threadEventSeq(tx, target.threadId),
+            tookCard: true,
           };
         }
         if (waitingRun) {

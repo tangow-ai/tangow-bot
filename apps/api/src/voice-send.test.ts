@@ -82,7 +82,7 @@ it("steers a working run with the spoken message", async () => {
 it.each([
   ["secret", false],
   ["approval", false],
-  ["draft", false],
+  ["draft", true],
   ["question", true],
 ] as const)("leaves a waiting %s untouched (another run working: %s)", async (waiting, working) => {
   const { prisma, owner, bot, send } = await setup();
@@ -826,9 +826,10 @@ it.each([
   ["a no before the voice spoke of it", ({ request }) => request("last", "No")],
   [
     "a no as second sentence",
-    ({ replied, request }) => {
+    ({ replied, heard, request }) => {
       replied(approve);
-      request("first", "Hmm");
+      heard("first", "Hmm");
+      replied("Yes?");
       request("last", "No");
     },
   ],
@@ -853,7 +854,7 @@ it.each([
     expect(await prisma.run.findUnique({ where: { id: run.id } })).toMatchObject({
       status: "waiting_input",
     });
-    expect(await prisma.sessionEntry.count({ where: { type: "user.message" } })).toBe(1);
+    expect(await prisma.steeringMessage.count()).toBe(0);
     expect(enqueue).not.toHaveBeenCalled();
   },
 );

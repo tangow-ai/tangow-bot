@@ -1,6 +1,6 @@
 # Answer a question and refuse a card by voice
 
-A question never blocks the voice more than the keyboard: whatever the person asks while it waits goes to the bot and closes it. The person can also refuse an approval or a draft by voice. Approving, and entering a secret, stay on the screen. It builds on [what the voice answers alone](2026-12-31-voice-exchanges.md).
+A question never blocks the voice more than the keyboard: whatever the person asks while it waits goes to the bot and closes it. A draft is the same, except for a sentence that opens with a yes. The person can also refuse an approval or a draft by voice. Approving, and entering a secret, stay on the screen. It builds on [what the voice answers alone](2026-12-31-voice-exchanges.md).
 
 "Measured" means seen in earlier trials against the provider. "Unknown" means nobody has seen it.
 
@@ -63,6 +63,15 @@ When a single question opens, the voice says the question, then its options in o
 
 The answer in a request is not compared to the options. The bot reads the sentence next to its own question and options, so "the second one" is an answer. The voice says every question of a card that holds several, without their options, and the bot asks again for what the answer leaves out.
 
+### Correct a draft
+
+While a draft waits, a request also takes the path of typed text. The draft is put away unsent, the bot reads the sentence and writes the draft again or does what was asked. The request that put it away hears the next card or the result. Two sentences do not take this path:
+
+- **A plain "no"** refuses the card, as section 3 says.
+- **A sentence that opens with a yes** ("yes", "ok", "send it") leaves the draft waiting, whatever follows. The voice says that the request was not passed on and that approval is given on the screen. `startsWithAgreement` in `packages/core` compares whole words with a closed list in French and English, so "envoie-le" counts and "envoyer un autre mail" does not.
+
+The draft also stays if the bot has another active run. Security approvals and proposals, such as a routine or a channel, always stay on the screen. Putting a proposal away with a text would let a spoken yes reach the bot as an answer to it.
+
 ## 3. Refuse a card
 
 `isSpokenRefusal(text)` in `packages/core` compares the whole text to the seven words of the closed list, without punctuation, case or spaces.
@@ -75,7 +84,7 @@ When `sendThreadMessage` refuses a text for an approval or a draft, `sendVoiceMe
 
 The voice is told what was refused. The run's next card or result then goes to the request that refused, as it does for an answer.
 
-If the card was already answered on the screen, nothing is refused and the "no" joins the run like any other message. Any other text, "yes" included, leaves the card alone. The voice is told first that the request was not passed on, then what waits and that approval is given on the screen. A request refused for a secret or a question gets the same opening.
+If the card was already answered on the screen, nothing is refused and the "no" joins the run like any other message. Any other text leaves an approval alone, and section 2 says what it does to a draft. When a card refuses a request, the voice is told first that the request was not passed on, then what waits and that approval is given on the screen. This holds for every kind of card.
 
 ## 4. Slices
 
@@ -87,6 +96,8 @@ If the card was already answered on the screen, nothing is refused and the "no" 
 
 ## 5. Limits
 
+- **A yes that does not come first, or is not in the list.** "Hmm, yes" puts the draft away unsent and the bot writes it again. "Ok, make it ten minutes" changes nothing until the person says it again without the "ok".
+- **Changes typed on a draft's card.** A spoken correction puts away the draft as the bot wrote it. What the person typed on the card without sending is lost.
 - **A pause after "no".** If the provider sends "no" as a request before the person adds "change the date", the card is refused. Waiting for the end of the turn would take seconds or never finish.
 - **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said too early. The gap lasts as long as what the voice was saying: a few seconds for a waiting phrase, longer for a result it was reading. A "no" about that result then refuses the card.
 - **A "no" or a choice meant for something else.** A choice settles the question whenever it is the whole sentence. A "no" settles the card if it is the first sentence after it, or after the unrelated turn above. Both do even if the voice kept them. The adapters report the end of a voice's turn, not its start, so the loop cannot tell which turn says the card. The person hears "You refused it." after a refusal, and the bot's next words after an answer.
