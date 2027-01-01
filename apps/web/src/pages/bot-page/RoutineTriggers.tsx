@@ -339,14 +339,13 @@ function InboundDetails({
   const [shown, setShown] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fail = (failure: unknown) => setError(failureText(failure, t`Couldn't create`));
 
   // Read as the editor opens, so the key shows before the routine is saved.
   useEffect(() => {
     let open = true;
     webhookKey.read().then(
       (value) => open && setKey(value),
-      (failure) => open && fail(failure),
+      (failure) => open && setError(failureText(failure, t`Could not load`)),
     );
     return () => {
       open = false;
@@ -361,7 +360,7 @@ function InboundDetails({
       setKey(await webhookKey.rotate());
       setShown(false);
     } catch (failure) {
-      fail(failure);
+      setError(failureText(failure, t`Could not save`));
     } finally {
       setRotating(false);
     }

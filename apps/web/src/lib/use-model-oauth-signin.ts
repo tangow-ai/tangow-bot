@@ -171,7 +171,9 @@ export function useModelOAuthSignIn(options: {
       const loginId = oauthLoginIdRef.current;
       oauthLoginIdRef.current = null;
       if (loginId) void rpc.models.cancelOAuth({ loginId }).catch(() => undefined);
-      onErrorRef.current(failureText(err, t`Could not start sign-in`));
+      onErrorRef.current(
+        failureText(err, loginId ? t`Could not finish sign-in` : t`Could not start sign-in`),
+      );
       setOauth(null);
     } finally {
       if (!waitingForCode) {

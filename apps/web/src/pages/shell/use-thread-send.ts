@@ -11,7 +11,7 @@ import { useCallback, useState } from "react";
 import type { CardEdits } from "../../components/AskCard";
 import { requestBrowserNotificationPermission } from "../../lib/browser-notifications";
 import { draftEdits } from "../../lib/draft-edits";
-import { ExplainedError, failureText } from "../../lib/failure-text";
+import { failureText } from "../../lib/failure-text";
 import { revokePendingAttachmentPreviews } from "../../lib/pending-attachments";
 import { rpc } from "../../lib/rpc";
 import { applyThreadSendReceipt, clearActiveThreadRuns } from "../../lib/thread-events";
@@ -195,7 +195,7 @@ export function useThreadSend({
         for (const pending of attachments) {
           const mimeType = inferAttachmentMimeType(pending.file.name, pending.file.type);
           if (!mimeType) {
-            throw new ExplainedError(t`Unsupported file type: ${pending.file.name}`);
+            throw new Error(t`Unsupported file type: ${pending.file.name}`);
           }
           const contentBase64 = await readFileAsBase64(pending.file);
           const artifact = await rpc.artifacts.create(

@@ -470,7 +470,7 @@ it("copies the real key and header while they are hidden", async () => {
 
 it("adds a new routine's webhook on Done even when the key could not be read", async () => {
   const webhookSecret = vi.fn(async (): Promise<string> => {
-    throw new Error("The server did not answer.");
+    throw new ORPCError("CONFLICT", { message: "This key cannot be read. Rotate it." });
   });
   await render(newRoutineForm({ webhookSecret }));
 
@@ -478,7 +478,7 @@ it("adds a new routine's webhook on Done even when the key could not be read", a
 
   expect(dialogText()).toContain(WEBHOOK_URL);
   expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toBe(
-    "Couldn't create",
+    "This key cannot be read. Rotate it.",
   );
   await act(async () => button("Done").click());
 

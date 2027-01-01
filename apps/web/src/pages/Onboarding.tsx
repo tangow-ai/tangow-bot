@@ -303,7 +303,7 @@ export function OnboardingPage() {
     setError(null);
     try {
       const botId = primaryBotId.current ?? (await enterPersonalSpace());
-      if (!botId) throw new Error(t`Could not open your bot`);
+      if (!botId) throw new Error("No primary bot");
       primaryBotId.current = botId;
       const [bot, thread] = await Promise.all([
         rpc.bots.get({ botId }),

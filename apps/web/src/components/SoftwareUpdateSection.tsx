@@ -7,6 +7,7 @@ import { rpc } from "../lib/rpc";
 import {
   confirmUpdaterRecreate,
   isLikelyUpdaterRecreateDisconnect,
+  RecreateWaitTimeout,
   recreateWaitTimeoutError,
 } from "../lib/updater-recreate";
 import { SuccessPop } from "./ai/primitives";
@@ -207,7 +208,15 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
         }
       } catch (waitError) {
         setDone(null);
-        setError(failureText(waitError, t`The API did not come back. Refresh this page.`));
+        const apiBack = waitError instanceof RecreateWaitTimeout && waitError.apiBack;
+        setError(
+          failureText(
+            waitError,
+            apiBack
+              ? t`API is back, but the update did not finish. Check the host logs.`
+              : t`The API did not come back. Refresh this page.`,
+          ),
+        );
       }
     }
   }
