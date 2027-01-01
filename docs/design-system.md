@@ -48,7 +48,8 @@ arrangement belongs in a primitive.
 - One elevation in the thread: the decision card. Glass is not an elevation.
   Everything else is a fill and a hairline.
 - Nothing loops except the avatar of a bot that is working, the marks of a
-  background task that is still running and the bars of an open voice.
+  background task that is still running, the bars of an open voice and the light
+  on the window's edges while that voice opens.
 - Every visible word is UI: if it can be removed, remove it.
 - A failure is one plain line: a mild exclamation of today's speech, what broke,
   and the button that repairs it when there is one. Each language says it its own
@@ -96,9 +97,12 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
   `BackgroundTaskRing` in the conversation header (`.rk-task-ring`) and the
   spinning icon of its line under the message that started it. The five voice
   bars in the conversation header follow the microphone, and rest as dots
-  whenever the bot cannot hear it.
+  whenever the bot cannot hear it. While the voice opens in its own conversation,
+  the [light on the window's edges](design-system/materials.md#the-light-of-an-opening-voice)
+  sweeps down in turn every `sweep`. It eases in and out, unlike every transition,
+  because it never stops on the way.
 - `prefers-reduced-motion: reduce` stops `animate-arrive`, `rk-press`,
-  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, `animate-ring-in`, the task ring's arc (`.rk-task-ring`) and its line's spinner, the first-bot dots, the voice bars and Dan's blink, freezes every `useElapsed`
+  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, `animate-ring-in`, the task ring's arc (`.rk-task-ring`) and its line's spinner, the first-bot dots, the voice bars, the light of an opening voice and Dan's blink, freezes every `useElapsed`
   duration and holds every live face still: no blink or glance, and an
   expression changes without a fade.
 - `prefers-reduced-transparency: reduce` (Reduce Transparency on macOS and

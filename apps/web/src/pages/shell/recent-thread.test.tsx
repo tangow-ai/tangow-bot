@@ -241,6 +241,7 @@ beforeEach(async () => {
   });
   Element.prototype.scrollTo = () => undefined;
   Element.prototype.scrollIntoView = () => undefined;
+  Element.prototype.animate = () => ({}) as Animation;
   // jsdom has no layout: a 500 px list of 100 px rows.
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(500);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {

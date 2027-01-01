@@ -7,7 +7,7 @@ type PillPlace = null | "hidden" | "header" | "dialog" | `page ${string}`;
 type Props = { place: PillPlace };
 type Seen = { pill: HTMLElement; box: DOMRect; copy: HTMLElement | null };
 
-const shownPill = () => document.querySelector<HTMLElement>(".rk-voice-pill:not([inert])");
+export const shownPill = () => document.querySelector<HTMLElement>(".rk-voice-pill:not([inert])");
 const [FACE, CENTRE] = [0, 0.5];
 const ENTRANCES = ["rk-arrive", "rk-ring-in"];
 const DENSE_FILL = "var(--material-list-fill)";

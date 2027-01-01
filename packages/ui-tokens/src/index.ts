@@ -409,6 +409,10 @@ export type MotionTokens = {
   /** Dan's eyes closed on the onboarding plate, and the wait between two blinks. */
   blink: number;
   blinkEvery: number;
+  /** From one light sweeping down the window's edges to the next, while a voice opens. */
+  sweep: number;
+  /** That light going back up into the voice's pill once the voice is on. */
+  gather: number;
 };
 
 export const motion: MotionTokens = {
@@ -430,6 +434,8 @@ export const motion: MotionTokens = {
   dots: 1200,
   blink: 130,
   blinkEvery: 5200,
+  sweep: 3000,
+  gather: 460,
 };
 
 /** How far `motion.spring` has gone, from 0 to 1 with its small overshoot, `ms` after it starts. */
