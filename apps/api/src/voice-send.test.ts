@@ -931,6 +931,54 @@ it("sends both sentences said during a run when Gemini makes their calls togethe
   await vi.waitFor(() => expect(answers.slice(1)).toEqual([["second", "Both done."]]));
 });
 
+it("steers a run with both sentences when Gemini makes one call for them", async () => {
+  const { written, sent, says, calls, prisma } = await geminiConversation();
+  says("user", "a", "Water the ferns.");
+  calls("first");
+  const run = await sent();
+  says("user", "b", "Buy some milk.");
+  says("user", "c", "Call the garage.");
+  calls("second");
+  await sent(2);
+  const both = "Buy some milk.\nCall the garage.";
+  expect(await written()).toEqual([
+    ["user.message", "Water the ferns."],
+    ["user.message", both],
+  ]);
+  expect(await prisma.steeringMessage.findMany({ include: { message: true } })).toMatchObject([
+    { runId: run.id, message: { payload: { blocks: [{ kind: "text", text: both }] } } },
+  ]);
+});
+
+it("carries a sentence after a request was only acknowledged, until the run gives its result", async () => {
+  const { written, answers, sent, ask, finish, says, calls, prisma } = await geminiConversation();
+  says("user", "a", "Water the ferns.");
+  calls("first");
+  const run = await sent();
+  says("user", "b", "And the roses.");
+  calls("second");
+  const acknowledged = ["second", "Added to the work in progress. The result will follow."];
+  await vi.waitFor(() => expect(answers).toEqual([acknowledged]));
+  await ask(run.id, { kind: "ask", text: "Which day?" });
+  await vi.waitFor(() => expect(answers[1]).toEqual(["first", "Which day?"]));
+  await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+  says("user", "c", "Buy some milk.");
+  says("user", "d", "Call the garage.");
+  calls("third");
+  await sent(3);
+  await finish(run.id, [{ kind: "text", text: "Done." }]);
+  await vi.waitFor(() => expect(answers.at(-1)?.[1]).toBe("Done."));
+  says("user", "e", "Nice weather.");
+  says("user", "f", "Check my list.");
+  calls("fourth");
+  await sent(5);
+  expect((await written()).slice(2)).toEqual([
+    ["user.message", "Buy some milk.\nCall the garage."],
+    ["user.message", "Nice weather."],
+    ["user.message", "Check my list."],
+  ]);
+});
+
 it.each([
   ["a failed send", "The message was not sent."],
   ["a card that refuses them", "Which day? Answer on the screen."],

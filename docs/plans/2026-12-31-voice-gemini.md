@@ -81,9 +81,9 @@ The waiting phrase is dropped at the call, finished or not. If the request is th
 
 A request takes the last sentence whose transcript has ended since the previous call or `idle`. Its `turnId` and its text are those of that sentence.
 
-The voice makes no call while another call waits for its answer. When the first call is answered, the pending calls arrive together (measured in one session). The adapter gives the last sentence to the first of them, and the others get the fixed answer.
+The voice makes no call while another call waits for its answer. When the first call is answered, the pending calls arrive together (measured in one session). The adapter gives the last sentence to the first of them, and the others get the fixed answer. Two sentences said without a pause can also get one call, which takes the last one (measured in one session).
 
-The request loop therefore sends more than that sentence. Before it, the request carries each sentence that ended while an earlier request had no answer, one per line, in the order spoken. This holds for any session with a `relay`. A sentence is carried once: if the send fails or a card refuses it, the sentence goes to the thread as history. Words dropped for a secret are never carried.
+The request loop therefore sends more than that sentence. Before it, the request carries each sentence that ended after an earlier request was sent and before its final answer, one per line, in the order spoken. A result, a card, a refusal and a failure are final answers. "Added to the work in progress. The result will follow." is not. This holds for any session with a `relay`. A sentence is carried once: if the send fails or a card refuses it, the sentence goes to the thread as history. Words dropped for a secret are never carried.
 
 Any other earlier sentence keeps its own turn. The request loop writes it in the thread just before the request, as it does for OpenAI. The cost: the bot reads that sentence as history and not in its prompt, and a run that is already working does not see it.
 

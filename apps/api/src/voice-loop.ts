@@ -125,9 +125,8 @@ export function voiceLoop(
     const saved = new Set<string>();
     let announced: Announced | undefined;
     let arrivals = 0;
-    const unanswered = new Set<string>();
-    /** `missed` marks a sentence that ended while the provider may have been unable to call. */
-    const held = new Map<string, { text: string; missed: boolean }>();
+    const awaitingFinal = new Set<number>();
+    const held = new Map<string, { text: string; carries: boolean }>();
     let dropped: string | undefined;
     signal.addEventListener("abort", () => void writeHeld(), { once: true });
 
@@ -216,7 +215,10 @@ export function voiceLoop(
           }
           const original = listener(staying);
           if (!original) return true;
-          for (const request of staying) request.settled = true;
+          for (const request of staying) {
+            request.settled = true;
+            if (request !== original) awaitingFinal.delete(request.arrival);
+          }
           const { answer } = original;
           if (run.status !== "completed") {
             await answer(run.status === "cancelled" ? "The run was stopped." : failure);
@@ -293,10 +295,10 @@ export function voiceLoop(
     }
 
     async function hold(turnId: string, text: string) {
-      const missed = unanswered.size > 0 && !requested.has(turnId);
+      const carries = awaitingFinal.size > 0 && !requested.has(turnId);
       const all = [...held].flatMap(([heldId, { text }]) => [heldId, text]).concat(turnId, text);
       const writing = all.join("\n").length > MAX_HELD_CHARS ? writeHeld() : undefined;
-      held.set(turnId, { text, missed });
+      held.set(turnId, { text, carries });
       await writing;
       // The card may close before the write, which would then keep a secret said aloud.
       const secret = await secretWaits(prisma, threadId).catch((error) => {
@@ -330,18 +332,21 @@ export function voiceLoop(
       requested.add(event.turnId);
       if (event.turnId === dropped) return session.answer(event.id, withheld);
       // A relayed provider may stop calling until answered. Others would needlessly speak this.
-      if (session.relay) unanswered.add(event.id);
+      let unanswered = !!session.relay;
+      if (session.relay) awaitingFinal.add(arrival);
       const answer = async (text: string, about?: Announced) => {
         if (signal.aborted) return;
-        unanswered.delete(event.id);
+        unanswered = false;
+        awaitingFinal.delete(arrival);
         announced = about;
         await session.answer(event.id, text);
       };
       const acknowledge = async () => {
-        if (signal.aborted || !unanswered.delete(event.id)) return;
+        if (signal.aborted || !unanswered) return;
+        unanswered = false;
         await session.answer(event.id, joined);
       };
-      const tried = [...held].filter(([turnId, { missed }]) => missed || turnId === event.turnId);
+      const tried = [...held].filter(([turnId, { carries }]) => carries || turnId === event.turnId);
       for (const [turnId] of tried) held.delete(turnId);
       const carried = tried.flatMap(([turnId, { text }]) => (turnId === event.turnId ? [] : text));
       await writeHeld();
@@ -360,7 +365,7 @@ export function voiceLoop(
       } finally {
         sending = false;
         if (sent && (!("waiting" in sent) || sent.waiting === "secret")) saved.add(event.turnId);
-        else for (const [turnId, { text }] of tried) held.set(turnId, { text, missed: false });
+        else for (const [turnId, { text }] of tried) held.set(turnId, { text, carries: false });
         if (signal.aborted) await writeHeld();
       }
       if (signal.aborted) return;
