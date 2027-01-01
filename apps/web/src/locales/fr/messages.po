@@ -686,7 +686,7 @@ msgstr "L'API répond à nouveau, mais la mise à jour n'a pas abouti. Consultez
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:304
-#: src/pages/VoicePage.tsx:184
+#: src/pages/VoicePage.tsx:189
 msgid "API key"
 msgstr "Clé API"
 
@@ -966,8 +966,8 @@ msgstr "Aperçu de l'écran du bot"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:220
-#: src/pages/shell/thread-header.tsx:196
-#: src/pages/shell/thread-header.tsx:197
+#: src/pages/shell/thread-header.tsx:202
+#: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
 msgstr "Réglages du bot"
 
@@ -1088,7 +1088,7 @@ msgstr "Changer la photo"
 msgid "Changing…"
 msgstr "Modification…"
 
-#: src/pages/shell/thread-header.tsx:146
+#: src/pages/shell/thread-header.tsx:152
 msgid "Channel"
 msgstr "Canal"
 
@@ -1148,7 +1148,7 @@ msgstr "Vérification…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "La copie locale contient des modifications. Nettoyez-la avant de mettre à jour."
 
-#: src/pages/VoicePage.tsx:139
+#: src/pages/VoicePage.tsx:144
 msgid "Choose"
 msgstr "Choisir"
 
@@ -1213,8 +1213,8 @@ msgstr "Effacement…"
 #: src/pages/PeerMessagesOverlay.tsx:157
 #: src/pages/PeerMessagesOverlay.tsx:160
 #: src/pages/shell/session-view.tsx:102
-#: src/pages/shell/thread-header.tsx:214
-#: src/pages/shell/thread-header.tsx:215
+#: src/pages/shell/thread-header.tsx:220
+#: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:195
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1788,7 +1788,7 @@ msgstr "Impossible d'exécuter la routine"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:90
+#: src/pages/VoicePage.tsx:83
 msgid "Could not save"
 msgstr "Impossible d'enregistrer"
 
@@ -2198,7 +2198,7 @@ msgstr "Dictée en cours"
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:157
-#: src/pages/VoicePage.tsx:157
+#: src/pages/VoicePage.tsx:164
 msgid "Dictation and read aloud"
 msgstr "Dictée et lecture"
 
@@ -3748,7 +3748,7 @@ msgid "Reasoning effort"
 msgstr "Effort de raisonnement"
 
 #: src/components/ask/QuestionCard.tsx:164
-#: src/pages/VoicePage.tsx:193
+#: src/pages/VoicePage.tsx:200
 msgid "Recommended"
 msgstr "Recommandé"
 
@@ -3759,6 +3759,7 @@ msgstr "Recommandé · {description}"
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:200
 #: src/pages/ProvidersSettings.tsx:230
+#: src/pages/VoicePage.tsx:130
 msgid "Reconnect"
 msgstr "Reconnecter"
 
@@ -4219,8 +4220,8 @@ msgstr "Enregistrement..."
 msgid "Saving…"
 msgstr "Enregistrement…"
 
-#: src/pages/shell/thread-header.tsx:177
-#: src/pages/shell/thread-header.tsx:178
+#: src/pages/shell/thread-header.tsx:183
+#: src/pages/shell/thread-header.tsx:184
 msgid "Screen"
 msgstr "Écran"
 
@@ -4587,7 +4588,7 @@ msgstr "Objet"
 msgid "Submit"
 msgstr "Valider"
 
-#: src/pages/VoicePage.tsx:184
+#: src/pages/VoicePage.tsx:189
 msgid "Subscription"
 msgstr "Abonnement"
 
@@ -4976,7 +4977,7 @@ msgstr "Voix et réponses"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:156
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:155
 msgid "Voice mode"
 msgstr "Mode voix"
 
