@@ -7,11 +7,20 @@ import type {
 } from "@tangow/contracts";
 import { ReplyQuestionSchema } from "@tangow/contracts";
 
-/** A bad annotation must never prevent an ordinary message from reaching its reader. */
-export function replyQuestionOf(text: string, annotation: unknown): ReplyQuestion | undefined {
+/** The question must appear in the message. An inexact context excerpt can be omitted. */
+export function replyQuestionOf(
+  text: string,
+  annotation: unknown,
+): ReplyQuestion | { error: string } {
   const parsed = ReplyQuestionSchema.safeParse(annotation);
-  if (!parsed.success || !text.includes(parsed.data.question)) return;
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]!;
+    const field = ["your_turn", ...issue.path].join(".");
+    return { error: `Message not sent. Invalid ${field}: ${issue.message}. Correct it and retry.` };
+  }
   const { question, context, options } = parsed.data;
+  if (!text.includes(question))
+    return { error: "Message not sent. Include your_turn.question verbatim in message and retry." };
   return {
     question,
     ...(context && text.includes(context) ? { context } : {}),

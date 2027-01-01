@@ -3334,6 +3334,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             canAsk && args.your_turn && !containsSecret(args.your_turn, runSecrets)
               ? replyQuestionOf(text, args.your_turn)
               : undefined;
+          if (question && "error" in question) return question;
           if (routineRun && !question)
             return {
               error:

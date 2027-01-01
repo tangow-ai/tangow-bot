@@ -32,6 +32,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop and mobile, bots can correct a missing question before sending the message so it appears in both the conversation and Your turn.
 - Named iPhone widgets keep their design when a bot updates the contents, even after they expire or are cleared, unless you ask for a new look.
 - On web, desktop, iPhone and Android, when a screen crashes, a clear line in your language and a Reload button take its place instead of a blank page or an app that closes.
 - On your phone, a notification about a run that failed now says what went wrong in one clear sentence instead of a technical error, and a bot whose helper bot fails gets the cause in plain words, so it no longer repeats the technical text to you.
