@@ -3449,6 +3449,46 @@ msgstr "사용 가능한 모델 목록이 없습니다."
 msgid "No model connected"
 msgstr "연결된 모델 없음"
 
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Connect a model"
+msgstr "모델 연결"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Sign in again"
+msgstr "다시 로그인"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Change model"
+msgstr "모델 변경"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "앗, 모델 계정 로그인이 풀렸어요"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, this model has no usage left"
+msgstr "앗, 모델 사용 한도를 다 썼어요"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, this model isn't available"
+msgstr "앗, 이 모델은 쓸 수 없어요"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot's computer isn't responding"
+msgstr "어라, 봇 컴퓨터가 반응이 없어요"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, the model isn't responding"
+msgstr "어라, 모델 쪽에서 답이 없어요"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot stopped partway through"
+msgstr "어라, 봇이 하다 말고 멈췄어요"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Details"
+msgstr "세부 정보"
+
 #: src/pages/bot-page/routine-copy.ts
 msgid "Sign-in expired"
 msgstr "로그인 만료됨"

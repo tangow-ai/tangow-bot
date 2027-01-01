@@ -3449,6 +3449,46 @@ msgstr "No hay un catálogo de modelos disponible."
 msgid "No model connected"
 msgstr "Ningún modelo conectado"
 
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Connect a model"
+msgstr "Conectar un modelo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Sign in again"
+msgstr "Iniciar sesión de nuevo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Change model"
+msgstr "Cambiar de modelo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "Uy, la sesión del modelo expiró"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, this model has no usage left"
+msgstr "Uf, alcanzaste el límite de este modelo"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, this model isn't available"
+msgstr "Uy, este modelo no está disponible"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot's computer isn't responding"
+msgstr "Uy, la computadora del bot no responde"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, the model isn't responding"
+msgstr "Uf, el modelo no responde"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot stopped partway through"
+msgstr "Uy, el bot lo dejó todo a medias"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Details"
+msgstr "Detalles"
+
 #: src/pages/bot-page/routine-copy.ts
 msgid "Sign-in expired"
 msgstr "Sesión expirada"

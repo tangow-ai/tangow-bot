@@ -7,7 +7,7 @@ import type {
   ThreadSnapshot,
 } from "@tangow/contracts";
 import { BackgroundTaskSchema } from "@tangow/contracts";
-import type { ProgressLayer } from "@tangow/core";
+import type { ThreadEntries } from "@tangow/core";
 import {
   applyEntryEvent,
   isActive,
@@ -19,7 +19,8 @@ import {
   withRefreshedEntries,
 } from "@tangow/core";
 
-export type ThreadState = Omit<ThreadSnapshot, "progress"> & { layer: ProgressLayer };
+export type ThreadState = Omit<ThreadSnapshot, "progress"> &
+  Pick<ThreadEntries, "layer" | "endedRuns">;
 
 const runTriggers = new Set<Run["trigger"]>([
   "user",
@@ -114,16 +115,6 @@ export function applyThreadSendReceipt(
     createdAt,
   };
   return { ...thread, run, activeRuns: [run] };
-}
-
-/** Reason the newest run stopped, until the reader dismisses that run's failure. */
-export function threadRunError(
-  thread: Pick<ThreadState, "run"> | null,
-  dismissedRunIds?: ReadonlySet<string>,
-): string | null {
-  const run = thread?.run;
-  if (run?.status !== "failed" || dismissedRunIds?.has(run.id)) return null;
-  return run.error ?? null;
 }
 
 export function clearActiveThreadRuns(thread: ThreadState): ThreadState {

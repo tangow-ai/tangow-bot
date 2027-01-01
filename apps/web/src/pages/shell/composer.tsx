@@ -43,9 +43,6 @@ export const Composer = memo(function Composer({
   pendingAttachments,
   attachmentNotice,
   sendError,
-  runError,
-  runErrorId,
-  onRunErrorPresented,
   onDismissError,
   sending,
   fileInputRef,
@@ -84,9 +81,6 @@ export const Composer = memo(function Composer({
   pendingAttachments: PendingAttachment[];
   attachmentNotice: string | null;
   sendError: string | null;
-  runError: string | null;
-  runErrorId: string | null;
-  onRunErrorPresented: (runId: string) => void;
   onDismissError: () => void;
   sending: boolean;
   fileInputRef: RefObject<HTMLInputElement | null>;
@@ -413,10 +407,7 @@ export const Composer = memo(function Composer({
     <ComposerNotices
       variant={variant}
       sendError={sendError}
-      runError={runError}
       dictationError={dictationError}
-      runErrorId={runErrorId}
-      onRunErrorPresented={onRunErrorPresented}
       onDismissError={() => {
         dismissError();
         window.requestAnimationFrame(() => textareaRef.current?.focus());
