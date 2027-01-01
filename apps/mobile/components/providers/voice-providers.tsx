@@ -13,10 +13,12 @@ type VoiceCredential = { id: string; provider: string };
 /** Voice keys: one list of providers, and the key form of the one picked while `active`. */
 export function VoiceProviders({
   active,
+  initialProvider,
   disabled,
   onActivate,
 }: {
   active: boolean;
+  initialProvider?: string;
   disabled: boolean;
   onActivate: () => void;
 }) {
@@ -24,7 +26,7 @@ export function VoiceProviders({
   const { t } = useI18n();
   const [catalog, setCatalog] = useState<VoiceCatalogEntry[]>([]);
   const [credentials, setCredentials] = useState<VoiceCredential[]>([]);
-  const [provider, setProvider] = useState("");
+  const [provider, setProvider] = useState(initialProvider ?? "");
   const [apiKey, setApiKey] = useState("");
   const [pending, setPending] = useState<"connect" | "disconnect" | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -37,9 +37,12 @@ export default function Providers() {
   const styles = useThemedStyles(createProvidersStyles);
   const { t } = useI18n();
   // A bot whose model needs an account opens here on it, `claude-code` being the Claude sign-in.
-  const { provider: needed } = useLocalSearchParams<{ provider?: string }>();
+  // `voice` opens on that voice key instead, above the model list.
+  const { provider: needed, voice } = useLocalSearchParams<{ provider?: string; voice?: string }>();
   const claudeFirst = needed === CLAUDE_CODE_PROVIDER;
-  const [kind, setKind] = useState<"model" | "voice" | "claude">(claudeFirst ? "claude" : "model");
+  const [kind, setKind] = useState<"model" | "voice" | "claude">(
+    voice ? "voice" : claudeFirst ? "claude" : "model",
+  );
   const {
     acceptsKey,
     apiKey,
@@ -101,6 +104,18 @@ export default function Providers() {
     visibleGroups,
   } = useModelProviders(claudeFirst ? undefined : needed);
 
+  const voiceProviders = (
+    <VoiceProviders
+      active={kind === "voice"}
+      initialProvider={voice}
+      disabled={busy}
+      onActivate={() => {
+        cancelOAuth();
+        setKind("voice");
+      }}
+    />
+  );
+
   if (loading && catalog.length === 0) {
     return (
       <SafeAreaView edges={["bottom"]} style={[styles.screen, styles.centered]}>
@@ -114,6 +129,8 @@ export default function Providers() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+        {voice ? voiceProviders : null}
 
         <ModelProviderList
           groups={visibleGroups}
@@ -133,14 +150,7 @@ export default function Providers() {
           }}
         />
 
-        <VoiceProviders
-          active={kind === "voice"}
-          disabled={busy}
-          onActivate={() => {
-            cancelOAuth();
-            setKind("voice");
-          }}
-        />
+        {voice ? null : voiceProviders}
 
         {kind === "model" && selected ? (
           <>

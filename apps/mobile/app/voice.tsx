@@ -3,11 +3,14 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Group, Row } from "../components/bot-page/kit";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
+import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
 import { speakText } from "../lib/voice";
+import { liveServiceSummary, VOICE_MODE_ON_PHONE } from "../lib/voice-live";
 
 type VoiceCatalogEntry = {
   id: string;
@@ -118,6 +121,7 @@ export default function VoiceSettings() {
       <ScrollView contentContainerStyle={styles.content}>
         {loading ? <ActivityIndicator color={native.secondaryLabel} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {VOICE_MODE_ON_PHONE ? <VoiceModeRow /> : null}
         {!loading && !credentials.length ? (
           <Pressable
             accessibilityRole="button"
@@ -188,6 +192,30 @@ export default function VoiceSettings() {
         ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Leads to the voice mode service, above the space's dictation and read aloud choice. */
+function VoiceModeRow() {
+  const styles = useThemedStyles(createVoiceStyles);
+  const { t } = useI18n();
+  const router = useRouter();
+  const { setup } = useLiveVoiceSetup();
+  if (!setup) return null;
+  const { name, reconnect } = liveServiceSummary(setup.catalog, setup.status);
+  return (
+    <>
+      <Group>
+        <Row
+          label={t("Voice mode")}
+          subline={reconnect ? name : null}
+          value={reconnect ? t("Reconnect") : (name ?? t("Choose"))}
+          chevron
+          onPress={() => router.push("/voice-live")}
+        />
+      </Group>
+      <Text style={styles.cardMeta}>{t("Dictation and read aloud")}</Text>
+    </>
   );
 }
 
