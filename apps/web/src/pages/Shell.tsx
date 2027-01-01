@@ -504,7 +504,7 @@ export function ShellPage() {
               ? null
               : !voice.live.detached
                 ? "header"
-                : !detachedVoice
+                : !detachedVoice?.bot
                   ? "hidden"
                   : dialogs.top
                     ? "dialog"

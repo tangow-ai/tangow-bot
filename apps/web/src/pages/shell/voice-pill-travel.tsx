@@ -9,6 +9,7 @@ type Seen = { pill: HTMLElement; box: DOMRect; copy: HTMLElement | null };
 
 const shownPill = () => document.querySelector<HTMLElement>(".rk-voice-pill:not([inert])");
 const [FACE, CENTRE] = [0, 0.5];
+const ENTRANCES = ["rk-arrive", "rk-ring-in"];
 const DENSE_FILL = "var(--material-list-fill)";
 const AT_REST_EDGE = "var(--material-control-edge)";
 const FACE_LEAVES = motion.stepOut + motion.flight - motion.arrive;
@@ -83,7 +84,8 @@ export class VoicePillTravel extends Component<Props> {
 
 function settleArrivals(pill: HTMLElement) {
   for (const arrival of pill.getAnimations({ subtree: true })) {
-    if (arrival instanceof CSSAnimation && arrival.animationName === "rk-arrive") arrival.finish();
+    if (arrival instanceof CSSAnimation && ENTRANCES.includes(arrival.animationName))
+      arrival.finish();
   }
 }
 
@@ -100,10 +102,7 @@ function hideWhatItCrosses(pill: HTMLElement) {
   });
 }
 
-/**
- * The pill's words and controls fade, its edges close on the face, then the face leaves and the
- * page takes its room back. In the header all of it happens behind the title. Returns what stops it.
- */
+/** In the header the copy closes behind the title. Returns what stops it. */
 function close(copy: HTMLElement, box: DOMRect, layer: HTMLElement, title: HTMLElement | null) {
   copy.inert = true;
   for (const element of [copy, ...copy.querySelectorAll("[data-testid]")]) {
@@ -125,7 +124,7 @@ function close(copy: HTMLElement, box: DOMRect, layer: HTMLElement, title: HTMLE
   const origin = copy.getBoundingClientRect();
   copy.style.left = `${box.x - origin.x}px`;
   copy.style.top = `${box.y - origin.y}px`;
-  const shield = coverFromPointer(box, layer);
+  const shield = blockPresses(box, layer);
 
   const gone = { duration: motion.stepOut, easing: motion.ease, fill: "forwards" } as const;
   const swapped = { ...gone, delay: motion.stepOut, duration: 0 };
@@ -203,8 +202,7 @@ function drawEnds(
   }
 }
 
-/** Takes the presses over a closing pill, whose cross would otherwise give way to what lies under it. */
-function coverFromPointer(box: DOMRect, layer: HTMLElement) {
+function blockPresses(box: DOMRect, layer: HTMLElement) {
   const element = document.createElement("div");
   element.className = "app-no-drag pointer-events-auto absolute";
   Object.assign(element.style, {
