@@ -426,9 +426,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Enter a server URL": "Введите URL-адрес сервера",
   "Enter this code in your browser:": "Введите этот код в браузере:",
   Failed: "Ошибка",
-  "Failed to refresh": "Не удалось обновить",
   "Argh, your message didn't send": "Ну вот, сообщение не отправилось",
-  "Failed to send message": "Не удалось отправить сообщение",
   "Failed to stop work": "Не удалось остановить работу",
   File: "Файл",
   "Forgot password?": "Забыли пароль?",
@@ -678,8 +676,11 @@ export const RU_MESSAGES: Record<string, string> = {
   "While agents are working": "Пока агенты работают",
   Working: "Выполняется",
   "Working…": "Выполняется…",
-  "Work stopped, but the thread could not refresh: {detail}":
-    "Работа остановлена, но диалог не удалось обновить: {detail}",
+  "Work stopped, but the thread could not refresh":
+    "Работа остановлена, но диалог не удалось обновить",
+  "Could not sign in": "Не удалось войти",
+  "Could not delete app": "Не удалось удалить приложение",
+  "Could not sign up": "Не удалось создать аккаунт",
   You: "Вы",
   "You have control": "Вы управляете",
   "Your account": "Ваш аккаунт",

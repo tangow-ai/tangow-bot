@@ -1693,10 +1693,8 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             setRewindTarget(composerSnapshot.rewindTarget);
             setRewindArtifactIds(composerSnapshot.rewindArtifactIds);
           }
+          setError(failureText(err, t("Argh, your message didn't send")));
         }
-      }
-      if (isCurrentTarget(botTarget, groupTarget)) {
-        setError(failureText(err, t("Argh, your message didn't send")));
       }
     } finally {
       setSending(false);
@@ -1725,8 +1723,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       await refresh();
     } catch (err) {
       if (isCurrentTarget(targetBotId, targetGroupId)) {
-        const detail = failureText(err, t("Failed to refresh"));
-        setError(t("Work stopped, but the thread could not refresh: {detail}", { detail }));
+        setError(failureText(err, t("Work stopped, but the thread could not refresh")));
       }
     } finally {
       setSending(false);
@@ -2018,7 +2015,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       await rpc("messages/removeLinkPreview", { messageId });
     } catch (err) {
       if (!isCurrentTarget(targetBotId, targetGroupId)) return;
-      setError(failureText(err, t("Try again.")));
+      setError(failureText(err, t("Could not save")));
     }
   }
 

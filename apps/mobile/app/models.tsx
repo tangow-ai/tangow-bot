@@ -70,14 +70,18 @@ function useModels() {
     try {
       await action();
       modelCatalogRead(selectedSpaceId() ?? "").reset();
-      if (refresh) await load();
-      return true;
     } catch (error) {
-      setError(failureText(error, t("Could not change the default model")));
-      return false;
-    } finally {
+      setError(failureText(error, t("Could not save")));
       setRoutingBusy(false);
+      return false;
     }
+    if (refresh) {
+      await load().catch((error: unknown) =>
+        setError(failureText(error, t("Could not load model settings"))),
+      );
+    }
+    setRoutingBusy(false);
+    return true;
   }
   return { routing, catalog, credentials, me, routingBusy, loading, error, saveRouting };
 }

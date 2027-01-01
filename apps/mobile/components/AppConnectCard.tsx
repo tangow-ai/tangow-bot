@@ -65,7 +65,7 @@ export function AppConnectCard({
             botId,
             provider: block.provider,
             connectorId: block.connectorId,
-          });
+          }).catch(() => undefined);
           if (controller.signal.aborted) return;
           setLocalStatus("connected");
           return;

@@ -46,7 +46,7 @@ export function ComputerMaintenanceActions({
       else await computerUpdates.start(botId);
       await onChanged();
     } catch (err) {
-      setError(failureText(err, t("Could not update computer")));
+      setError(failureText(err, t("Try again.")));
     } finally {
       setPending(null);
     }

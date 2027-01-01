@@ -261,7 +261,7 @@ export default function LibraryTab() {
       await requestHomeWidget(primary);
       openConversation({ target: primary });
     } catch {
-      Alert.alert(t("Failed to send message"), t("Try again."));
+      Alert.alert(t("Argh, your message didn't send"), t("Try again."));
     } finally {
       setSending(false);
     }

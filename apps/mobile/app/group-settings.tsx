@@ -181,7 +181,7 @@ export default function GroupSettingsScreen() {
         onPress: () =>
           void rpc("groups/leave", { groupId })
             .then(() => backToTabList(router, navigation.getState()))
-            .catch((err) => setError(failureText(err, t("Try again.")))),
+            .catch((err) => setError(failureText(err, t("Could not leave channel")))),
       },
     ]);
   }

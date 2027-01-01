@@ -197,7 +197,7 @@ export default function Integrations() {
         if (row?.status === "connected") {
           if (controller.signal.aborted) return;
           void notifyAppConnected(item);
-          await refresh();
+          await refresh().catch(() => undefined);
           setToolsTick((tick) => tick + 1);
           return;
         }
@@ -224,7 +224,7 @@ export default function Integrations() {
     setCatalogError(null);
     try {
       await rpc("connections/revoke", { connectionId: row.id });
-      await refresh();
+      await refresh().catch(() => undefined);
       setToolsTick((tick) => tick + 1);
     } catch (reason) {
       setCatalogError(failureText(reason, t("Could not revoke connection")));
@@ -269,7 +269,7 @@ export default function Integrations() {
       for (const row of matches) {
         await rpc("connections/revoke", { connectionId: row.id });
       }
-      await refresh();
+      await refresh().catch(() => undefined);
       closeDetail();
     } catch (reason) {
       setCatalogError(failureText(reason, t("Could not revoke connection")));

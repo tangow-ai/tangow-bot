@@ -125,6 +125,17 @@ export function useModelProviders(initialProvider?: string) {
     }
   }, []);
 
+  /** After a change that went through: a failed read says so itself, never that the change failed. */
+  async function loadChange() {
+    try {
+      await load(provider);
+      return true;
+    } catch (err) {
+      setError(failureText(err, t("Could not load model settings")));
+      return false;
+    }
+  }
+
   const reload = useCallback(() => {
     setLoading(true);
     void load(initialProvider)
@@ -237,8 +248,7 @@ export function useModelProviders(initialProvider?: string) {
     setPending("default");
     try {
       await rpc("models/setDefault", { provider: selected.provider, modelId: modelId.trim() });
-      await load(provider);
-      setNotice(t("Model updated."));
+      if (await loadChange()) setNotice(t("Model updated."));
     } catch (err) {
       setError(failureText(err, t("Could not change the default model")));
     } finally {
@@ -310,7 +320,7 @@ export function useModelProviders(initialProvider?: string) {
             },
       );
       setApiKey("");
-      await load(provider);
+      if (!(await loadChange())) return;
       setNotice(
         isOpenAiCompatible ||
           !connected.isDefault ||
@@ -336,8 +346,7 @@ export function useModelProviders(initialProvider?: string) {
     if (controller.signal.aborted) return;
     oauthLoginIdRef.current = null;
     setOauth(null);
-    await load(provider);
-    if (controller.signal.aborted) return;
+    if (!(await loadChange()) || controller.signal.aborted) return;
     setNotice(
       !connected.isDefault || (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
         ? t("Saved.")

@@ -157,7 +157,7 @@ describe("Android mobile platform contract", () => {
       /if \(isCurrentTarget\(targetBotId, targetGroupId\)\) \{\s*setError\(failureText\(err, t\("Failed to stop work"\)\)\);/,
     );
     expect(stopSource).toMatch(
-      /if \(isCurrentTarget\(targetBotId, targetGroupId\)\) \{\s*(?:const detail = [^\n]+;\s*)?setError\(t\("Work stopped, but the thread could not refresh: \{detail\}", \{ detail \}\)\);/,
+      /if \(isCurrentTarget\(targetBotId, targetGroupId\)\) \{\s*setError\(failureText\(err, t\("Work stopped, but the thread could not refresh"\)\)\);/,
     );
   });
 

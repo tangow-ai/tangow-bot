@@ -430,7 +430,7 @@ async function authenticateWithEmail(
     {},
   );
   if (!response.ok) {
-    throw responseError(body, `Could not ${action.replace("-", " ")}`);
+    throw responseError(body, t(action === "sign-in" ? "Could not sign in" : "Could not sign up"));
   }
   const token = tokenFromAuthResponse(response, body);
   if (action === "sign-up" && signupRequiresEmailVerification(body))
