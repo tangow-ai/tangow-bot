@@ -46,6 +46,7 @@ How to write an entry:
 
 #### Fixed
 
+- A new bot's computer can now be started from its screen before its first message on Docker instead of failing with a server error, and on E2B the files it creates there now stay in its workspace.
 - On iPhone and Android, when the server can’t be reached, Home, Your turn, the Library, Search and a conversation you open now say so in one clear line instead of a technical error, the tabs offer Try again, a list already on screen stays readable, and the line leaves by itself once the server answers.
 - On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error (a plain line under the field in the quick bar), even when the connection hangs.
 

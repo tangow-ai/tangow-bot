@@ -466,6 +466,7 @@ export async function startWorkerRun<
         runtime: current.runtime,
         secretStore,
         memory: options.memory ?? emptyMemory,
+        volumeProvisioner: current.lifecycle,
       })["history.compact"]({ threadId: thread.id, historyBudget });
     },
     /** Builds a new controller on the same database; the old one's guests are left as they are. */
