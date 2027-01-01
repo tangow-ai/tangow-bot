@@ -84,6 +84,27 @@ async function seedRun(
   });
 }
 
+async function seedRoutineRun(prisma: PrismaClient, trigger: string, untrustedPrompt: boolean) {
+  const owner = await seedBot(prisma, `Ended before start ${trigger} ${untrustedPrompt}`);
+  const routine = await prisma.routine.create({
+    data: {
+      spaceId: SPACE,
+      userId: USER,
+      botId: owner.bot.id,
+      name: "Digest",
+      prompt: "Sum up the day.",
+      crons: ["0 9 * * *"],
+      timezone: "UTC",
+      untrustedPrompt,
+    },
+  });
+  const run = await seedRun(prisma, owner.bot.id, owner.threadId, {
+    trigger,
+    routineId: routine.id,
+  });
+  return { owner, run };
+}
+
 const SCHEDULED_AT = "2026-10-11T07:00:00.000Z";
 const SCRIPTED = { provider: "scripted", id: "scripted" };
 
@@ -1126,6 +1147,48 @@ describe("session log writers", () => {
       }),
     ]);
     expect(projectThreadItems(main)).toEqual([]);
+  });
+
+  it.each([
+    { from: "the person's own routine", trigger: "routine", untrustedPrompt: false, private: true },
+    { from: "someone else's words", trigger: "routine", untrustedPrompt: true, private: false },
+    { from: "a webhook", trigger: "webhook", untrustedPrompt: false, private: false },
+  ])(
+    "shows a run from $from that failed before its log opened as a failed line, once",
+    async ({ trigger, untrustedPrompt, private: readsWakes }) => {
+      const { owner, run } = await seedRoutineRun(database.prisma, trigger, untrustedPrompt);
+      await database.prisma.run.update({ where: { id: run.id }, data: { status: "failed" } });
+      const fail = () =>
+        database.prisma.$transaction((tx) =>
+          appendRunFinishedInTransaction(tx, run.id, {
+            status: "failed",
+            error: "Connect a model in Settings before running bots.",
+          }),
+        );
+      await fail();
+      await fail();
+      const main = await log.readTail(owner.sessionId);
+      expect(projectThreadItems(main)).toMatchObject([
+        {
+          kind: "routine",
+          name: "Digest",
+          runId: run.id,
+          finished: { status: "failed", failure: "missing_model" },
+        },
+      ]);
+      // A reply a helper sends later reads this to know whether it may use personal memory.
+      const started = main.flatMap((entry) =>
+        entry.type === "routine.started" ? [entry.payload] : [],
+      );
+      expect(started).toEqual([expect.objectContaining({ trigger })]);
+      expect(started[0]?.readsWakes ?? false).toBe(readsWakes);
+    },
+  );
+
+  it("leaves no line for a routine cancelled before its log opened", async () => {
+    const { owner, run } = await seedRoutineRun(database.prisma, "routine", false);
+    await database.prisma.$transaction((tx) => cancelRunsInTransaction(tx, [run], new Date()));
+    expect(await log.readTail(owner.sessionId)).toEqual([]);
   });
 
   it.each([true, false])(

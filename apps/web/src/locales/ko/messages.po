@@ -3449,6 +3449,18 @@ msgstr "사용 가능한 모델 목록이 없습니다."
 msgid "No model connected"
 msgstr "연결된 모델 없음"
 
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "로그인 만료됨"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "사용 한도 소진"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "모델을 사용할 수 없음"
+
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
 msgstr "보고 없음"

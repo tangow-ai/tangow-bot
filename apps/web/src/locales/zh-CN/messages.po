@@ -3449,6 +3449,18 @@ msgstr "没有可用的模型目录。"
 msgid "No model connected"
 msgstr "未连接模型"
 
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "登录已过期"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "额度已用完"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "模型不可用"
+
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
 msgstr "无报告"

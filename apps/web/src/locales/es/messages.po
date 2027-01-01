@@ -3449,6 +3449,18 @@ msgstr "No hay un catálogo de modelos disponible."
 msgid "No model connected"
 msgstr "Ningún modelo conectado"
 
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "Sesión expirada"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "Límite alcanzado"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "Modelo no disponible"
+
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
 msgstr "Sin informe"
