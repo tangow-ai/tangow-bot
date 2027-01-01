@@ -434,7 +434,7 @@ export const Composer = memo(function Composer({
       disabled={disabled}
       onClick={onVoice}
       onKeyDown={ignoreHeldKey}
-      className="bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:opacity-85"
+      className="bg-primary text-primary-foreground after:absolute after:-inset-y-1.5 after:-start-px after:-end-2.75 hover:bg-primary hover:text-primary-foreground hover:opacity-85"
     >
       <AudioLines size={16} strokeWidth={2} aria-hidden="true" />
     </Button>

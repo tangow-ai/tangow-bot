@@ -54,6 +54,14 @@ export function useVoiceLine(line: Voice["line"]): VoiceLineCopy | undefined {
   return useUnchanged(copy());
 }
 
+/** For assistive tech: each change of state said once, and nothing about who speaks. */
+export function useVoiceAnnouncement(live: Voice["live"], line: VoiceLineCopy | undefined) {
+  const { t } = useLingui();
+  if (line) return line.sentence;
+  if (live?.phase === "on") return t`Voice on`;
+  return live?.unexplained ? t`Voice paused` : undefined;
+}
+
 /** Undefined while the catalog is read, null when it does not say. */
 function useServiceConnection(provider: string | undefined) {
   const [connection, setConnection] = useState<ProviderDetail | null>();

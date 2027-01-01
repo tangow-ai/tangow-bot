@@ -24,6 +24,7 @@ const voice = {
   resume: vi.fn(),
   phase: "on" as const,
   resumed: false,
+  unexplained: false,
   microphone: "held" as const,
   toggleMicrophone: vi.fn(),
   speaking: false,
@@ -83,6 +84,24 @@ it("stays closed, its cross out of a held key's reach, until a first voice is on
 
   await render(<VoiceControls voice={{ ...voice, phase: "opening", resumed: true }} />);
   expect(mute()).not.toBeNull();
+});
+
+it("holds a lost focus while a first voice opens, until the microphone or the end takes it", async () => {
+  const pill = (phase: LiveVoice["phase"] | null) =>
+    render(
+      <div className="rk-voice-pill">
+        {phase ? <VoiceControls voice={{ ...voice, phase }} /> : null}
+      </div>,
+    );
+  await pill("opening");
+  expect(document.activeElement).toBe(container.querySelector(".rk-voice-pill"));
+  await pill("on");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Mute microphone");
+
+  await pill(null);
+  await pill("opening");
+  await pill(null);
+  expect(document.activeElement).toBe(document.body);
 });
 
 it("gives Resume the focus only when the pill had it before the pause", async () => {

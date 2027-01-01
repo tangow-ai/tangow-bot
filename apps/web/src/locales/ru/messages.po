@@ -357,7 +357,7 @@ msgstr "{name}: ошибка"
 msgid "{name} finished"
 msgstr "{name}: завершено"
 
-#: src/pages/shell/voice-pill.tsx:137
+#: src/pages/shell/voice-pill.tsx:127
 msgid "{name} is waiting for you"
 msgstr "{name} ждёт вас"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "Токен доступа"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:381
+#: src/pages/Shell.tsx:382
 msgid "Account"
 msgstr "Аккаунт"
 
@@ -2483,7 +2483,7 @@ msgstr "Электронная почта"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:267
+#: src/pages/shell/voice-pill.tsx:261
 msgid "End voice"
 msgstr "Завершить голосовой режим"
 
@@ -3332,7 +3332,7 @@ msgstr "Переместите их в свою общую память."
 msgid "Move to"
 msgstr "Переместить в"
 
-#: src/pages/shell/voice-pill.tsx:242
+#: src/pages/shell/voice-pill.tsx:236
 msgid "Mute microphone"
 msgstr "Выключить микрофон"
 
@@ -4199,7 +4199,7 @@ msgstr "Восстановление вашего рабочего простр�
 msgid "Result"
 msgstr "Результат"
 
-#: src/pages/shell/voice-pill.tsx:211
+#: src/pages/shell/voice-pill.tsx:202
 msgid "Resume"
 msgstr "Продолжить"
 
@@ -4442,7 +4442,7 @@ msgstr "Поиск…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:86
+#: src/pages/shell/voice-pill.tsx:76
 msgid "See why"
 msgstr ""
 
@@ -4978,7 +4978,7 @@ msgstr "Триггер"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:82
+#: src/pages/shell/voice-pill.tsx:72
 msgid "Try again"
 msgstr "Повторить"
 
@@ -5174,6 +5174,14 @@ msgstr "Голос и ответы"
 msgid "Voice mode"
 msgstr "Голосовой режим"
 
+#: src/pages/shell/use-voice-line.ts:61
+msgid "Voice on"
+msgstr "Голосовой режим включён"
+
+#: src/pages/shell/use-voice-line.ts:62
+msgid "Voice paused"
+msgstr "Голосовой режим на паузе"
+
 #: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
 msgstr "Голосовой режим остановлен после 2 минут тишины."
@@ -5306,7 +5314,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "Вот это поворот, приложение сломалось"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:324
+#: src/pages/Shell.tsx:325
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"

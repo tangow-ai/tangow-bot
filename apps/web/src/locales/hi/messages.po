@@ -357,7 +357,7 @@ msgstr "{name} विफल रहा"
 msgid "{name} finished"
 msgstr "{name} पूरा हुआ"
 
-#: src/pages/shell/voice-pill.tsx:137
+#: src/pages/shell/voice-pill.tsx:127
 msgid "{name} is waiting for you"
 msgstr "{name} को आपका इंतज़ार है"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "ऐक्सेस टोकन"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:381
+#: src/pages/Shell.tsx:382
 msgid "Account"
 msgstr "खाता"
 
@@ -2483,7 +2483,7 @@ msgstr "ईमेल"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:267
+#: src/pages/shell/voice-pill.tsx:261
 msgid "End voice"
 msgstr "आवाज़ बंद करें"
 
@@ -3332,7 +3332,7 @@ msgstr "उन्हें अपनी साझा मेमोरी मे�
 msgid "Move to"
 msgstr "यहां ले जाएं"
 
-#: src/pages/shell/voice-pill.tsx:242
+#: src/pages/shell/voice-pill.tsx:236
 msgid "Mute microphone"
 msgstr "माइक्रोफ़ोन म्यूट करें"
 
@@ -4199,7 +4199,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:211
+#: src/pages/shell/voice-pill.tsx:202
 msgid "Resume"
 msgstr "फिर शुरू करें"
 
@@ -4442,7 +4442,7 @@ msgstr "खोजा जा रहा है…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:86
+#: src/pages/shell/voice-pill.tsx:76
 msgid "See why"
 msgstr ""
 
@@ -4978,7 +4978,7 @@ msgstr "ट्रिगर"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:82
+#: src/pages/shell/voice-pill.tsx:72
 msgid "Try again"
 msgstr "फिर से कोशिश करें"
 
@@ -5174,6 +5174,14 @@ msgstr "आवाज़ और जवाब"
 msgid "Voice mode"
 msgstr "वॉइस मोड"
 
+#: src/pages/shell/use-voice-line.ts:61
+msgid "Voice on"
+msgstr "आवाज़ चालू है"
+
+#: src/pages/shell/use-voice-line.ts:62
+msgid "Voice paused"
+msgstr "आवाज़ रुकी हुई है"
+
 #: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
 msgstr "2 मिनट तक कोई बातचीत न होने पर आवाज़ बंद हो गई।"
@@ -5306,7 +5314,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "गई भैंस पानी में, स्क्रीन क्रैश हो गई"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:324
+#: src/pages/Shell.tsx:325
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
