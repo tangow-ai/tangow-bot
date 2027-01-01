@@ -575,12 +575,12 @@ export const Transcript = memo(function Transcript({
           <ActiveBotGlyph bots={workingBots} label={workingLabel} startedAt={workingStartedAt} />
         ) : null}
         {voiceNotice ? (
-          <SystemLine role="status" className="text-balance wrap-anywhere">
+          <SystemLine data-voice-state role="status" className="text-balance wrap-anywhere">
             {voiceNotice}
           </SystemLine>
         ) : null}
         {voiceLine ? (
-          <SystemLine data-testid="voice-line" className="text-balance">
+          <SystemLine data-voice-state data-testid="voice-line" className="text-balance">
             {voiceLine}
           </SystemLine>
         ) : null}
