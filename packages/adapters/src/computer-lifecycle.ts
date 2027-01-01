@@ -510,11 +510,12 @@ export async function waitOutComputerTransition(
   const deadline = Date.now() + BOOT_CLAIM_STALE_MS;
   while (Date.now() < deadline) {
     signal.throwIfAborted();
-    const { state, maintenanceId } = await prisma.computer.findUniqueOrThrow({
+    const { state, maintenanceId, updatedAt } = await prisma.computer.findUniqueOrThrow({
       where: { id: computerId },
-      select: { state: true, maintenanceId: true },
+      select: { state: true, maintenanceId: true, updatedAt: true },
     });
     if (maintenanceId || (state !== "booting" && state !== "suspending")) return;
+    if (isAbandonedLifecycleClaim(updatedAt)) return;
     await delay(BOOT_WAIT_MS, undefined, { signal });
   }
 }

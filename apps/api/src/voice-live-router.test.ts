@@ -1,6 +1,14 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { createRouterClient } from "@orpc/server";
 import type { LiveVoiceEvent } from "@tangow/adapter-kit";
-import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
+import {
+  E2BSandboxEmulator,
+  InMemoryJobQueue,
+  LocalAgentHomeStore,
+  ScriptedVoiceProvider,
+} from "@tangow/adapters";
 import type { LiveVoiceStreamEvent } from "@tangow/contracts";
 import { SessionId } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
@@ -36,6 +44,7 @@ async function setup({
   voiceKey = "scripted" as string | null,
   chatgpt = null as "own" | "someone else's" | null,
   hangingClose = false,
+  computerState = "running",
 } = {}) {
   vi.stubEnv("AGENT_RUNTIME", "scripted");
   const database = await openPgliteDatabase();
@@ -45,7 +54,16 @@ async function setup({
   await owner.seedOwner();
   const spaceId = await owner.seedSpace();
   await owner.seedMembership(spaceId);
-  const bot = await owner.seedBot(spaceId, null);
+  const computer = await owner.seedComputer(spaceId);
+  await prisma.computer.update({
+    where: { id: computer.id },
+    data: { state: computerState, providerRef: computer.homeKey },
+  });
+  const bot = await owner.seedBot(spaceId, computer.id);
+  const dataDir = await mkdtemp(path.join(tmpdir(), "tangow-voice-live-"));
+  onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
+  const sandbox = new E2BSandboxEmulator();
+  const provision = vi.spyOn(sandbox, "provision");
   const actor = {
     spaceId,
     userId: owner.userId,
@@ -107,6 +125,9 @@ async function setup({
     events: createThreadEvents(prisma, undefined, { catchUpMs: 10 }),
     env: { agentRuntime: "scripted" },
     liveVoice,
+    sandbox,
+    home: new LocalAgentHomeStore(dataDir),
+    dataDir,
   } as RouterDeps);
   const controller = new AbortController();
   onTestFinished(() => controller.abort());
@@ -140,6 +161,8 @@ async function setup({
     controller,
     liveVoice,
     jobs,
+    sandbox,
+    provision,
   };
 }
 
@@ -238,14 +261,51 @@ it.each([
 );
 
 it("refuses a bot that is not the person's", async () => {
-  const { prisma, bot, client, opened } = await setup();
+  const { prisma, bot, client, opened, provision } = await setup();
   const other = workerFixture(prisma);
   await other.seedOwner();
-  const theirs = await other.seedBot(bot.spaceId, null, other.userId);
+  const { id: computerId } = await other.seedComputer(bot.spaceId);
+  const theirs = await other.seedBot(bot.spaceId, computerId, other.userId);
+  await prisma.bot.update({ where: { id: theirs.id }, data: { visibility: "space" } });
   await expect(client.voice.live({ botId: theirs.id, sdpOffer })).rejects.toMatchObject({
     code: "NOT_FOUND",
   });
   expect(opened).not.toHaveBeenCalled();
+  expect(provision).not.toHaveBeenCalled();
+});
+
+it("wakes a sleeping computer behind an open voice, leaving its lease to the bot's runs", async () => {
+  const { prisma, open, bot, sandbox, provision } = await setup({ computerState: "suspended" });
+  const wake = E2BSandboxEmulator.prototype.provision.bind(sandbox);
+  let release!: () => void;
+  const asleep = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  provision.mockImplementationOnce((...args) => asleep.then(() => wake(...args)));
+  await open();
+  await vi.waitFor(() => expect(provision).toHaveBeenCalledOnce());
+  expect(await prisma.computerExecutionLease.count()).toBe(0);
+  release();
+  await vi.waitFor(async () =>
+    expect(
+      await prisma.computer.findUniqueOrThrow({ where: { id: bot.computerId! } }),
+    ).toMatchObject({ state: "running" }),
+  );
+});
+
+it.each([
+  ["already runs, and puts off its sleep", "running", 0, 1],
+  ["fails to wake", "suspended", 1, 0],
+])("keeps the voice going when the computer %s", async (_, computerState, wakes, sleeps) => {
+  const { prisma, open, say, answer, bot, jobs, provision } = await setup({ computerState });
+  const enqueue = vi.spyOn(jobs, "enqueue");
+  provision.mockRejectedValue(new Error("The provider is down"));
+  await open();
+  say("Check my list");
+  await reply(prisma, bot.id);
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledWith("request", "All done."));
+  expect(provision).toHaveBeenCalledTimes(wakes);
+  expect(enqueue.mock.calls.filter(([job]) => job.name === "computer.sleep")).toHaveLength(sleeps);
 });
 
 it("ends sessions on shutdown even when the provider never closes", async () => {

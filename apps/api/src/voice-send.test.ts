@@ -1034,6 +1034,7 @@ it.each([
         { status: "queued", task: { prompt: expect.stringContaining("Porto.") } },
       ]),
     );
+    await vi.waitFor(() => expect(data.enqueue).toHaveBeenCalled());
   },
 );
 
