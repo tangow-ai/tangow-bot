@@ -18,7 +18,6 @@ import {
   appendSessionEntryInTransaction,
   canContinueExternalAgentRun,
   loadBotMessageContext,
-  markThreadsUnread,
   personSpaces,
   sharedWithFilter,
   threadEntryByNonce,
@@ -415,8 +414,7 @@ export async function messageBot(
         !(await exchangeOpenedBy(tx, run.sourceMessageId, run.botId));
 
       // Both sides in one transaction so a failed notify cannot leave one delivered and the other
-      // blank. The delivery is the recipient's prompt, but it is still unread peer activity.
-      await markThreadsUnread(tx, [run.threadId, targetThreadId]);
+      // blank. Only a reply to the person marks their conversation unread.
       const receivedId = randomUUID();
       await appendBotMessageInTransaction(tx, {
         sender: {
