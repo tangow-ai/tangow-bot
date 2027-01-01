@@ -130,7 +130,8 @@ describe("opening", () => {
     ["settings it does not take", "FIELD_INVALID", "unavailable"],
   ])("reads a 400 for %s, without the provider's words", async (_, reason, kind) => {
     const message = "Private words: API_KEY_INVALID";
-    const body = JSON.stringify([{ error: { code: 400, message, details: [{ reason }] } }]);
+    const answer = [{ error: { code: 400, message, details: [{ reason }] } }];
+    const body = JSON.stringify(answer, null, 2);
     const provider = await fakeProvider({ create: { status: 400, body } });
     const error = await provider.open().catch((error: unknown) => error);
     expect(error).toMatchObject({ status: 400, kind });

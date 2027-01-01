@@ -1391,7 +1391,7 @@ export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("ended"),
     reason: z.enum(["idle", "limit", "replaced", "failure"]),
-    /** Present when the voice never opened. */
+    /** Why the voice could not open. Absent once it opened, or when something else ended it. */
     cause: LiveVoiceCauseSchema.optional(),
   }),
 ]);
