@@ -5148,4 +5148,4 @@ msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}
 
 #: src/pages/shell/shell-main.tsx:275
 msgid "Your voice and {name}’s replies go through {company}."
-msgstr "Votre voix et les réponses de {name} passent par {company}."
+msgstr "Votre voix et les réponses de {name} passent par {company}."
