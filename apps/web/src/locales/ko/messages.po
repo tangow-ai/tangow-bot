@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "액세스 토큰"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:381
+#: src/pages/Shell.tsx:382
 msgid "Account"
 msgstr "계정"
 
@@ -2481,7 +2481,7 @@ msgstr "이메일"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:238
+#: src/pages/shell/voice-pill.tsx:242
 msgid "End voice"
 msgstr "음성 종료"
 
@@ -3330,7 +3330,7 @@ msgstr "공용 기억으로 옮깁니다."
 msgid "Move to"
 msgstr "섹션으로 이동"
 
-#: src/pages/shell/voice-pill.tsx:215
+#: src/pages/shell/voice-pill.tsx:217
 msgid "Mute microphone"
 msgstr "마이크 음소거"
 
@@ -3919,12 +3919,12 @@ msgstr ""
 msgid "Recommended · {description}"
 msgstr ""
 
-#: src/pages/custom-apps/CustomApps.tsx:365
-#: src/pages/ProvidersSettings.tsx:187
-#: src/pages/ProvidersSettings.tsx:217
+#: src/pages/custom-apps/CustomApps.tsx:366
+#: src/pages/ProvidersSettings.tsx:188
+#: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
 #: src/pages/shell/voice-pill.tsx:65
-#: src/pages/VoicePage.tsx:134
+#: src/pages/VoicePage.tsx:135
 msgid "Reconnect"
 msgstr "다시 연결"
 
@@ -4198,7 +4198,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:194
+#: src/pages/shell/voice-pill.tsx:196
 msgid "Resume"
 msgstr "다시 시작"
 
@@ -4446,7 +4446,7 @@ msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:205
 #: src/components/ask/QuestionCard.tsx:306
-#: src/components/DraftCard.tsx:329
+#: src/components/DraftCard.tsx:330
 #: src/pages/shell/composer.tsx:534
 msgid "Send"
 msgstr "보내기"
@@ -4971,9 +4971,9 @@ msgstr "트리거"
 
 #: src/components/DraftCard.tsx:330
 #: src/pages/onboarding-picker.tsx:253
-#: src/pages/Onboarding.tsx:370
-#: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:390
+#: src/pages/Onboarding.tsx:371
+#: src/pages/Onboarding.tsx:644
+#: src/pages/ProvidersSettings.tsx:391
 #: src/pages/shell/voice-pill.tsx:67
 msgid "Try again"
 msgstr "다시 시도"
@@ -5297,8 +5297,12 @@ msgstr "매년 {date} {time}"
 msgid "Yesterday"
 msgstr "어제"
 
-#: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:324
+#: src/components/CrashScreen.tsx:33
+msgid "Yikes, this screen just crashed"
+msgstr "망했다, 화면이 멈췄어요"
+
+#: src/components/DraftCard.tsx:54
+#: src/pages/Shell.tsx:325
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"

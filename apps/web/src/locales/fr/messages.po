@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "Jeton d'accès"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:381
+#: src/pages/Shell.tsx:382
 msgid "Account"
 msgstr "Compte"
 
@@ -2481,7 +2481,7 @@ msgstr "E-mail"
 msgid "Emails to invite"
 msgstr "E-mails à inviter"
 
-#: src/pages/shell/voice-pill.tsx:238
+#: src/pages/shell/voice-pill.tsx:242
 msgid "End voice"
 msgstr "Terminer la voix"
 
@@ -3330,7 +3330,7 @@ msgstr "Déplacez-les vers votre mémoire partagée."
 msgid "Move to"
 msgstr "Déplacer vers"
 
-#: src/pages/shell/voice-pill.tsx:215
+#: src/pages/shell/voice-pill.tsx:217
 msgid "Mute microphone"
 msgstr "Couper le micro"
 
@@ -3919,12 +3919,12 @@ msgstr "Recommandé"
 msgid "Recommended · {description}"
 msgstr "Recommandé · {description}"
 
-#: src/pages/custom-apps/CustomApps.tsx:365
-#: src/pages/ProvidersSettings.tsx:187
-#: src/pages/ProvidersSettings.tsx:217
+#: src/pages/custom-apps/CustomApps.tsx:366
+#: src/pages/ProvidersSettings.tsx:188
+#: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
 #: src/pages/shell/voice-pill.tsx:65
-#: src/pages/VoicePage.tsx:134
+#: src/pages/VoicePage.tsx:135
 msgid "Reconnect"
 msgstr "Reconnecter"
 
@@ -4198,7 +4198,7 @@ msgstr "Restauration de votre espace de travail"
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/shell/voice-pill.tsx:194
+#: src/pages/shell/voice-pill.tsx:196
 msgid "Resume"
 msgstr "Reprendre"
 
@@ -4446,7 +4446,7 @@ msgstr "Voir pourquoi"
 
 #: src/components/ask/QuestionCard.tsx:205
 #: src/components/ask/QuestionCard.tsx:306
-#: src/components/DraftCard.tsx:329
+#: src/components/DraftCard.tsx:330
 #: src/pages/shell/composer.tsx:534
 msgid "Send"
 msgstr "Envoyer"
@@ -4971,9 +4971,9 @@ msgstr "Déclencheur"
 
 #: src/components/DraftCard.tsx:330
 #: src/pages/onboarding-picker.tsx:253
-#: src/pages/Onboarding.tsx:370
-#: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:390
+#: src/pages/Onboarding.tsx:371
+#: src/pages/Onboarding.tsx:644
+#: src/pages/ProvidersSettings.tsx:391
 #: src/pages/shell/voice-pill.tsx:67
 msgid "Try again"
 msgstr "Réessayer"
@@ -5297,8 +5297,12 @@ msgstr "Chaque année le {date} à {time}"
 msgid "Yesterday"
 msgstr "Hier"
 
-#: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:324
+#: src/components/CrashScreen.tsx:33
+msgid "Yikes, this screen just crashed"
+msgstr "Oh la boulette, l'affichage a planté"
+
+#: src/components/DraftCard.tsx:54
+#: src/pages/Shell.tsx:325
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"

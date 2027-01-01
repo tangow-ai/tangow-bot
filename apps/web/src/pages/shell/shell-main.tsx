@@ -10,7 +10,6 @@ import { Paperclip } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { desktopBridge } from "../../lib/desktop";
-import { failureRepair } from "../../lib/failure-repair";
 import { rpc } from "../../lib/rpc";
 import { useUnchanged } from "../../lib/use-unchanged";
 import { Composer } from "./composer";
