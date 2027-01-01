@@ -13,12 +13,15 @@ afterEach(async () => {
 });
 
 it("restores a native call and the user's answer in a new child process without repeating the original prompt", async () => {
+  let opened: ModelEmulatorRequest | undefined;
   let resumed: ModelEmulatorRequest | undefined;
   const run = await startWorkerRun({
     ...(await bundledGuest()),
     steps: [
       {
-        expect() {},
+        expect(request) {
+          opened = request;
+        },
         response: {
           type: "tool",
           id: "question-native",
@@ -47,7 +50,9 @@ it("restores a native call and the user's answer in a new child process without 
     data: { agentHarness: "claude-code", harnessModel: "sonnet" },
   });
   const runId = await run.send("Choose a city for my trip.");
+  expect(await run.send("It must have a river.")).toBe(runId);
   await run.continueRun(runId);
+  expect(JSON.stringify(opened?.messages).split("It must have a river.")).toHaveLength(2);
   expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).status).toBe(
     "waiting_input",
   );
@@ -70,7 +75,9 @@ it("restores a native call and the user's answer in a new child process without 
   await run.continueRun(runId);
   expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).error).toBe(null);
   run.model.assertComplete();
-  expect(JSON.stringify(resumed?.messages).split("Also include travel dates.")).toHaveLength(2);
+  for (const message of ["It must have a river.", "Also include travel dates."]) {
+    expect(JSON.stringify(resumed?.messages).split(message)).toHaveLength(2);
+  }
   expect(
     resumed?.messages.filter((message) =>
       JSON.stringify(message.content).includes("Choose a city for my trip."),

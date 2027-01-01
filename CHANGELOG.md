@@ -34,6 +34,7 @@ How to write an entry:
 - On mobile, links and notifications open your primary bot in its own tab, and other conversations opened from there take you to Home, without losing a message you were writing there.
 - On web, desktop and mobile, a failed routine now says when its model has no usage left, isn’t available or needs you to sign in again, and a routine that fails before it starts shows in the conversation instead of leaving no trace.
 - On web, desktop and mobile, messages between bots no longer mark your conversations as unread unless a bot also writes to you.
+- On web, desktop and mobile, a bot no longer starts again and again on its own after a message you sent while it was working, and a bot on an API key now reads that message before it answers.
 
 ### 2026-12-31
 

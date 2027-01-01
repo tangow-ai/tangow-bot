@@ -154,6 +154,17 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   expect(speechRequest.postDataJSON()).toMatchObject({ botId: researcherId });
   await captureScreenshot(page, testInfo, "group-transcript");
 
+  await expect
+    .poll(
+      async () => {
+        const { members } = await rpc<{ members: Array<{ status: string }> }>(page, "threads/get", {
+          groupId: draftGroupId,
+        });
+        return members.map((member) => member.status);
+      },
+      { timeout: 60_000 },
+    )
+    .toEqual(["idle", "idle"]);
   await composer.fill("@Res");
   await page.getByRole("option", { name: "@Research Writer", exact: true }).click();
   await expect(tokens.filter({ hasText: "Research Writer" })).toBeVisible();

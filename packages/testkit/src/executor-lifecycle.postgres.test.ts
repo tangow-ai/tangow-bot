@@ -804,6 +804,8 @@ describeIntegration("run executor lifecycle", () => {
     { claim: false, fresh: true, outcome: "failed" as const },
     { claim: true, fresh: true, outcome: "failed" as const },
     { claim: true, fresh: false, outcome: "completed" as const },
+    { claim: false, fresh: false, outcome: "completed" as const },
+    { claim: false, fresh: true, outcome: "completed" as const },
   ])("bounds steering recovery ($claim, $fresh, $outcome)", async ({ claim, fresh, outcome }) => {
     const seeded = await seedRun(`steering-${claim}-${fresh}-${outcome}`, "start the analysis", {
       status: "running",
@@ -933,7 +935,7 @@ describeIntegration("run executor lifecycle", () => {
         where: { sessionId: seeded.thread.sessionId, type: "user.message" },
       }),
     ).toBe(fresh ? 2 : 1);
-    if (outcome === "completed") {
+    if (outcome === "completed" && !fresh) {
       expect(await handles.prisma.steeringMessage.count({ where: { botId: seeded.bot.id } })).toBe(
         0,
       );

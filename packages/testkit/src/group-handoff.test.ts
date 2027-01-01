@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from "vitest";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
-it("leaves a message sent after a handoff to a run that can answer it", async () => {
+it("leaves a message sent after a handoff to one run that can answer it", async () => {
   const claimed: unknown[] = [];
   const run = await startWorkerRun({
     steps: [],
@@ -22,7 +22,7 @@ it("leaves a message sent after a handoff to a run that can answer it", async ()
         expect(
           await prisma.chatGroupPerson.findFirstOrThrow({ where: { groupId: group.id, userId } }),
         ).toMatchObject({ unread: true });
-        await send("And the train?");
+        if (claimed.length === 0) await send("And the train?");
         claimed.push(await request.claimSteering!([]));
         yield { type: "done" };
       },
@@ -60,7 +60,11 @@ it("leaves a message sent after a handoff to a run that can answer it", async ()
     error: null,
   });
   expect(claimed).toEqual([[]]);
-  expect(
-    await prisma.run.count({ where: { botId: bot.id, trigger: "follow_up", status: "queued" } }),
-  ).toBe(1);
+  const followUps = { botId: bot.id, trigger: "follow_up" };
+  const followUp = await prisma.run.findFirstOrThrow({ where: followUps });
+  expect(followUp.status).toBe("queued");
+  await run.continueRun(followUp.id);
+  expect(await prisma.run.findMany({ where: followUps, select: { status: true } })).toEqual([
+    { status: "completed" },
+  ]);
 });

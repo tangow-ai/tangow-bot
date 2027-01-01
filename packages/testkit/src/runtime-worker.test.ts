@@ -7,7 +7,7 @@ import { bundledGuest } from "./guest-bundle.test-support.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
-import { startWorkerRun } from "./worker-run-fixture.js";
+import { afterPrivateText, startWorkerRun } from "./worker-run-fixture.js";
 
 type WorkerRun = Awaited<ReturnType<typeof startWorkerRun>>;
 
@@ -564,7 +564,8 @@ describe("a run whose bot runs in a guest", () => {
     expect((await run.runEntries(runId)).filter((entry) => entry.type === "tool.call")).toEqual([]);
   });
 
-  it("wakes a message sent during the run's last turn as a steering run", async () => {
+  it("answers a message sent during the run's last turn in one steering run", async () => {
+    let asked: ModelEmulatorRequest | undefined;
     const finalAsked = Promise.withResolvers<void>();
     const answerFinal = Promise.withResolvers<void>();
     const run = await fixture({
@@ -577,7 +578,13 @@ describe("a run whose bot runs in a guest", () => {
           },
           response: finishing[1]!.response,
         },
-        ...finishing,
+        {
+          expect(request) {
+            asked = request;
+          },
+          response: { type: "text", text: "Noted." },
+        },
+        afterPrivateText,
       ],
     });
     const runId = await run.send("Write the plan.");
@@ -590,6 +597,10 @@ describe("a run whose bot runs in a guest", () => {
     const followUp = await run.prisma.run.findFirstOrThrow({ where: { trigger: "follow_up" } });
     await run.continueRun(followUp.id);
     run.model.assertComplete();
+    expect(JSON.stringify(asked?.messages).split("Also add the budget.")).toHaveLength(2);
+    expect(
+      await run.prisma.run.findMany({ where: { id: { not: runId } }, select: { status: true } }),
+    ).toEqual([{ status: "completed" }]);
     const started = (await run.runEntries(followUp.id)).find(
       (entry) => entry.type === "run.started",
     );

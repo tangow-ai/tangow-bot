@@ -2378,24 +2378,22 @@ async function finalizeRunOnce(
       await tx.steeringMessage.deleteMany({
         where: { runId: input.runId, claimedAt: { not: null } },
       });
-      await tx.steeringMessage.updateMany({
-        where: { runId: input.runId },
-        data: { runId: null },
-      });
-    } else {
-      const { sourceMessage } = await tx.run.findUniqueOrThrow({
-        where: { id: input.runId },
-        select: { sourceMessage: { select: { seq: true } } },
-      });
-      // A continuation's source is the newest steering it was created for. Only newer
-      // messages justify another run after failure, even if setup failed before claiming.
-      await tx.steeringMessage.updateMany({
-        where: {
-          runId: input.runId,
-          message: sourceMessage ? { seq: { gt: sourceMessage.seq } } : undefined,
-        },
-        data: { runId: null },
-      });
+    }
+    const { sourceMessage } = await tx.run.findUniqueOrThrow({
+      where: { id: input.runId },
+      select: { sourceMessage: { select: { seq: true } } },
+    });
+    // A follow-up's source is the last message of its batch, so only newer ones justify another run.
+    const newerThanSource = sourceMessage ? { seq: { gt: sourceMessage.seq } } : undefined;
+    await tx.steeringMessage.updateMany({
+      where: {
+        runId: input.runId,
+        message: newerThanSource,
+      },
+      data: { runId: null },
+    });
+    if (input.outcome === "completed") {
+      await tx.steeringMessage.deleteMany({ where: { runId: input.runId } });
     }
     const continuationRunId = await createSteeringContinuation(tx, input);
     // A silent routine leaves the row time alone. Other turns can post a file or a
