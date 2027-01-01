@@ -11,9 +11,9 @@ All three permissions start off. Choose any combination. Only the permissions th
 This permission (`tangow:memory`) covers all your spaces. It does not need a space picker.
 
 - `ask_memory` asks the same search agent your primary bot uses. It searches saved memories, including accessible channel memories, and past conversations. You get an answer and the sources the agent read. It needs an existing primary bot that can use remote memory. Each search can take up to 45 seconds and uses your configured search model, with the primary bot’s model as a fallback. Model usage may cost money and appears under the primary bot.
-- `read_messages` reads your direct conversation with one of your own bots by exact name or ID. It returns messages in chronological order and attachment names. Each message is from `user`, `bot` or `voice`, the voice assistant answering alone. Use `olderCursor` as `before` for the preceding page. It excludes channels, bots shared with you, reasoning, tool steps and exchanges between bots. Archived bots and bots restricted to local models are unavailable.
+- `read_messages` reads your direct conversation with one of your own bots by exact name or ID. It returns messages in chronological order and attachment names. Each message is from `user`, `bot`, `voice` (the voice assistant answering alone) or `agent` (connected software). Use `olderCursor` as `before` for the preceding page. It excludes channels, bots shared with you, reasoning, tool steps and exchanges between bots. Archived bots and bots restricted to local models are unavailable.
 
-Messages sent by connected software have `from: "agent"` and a `name` in `read_messages`. The client chooses its own name.
+A message from `agent` also has a `name`, which the client chooses itself.
 
 ### Talk to your primary bot
 
