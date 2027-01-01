@@ -11,6 +11,7 @@ While a card waits, the live voice sends nothing to the bot and points to the sc
 | Event | Effect |
 | --- | --- |
 | The server gives the voice a text about a card | That card becomes the announced card. |
+| The card that was announced refuses a request | It stays announced. If it was said, it still counts as said, and its first sentence stays the same, or becomes the refused request if there was none. |
 | The server gives the voice any other text | No card is announced. |
 | A voice's turn ends | The announced card counts as said. |
 | A person's turn ends that made no request | If the card was said and no turn is remembered yet, this turn is the first sentence. |
