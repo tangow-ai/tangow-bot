@@ -301,7 +301,7 @@ All of it is in `voice-loop.ts`. No contract, copy or route changes. A request s
 
 - The 5 seconds are a constant, not a setting.
 - A result, a card, a failure or the end of the session before then cancels the early answer.
-- It is not a final answer, so the next request still carries the sentences said since the first one.
+- It is not a final answer, so the next request still carries the sentences said since the first one. This holds if no `idle` comes between the early answer and that request's call: after an `idle`, those sentences are written in the thread as history. Pending calls were measured to arrive together, before any `idle`; the real replay checks it with a request said before the 5 seconds.
 - Only a session with a `relay` does this.
 
 **A turn dropped for a secret is refused.** The loop keeps the id of the last turn that it dropped. A request takes the last finished sentence, so one id is enough and takes no growing memory. A request with that id sends and writes nothing, and gets "The message was not sent, because it may contain a secret." Like any request, it takes the announced card, so a later "no" cannot refuse a card from before it. This holds for every provider. OpenAI's request comes before its turn, so it does not meet this case.
