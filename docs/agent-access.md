@@ -20,10 +20,12 @@ Messages sent by connected software have `from: "agent"` and a `name` in `read_m
 With `tangow:chat`, an agent talks to your primary bot in its usual conversation. The bot can use your apps and bots across all spaces, even if you chose a single space to configure. **The bot can repeat anything it reads to the agent, even without memory access.** Only give chat access to software you trust.
 
 - `send_message` takes `text` and a new `requestId`. Retry with the same ID and text to get the same run. While the conversation is busy, a new request returns `busy` and leaves no message.
-- `wait_for_reply` takes the returned `runId` and waits up to 45 seconds. Call again while the state is `working`. Replies include visible messages from the work the bot delegated. The agent can only follow its own requests.
-- `stop_work` takes the same `runId` and stops that request and its delegated work. Your own conversation can continue separately.
+- `wait_for_reply` takes the returned `runId` and waits up to 45 seconds. Call again while the state is `working`. Replies include visible messages from the work the bot delegated. The agent can only follow its own requests. Once work finishes, the primary bot’s last run determines whether the request succeeded or failed.
+- `stop_work` takes the same `runId` and stops that request and its delegated work. A late reply can still appear in the conversation, but it cannot restart stopped work. Your own conversation and another owner’s bot can continue separately.
 
-If the bot is `waiting`, the agent can use `send_message` to answer a simple question marked `answerWith: "send_message"`. Open Tangow for anything marked `tangow_app`, including approvals, drafts, secrets and computer takeover. Actions you always allow can happen without asking. Other sensitive actions require your approval even with automatic review on. The bot can still use its computer and browser without asking.
+If the bot is `waiting`, the agent can use `send_message` to answer a simple question marked `answerWith: "send_message"`. Open Tangow for anything marked `tangow_app`, including questions from a former primary bot, approvals, drafts, secrets and computer takeover. To answer a question yourself, use its card. Typing in the conversation sends a separate message.
+
+Actions you always allow can happen without asking. Other sensitive actions require your approval even with automatic review on. The bot can still search the web, read pages and use its computer and browser without asking. Neither the bot nor its delegates can file feedback with the server operator through chat.
 
 Chat accepts text only. It cannot target another bot, post to a channel or start a routine directly. Neither the primary bot nor its delegates can create or change bots or routines through chat. The agent must use the separate configuration tools with the Configure a space permission. This covers the bot's own tools, not the files on its computer, where a bot can keep a skill. In the conversation, `via` shows the name the client gave itself. Older apps may omit it.
 

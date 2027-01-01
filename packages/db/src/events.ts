@@ -40,7 +40,7 @@ import { getLogger } from "@tangow/logging";
 import { appendBackgroundTasksInTransaction } from "./background-tasks.js";
 import { activeBotNames } from "./bot-names.js";
 import type { BrowserApprovalCheckpoint } from "./browser-approval-checkpoint.js";
-import { cancelRunsInTransaction } from "./cancel-runs.js";
+import { canContinueExternalAgentRun, cancelRunsInTransaction } from "./cancel-runs.js";
 import type { PrismaClient, Run } from "./client.js";
 import { Prisma } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
@@ -2421,6 +2421,7 @@ async function createSteeringContinuation(
     where: { id: input.runId },
     select: { userId: true, externalAgentRunId: true },
   });
+  if (!(await canContinueExternalAgentRun(tx, externalAgentRunId))) return null;
   const conversation = externalAgentRunId
     ? { parentRunId: null, externalAgentRunId }
     : conversationRunFilter;

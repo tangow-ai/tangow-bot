@@ -35,7 +35,7 @@ Line numbers move: find the code by name. Earlier code for these tools is in git
 }
 ```
 
-- An approval's `pending.text` is generic: no recipient, subject or body. `answerWith` is `tangow_app`. The agent may answer only a simple question asked by its own run, with `send_message`.
+- An approval's `pending.text` is generic: no recipient, subject or body. `answerWith` is `tangow_app`. The agent may use `send_message` only for a simple question from its root run while that bot is still primary. Questions on a former primary bot require `tangow_app`.
 - `messages` holds the visible replies to this agent's requests, delegated bots' final replies included. Never the person's exchanges, reasoning, tool calls or bot-to-bot messages. Filter by `runId` and `toPerson`. Redact known secrets as `apps/api/src/mcp/memory.ts` does.
 - `read_messages` (memory scope) returns `from: "agent"` and the agent's name for these messages.
 
@@ -47,10 +47,13 @@ Line numbers move: find the code by name. Earlier code for these tools is in git
 
 - New trigger `external_agent`. `readsWakes` true, `runStartedByUser` false, `remember` refused.
 - Chat runs, delegates and continuations cannot create or change bots or routines. The agent must use the separate `tangow:configure` tools.
+- Hide and refuse `report_issue` throughout the request. It sends model-written text to the operator’s tracker without an approval card.
 - Separate from the person's conversation: excluded by `conversationRunFilter`. If the person writes meanwhile, their message starts its own run with their full rights.
 - If a run is active in that conversation, the agent gets `busy` and nothing is written. Decide this under the conversation lock.
 - Idempotency key `mcp:<grantId>:<requestId>`. Same id and same text returns the same run; same id and other text is refused.
 - Every `runId` must belong to the calling grant, checked on the server at each call and while waiting (revocation ends the wait). Track delegation by `exchangeId`. Do not reuse `stopThreadRuns`.
+- When `stop_work` cancels active work or an outstanding return, it marks the root in the same transaction. Lock threads in ID order before the root. Bot deliveries, helpers and continuations check the root before creating work. A late reply can be recorded without waking the bot. Another owner's run stays independent.
+- A marked request stays `stopped`. Once work and pending returns finish, use the latest non-helper run in the root thread for the outcome. A later successful reply there can recover from a failure.
 - `@Skill` in the agent's text activates nothing, as for wakes.
 - A sensitive action with no matching rule always shows an approval card, even when automatic review would let it pass (`askWithoutRule` may serve). Delegated `bot_message` runs follow the same rule.
 - `follow_up` runs started from it must not inherit the person's role.
@@ -79,6 +82,7 @@ assistant  Friday at 10.
 - Consecutive messages from the same agent show `via` once, under the last.
 - A message longer than 5 displayed lines folds behind the existing fade with `Show more` / `Show less` (`UserText` in `block-views.tsx`, 20 lines for the person). Measure the rendered height: a long paragraph without line breaks folds too. The person's own threshold does not change.
 - Expo renders the same thing. It has no such fold yet: add it for agent messages.
+- Answer the agent’s questions on their cards. The composer sends the person’s own message, including during a delegate or follow-up run.
 - No edit and no rewind on these messages, in the UI or on the server.
 - Update `docs/design-system/thread.md`: the dark fill is the person's, or an agent's they connected, always with `via`.
 

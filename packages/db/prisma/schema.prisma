@@ -684,6 +684,8 @@ model Run {
   trigger              String
   /// Root MCP chat run, shared by its bot exchanges and helpers.
   externalAgentRunId   String?
+  /// Set on the root when stop_work cancels work or a pending return.
+  externalAgentStoppedAt DateTime?
   modelProvider        String?
   modelId              String?
   thinkingLevel        String?

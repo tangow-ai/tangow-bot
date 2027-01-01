@@ -14,6 +14,7 @@ import {
   createThreadMessageInTransaction,
   ENTRY_ON_CHAIN,
   isAgentQuestion,
+  isPrimaryBot,
   latestRunAsk,
   resumeAskWithComposerTextInTransaction,
   runsOfMessage,
@@ -155,18 +156,19 @@ async function family(db: Prisma.TransactionClient, ctx: Chat, runId: string) {
       clientNonce: true,
       status: true,
       botOutcomeReturnedAt: true,
+      externalAgentStoppedAt: true,
       sourceMessage: { select: { payload: true } },
     },
     orderBy: { createdAt: "asc" },
   });
   const root = runs.find((run) => run.id === runId);
   if (!root || !owns(ctx, root)) throw unknownRun();
-  return runs;
+  return { runs, root };
 }
 
 async function pending(
   ctx: Chat,
-  run: { id: string; status: string },
+  run: { id: string; botId: string; status: string },
   rootId: string,
   clean: (s: string) => string,
 ): Promise<Turn["pending"]> {
@@ -179,7 +181,10 @@ async function pending(
   return {
     kind: "question",
     text: clean(question),
-    answerWith: run.id === rootId ? "send_message" : "tangow_app",
+    answerWith:
+      run.id === rootId && (await isPrimaryBot(ctx.memory.prisma, run.botId))
+        ? "send_message"
+        : "tangow_app",
   };
 }
 
@@ -187,13 +192,21 @@ function activeRun(run: { status: string }) {
   return ACTIVE_RUN_STATUSES.some((status) => status === run.status);
 }
 
-type FamilyRun = Awaited<ReturnType<typeof family>>[number];
+type Family = Awaited<ReturnType<typeof family>>;
+type FamilyRun = Family["root"];
 
-function intentOf(run: FamilyRun) {
-  return (run.sourceMessage?.payload as { intent?: string } | undefined)?.intent;
+function pendingReturn(run: FamilyRun) {
+  const intent = (run.sourceMessage?.payload as { intent?: string } | undefined)?.intent;
+  return (
+    run.trigger === "bot_message" &&
+    !run.botOutcomeReturnedAt &&
+    (run.status === "completed" || run.status === "failed") &&
+    (intent === "request" || intent === "question")
+  );
 }
 
-function turnStatus(runs: FamilyRun[]): { state: Turn["state"]; waiting?: FamilyRun } {
+function turnStatus({ runs, root }: Family): { state: Turn["state"]; waiting?: FamilyRun } {
+  if (root.externalAgentStoppedAt) return { state: "stopped" };
   const waiting = runs.find(
     (run) =>
       run.trigger !== "helper" &&
@@ -201,17 +214,9 @@ function turnStatus(runs: FamilyRun[]): { state: Turn["state"]; waiting?: Family
   );
   if (waiting) return { state: "waiting", waiting };
   // A delegate commits its result before the return delivery queues the next bot.
-  const working = runs.some(
-    (run) =>
-      activeRun(run) ||
-      (run.trigger === "bot_message" &&
-        !run.botOutcomeReturnedAt &&
-        run.status !== "cancelled" &&
-        ["request", "question"].includes(intentOf(run) ?? "")),
-  );
-  if (working) return { state: "working" };
-  // A bot it only informed may fail after the answer without changing it.
-  const last = runs.findLast((run) => !run.parentRunId && intentOf(run) !== "fyi");
+  if (runs.some((run) => activeRun(run) || pendingReturn(run))) return { state: "working" };
+  // A delegate's outcome comes back as another turn in the original conversation.
+  const last = runs.findLast((run) => !run.parentRunId && run.threadId === root.threadId);
   if (last?.status === "cancelled") return { state: "stopped" };
   if (last?.status === "failed") return { state: "failed" };
   return { state: "done" };
@@ -219,20 +224,20 @@ function turnStatus(runs: FamilyRun[]): { state: Turn["state"]; waiting?: Family
 
 async function readTurn(ctx: Chat, runId: string, deadline?: number): Promise<Turn> {
   const { prisma } = ctx.memory;
-  let runs = await family(prisma, ctx, runId);
-  let status = turnStatus(runs);
+  let request = await family(prisma, ctx, runId);
+  let status = turnStatus(request);
   // A delegate may be in a different thread, and revocation produces no thread event.
   while (deadline && status.state === "working" && deadline > Date.now()) {
     await delay(Math.min(1000, deadline - Date.now()), undefined, { signal: ctx.signal });
     if (!(await ctx.authorized())) throw new ToolError("Authorization required.");
-    runs = await family(prisma, ctx, runId);
-    status = turnStatus(runs);
+    request = await family(prisma, ctx, runId);
+    status = turnStatus(request);
   }
   ctx.signal.throwIfAborted();
   const clean = secretRedactor(await knownSecrets(ctx));
   const rows = await prisma.$queryRaw<SessionEntryRow[]>`
     SELECT e.* FROM session_entries e JOIN sessions s ON s.id = e."sessionId"
-    WHERE e."runId" = ANY(${runs.map((run) => run.id)}::text[]) AND s.kind = 'thread'
+    WHERE e."runId" = ANY(${request.runs.map((run) => run.id)}::text[]) AND s.kind = 'thread'
       AND e.type = 'assistant.text' AND e.payload ->> 'toPerson' = 'true' AND ${ENTRY_ON_CHAIN}
     ORDER BY e."createdAt", e.seq`;
   const messages = rows.flatMap((row) => {
@@ -243,34 +248,37 @@ async function readTurn(ctx: Chat, runId: string, deadline?: number): Promise<Tu
       .join("\n\n");
     return text ? [{ text: clean(text), at: entry.ts }] : [];
   });
-  const request = status.waiting && (await pending(ctx, status.waiting, runId, clean));
-  return { runId, state: status.state, messages, ...(request ? { pending: request } : {}) };
+  const card = status.waiting && (await pending(ctx, status.waiting, runId, clean));
+  return { runId, state: status.state, messages, ...(card ? { pending: card } : {}) };
 }
 
 export async function waitForReply(ctx: Chat, runId: string) {
   return readTurn(ctx, runId, Date.now() + 45_000);
 }
 
-export async function stopWork(ctx: Chat, runId: string) {
+export async function stopWork(ctx: Chat, runId: string): Promise<Turn> {
   const { prisma } = ctx.memory;
   const stopped = await prisma.$transaction(async (tx) => {
-    // Verify ownership before taking locks. A turn can queue its successor while we wait.
-    const threads = (await family(tx, ctx, runId)).map((run) => run.threadId);
+    // Lock threads before the root, in delivery order. If a delegation committed to a new
+    // thread in the meantime, release the locks and include it in the ordered set.
+    const threads = (await family(tx, ctx, runId)).runs.map((run) => run.threadId);
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ANY(${threads}::text[]) ORDER BY id FOR UPDATE`;
-    const runs = await family(tx, ctx, runId);
+    await tx.$queryRaw`SELECT id FROM runs WHERE id = ${runId} FOR UPDATE`;
+    const { runs } = await family(tx, ctx, runId);
+    if (runs.some((run) => !threads.includes(run.threadId))) return null;
     const active = runs.filter(activeRun);
+    const returns = runs.filter(pendingReturn);
     const now = new Date();
+    if (active.length || returns.length) {
+      await tx.run.update({ where: { id: runId }, data: { externalAgentStoppedAt: now } });
+    }
     await cancelRunsInTransaction(tx, active, now);
-    await tx.run.updateMany({
-      where: {
-        externalAgentRunId: runId,
-        userId: ctx.actor.userId,
-        trigger: "bot_message",
-        status: { in: ["completed", "failed"] },
-        botOutcomeReturnedAt: null,
-      },
-      data: { botOutcomeReturnedAt: now },
-    });
+    if (returns.length) {
+      await tx.run.updateMany({
+        where: { id: { in: returns.map((run) => run.id) }, botOutcomeReturnedAt: null },
+        data: { botOutcomeReturnedAt: now },
+      });
+    }
     const work = [];
     for (const spaceId of new Set(active.map((run) => run.spaceId))) {
       const group = active.filter((run) => run.spaceId === spaceId);
@@ -278,6 +286,7 @@ export async function stopWork(ctx: Chat, runId: string) {
     }
     return { active, work };
   });
+  if (!stopped) return stopWork(ctx, runId);
   const runIds = stopped.active.map((run) => run.id);
   await Promise.all(runIds.map((id) => ctx.jobs.cancel(runJobKey(id)).catch(() => undefined)));
   for (const threadId of new Set(stopped.active.map((run) => run.threadId))) {

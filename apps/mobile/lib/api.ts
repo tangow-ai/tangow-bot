@@ -867,6 +867,7 @@ export type MobileSpaceNavigation = SpaceNavigation;
  * absent on a run this client learned from a waiting event rather than a
  * snapshot, which is why both are optional. */
 export type MobileRun = {
+  externalAgent?: boolean;
   id: string;
   botId?: string;
   /** The person it acts for: in a group, only they answer its cards. */

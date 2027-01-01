@@ -760,6 +760,7 @@ function pickLatestTerminalRun<T extends { id: string; createdAt: Date; complete
 }
 
 function mapRun(run: {
+  externalAgentRunId: string | null;
   id: string;
   botId: string;
   userId: string;
@@ -783,6 +784,7 @@ function mapRun(run: {
     taskId: run.taskId,
     status: run.status as never,
     trigger: run.trigger as never,
+    ...(run.externalAgentRunId ? { externalAgent: true as const } : {}),
     routineId: run.routineId ?? null,
     modelProvider: run.modelProvider,
     modelId: run.modelId,
