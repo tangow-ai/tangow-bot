@@ -104,7 +104,8 @@ export function ShellPage() {
   const computerRunStatus = inGroup ? thread.takeoverRun?.status : store.snapshot?.run?.status;
   const screen = useComputerScreen({ panel, botId: computerBot?.id, store });
   const [agentSkills, refreshAgentSkills] = useAgentSkillCatalog(roster.activeBotId);
-  const notifications = useBrowserNotifications(roster.botsRef);
+  const voiceOnBotRef = useRef<string>(undefined);
+  const notifications = useBrowserNotifications(roster.botsRef, voiceOnBotRef);
   // The bot page's commands are built below from state these hooks own; reads go through the ref.
   const botCommandsRef = useRef<BotCommands>(null);
   const refreshRoutines = useCallback(
@@ -191,6 +192,7 @@ export function ShellPage() {
     covered: Boolean(dialogs.top) || panels.panelCoversColumn,
     away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
   });
+  voiceOnBotRef.current = voice.live?.phase === "on" ? voice.live.bot?.id : undefined;
   const detachedVoice = voice.live?.detached && !voiceHidden ? voice.live : null;
   const besidePill =
     yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null;

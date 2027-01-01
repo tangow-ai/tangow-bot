@@ -17,7 +17,10 @@ type PendingBrowserNotification = {
  * Notifies the browser when a run the person is not watching finishes, and
  * holds notifications back until the permission prompt is answered.
  */
-export function useBrowserNotifications(botsRef: RefObject<Bot[]>) {
+export function useBrowserNotifications(
+  botsRef: RefObject<Bot[]>,
+  voiceOnBotRef: RefObject<string | undefined>,
+) {
   const notifiedBrowserEvents = useRef(new Set<string>());
   const pendingBrowserNotifications = useRef(new Map<string, PendingBrowserNotification>());
   const deliverBrowserNotification = useCallback((pending: PendingBrowserNotification): boolean => {
@@ -56,6 +59,7 @@ export function useBrowserNotifications(botsRef: RefObject<Bot[]>) {
     ) => {
       const botId = event.botId;
       if (typeof botId !== "string") return;
+      if (!groupNotification && botId === voiceOnBotRef.current) return;
       const eligible = shouldNotifyBrowser(event, {
         subscribedThreadId: subscribedThreadId ?? "",
         initialCursor,
