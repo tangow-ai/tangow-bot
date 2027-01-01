@@ -1,9 +1,12 @@
 import type { YourTurnItem } from "@tangow/core";
-import { useRouter } from "expo-router";
 import { RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
+import {
+  ServerUnreachable,
+  ServerUnreachableLine,
+} from "../../../components/home/server-unreachable";
 import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { NativeSymbol } from "../../../components/native-symbol";
@@ -12,12 +15,12 @@ import { mobileTokens } from "../../../lib/appearance";
 import { useI18n } from "../../../lib/i18n";
 import { native, useThemedStyles } from "../../../lib/native";
 import { openMobileSpace } from "../../../lib/open-space";
+import { openChat } from "../../../lib/tab-navigation";
 
 export default function YourTurn() {
   const tokens = mobileTokens();
   const styles = useThemedStyles(createHomeStyles);
   const { t } = useI18n();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const top = Math.max(insets.top, 20);
@@ -27,7 +30,7 @@ export default function YourTurn() {
   const open = (item: YourTurnItem) => {
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
     void openMobileSpace(item.spaceId, () =>
-      router.push(
+      openChat(
         item.groupId
           ? {
               pathname: "/group-thread",
@@ -53,9 +56,12 @@ export default function YourTurn() {
         spaces={spaces}
         viewerUserId={me?.userId}
         header={
-          <Text accessibilityRole="header" style={[styles.largeTitle, { paddingBottom: 16 }]}>
-            {t("Your turn")}
-          </Text>
+          <>
+            <Text accessibilityRole="header" style={[styles.largeTitle, { paddingBottom: 16 }]}>
+              {t("Your turn")}
+            </Text>
+            <ServerUnreachableLine gapBelow={20} />
+          </>
         }
         topInset={top}
         bottomInset={clearance}
@@ -93,6 +99,7 @@ export default function YourTurn() {
       />
       {/* The list runs under the status bar and fades out beneath it, as on Home. */}
       <ThreadScrollEdge height={top + 24} />
+      <ServerUnreachable />
     </View>
   );
 }

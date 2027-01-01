@@ -35,12 +35,12 @@ import {
 import { openPdfInTab, pdfOpening } from "../../lib/pdf-open";
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
+import { newClientNonce } from "../../lib/use-send-attempt";
 import type { HomeWidgets } from "./home-widgets";
 import { homeCardTitle } from "./home-widgets";
 import { ImageViewer } from "./image-viewer";
 import { threadJumpLocation } from "./layout";
 import { CardPreview, HomeCardPreview, targetOf } from "./library-card-preview";
-import { newClientNonce } from "./use-thread-send";
 import { VersionPicker } from "./version-picker";
 import { WidgetViewer } from "./widget-block";
 
@@ -510,7 +510,9 @@ function WidgetShelf({
         </Button>
       </h2>
       {failed ? (
-        <p role="alert" className="text-meta text-destructive">{t`Failed to send message`}</p>
+        <p role="alert" className="text-meta text-destructive">
+          {t`Argh, your message didn't send`}
+        </p>
       ) : null}
       {cards.length ? (
         <ul className={SHELF}>

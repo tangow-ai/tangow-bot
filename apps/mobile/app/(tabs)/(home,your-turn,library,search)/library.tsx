@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
+import { ServerUnreachable } from "../../../components/home/server-unreachable";
 import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { HomeWidgetViewer, useWidgetConversation } from "../../../components/home-widget-viewer";
@@ -32,6 +33,7 @@ import {
   libraryVersionOptions,
 } from "../../../components/library/version-menu";
 import { WidgetIdeas } from "../../../components/library/widget-ideas";
+import { LoadFailure } from "../../../components/load-failure";
 import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-preview";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
@@ -135,7 +137,7 @@ export default function LibraryTab() {
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const top = Math.max(insets.top, 20);
-  const { spaces, spaceActionRef } = useInbox();
+  const { spaces, spaceActionRef, unreachable } = useInbox();
   const { filter, choose, view, refreshing, refresh, retry } = useLibrary();
 
   // The pile opened, and which of its versions is on screen.
@@ -397,7 +399,8 @@ export default function LibraryTab() {
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
+            // On a failed library the button shows the wait instead.
+            refreshing={refreshing && view.status !== "error"}
             onRefresh={() => void refresh()}
             progressViewOffset={top}
             tintColor={native.secondaryLabel}
@@ -407,17 +410,10 @@ export default function LibraryTab() {
         }
         ListEmptyComponent={
           view.status === "loading" ? (
-            <ActivityIndicator color={native.secondaryLabel} style={{ marginTop: 48 }} />
-          ) : view.status === "error" ? (
-            <View style={[styles.emptyCentered, styles.emptyRaised]}>
-              <Text style={[styles.empty, { paddingTop: 0 }]}>
-                {t("Could not load the library")}
-              </Text>
-              <Pressable accessibilityRole="button" onPress={() => void refresh()}>
-                <Text style={{ color: native.label, fontWeight: "600" }}>{t("Retry")}</Text>
-              </Pressable>
-            </View>
-          ) : (
+            unreachable && spaces.length === 0 ? null : (
+              <ActivityIndicator color={native.secondaryLabel} style={{ marginTop: 48 }} />
+            )
+          ) : view.status === "error" ? null : (
             <View style={emptyState}>
               <View style={[emptyIcon, { backgroundColor: tokens.muted }]}>
                 <NativeSymbol
@@ -436,6 +432,15 @@ export default function LibraryTab() {
       />
       {/* The list runs under the status bar and fades out beneath it, as on Home. */}
       <ThreadScrollEdge height={top + 24} />
+      <ServerUnreachable />
+      {view.status === "error" ? (
+        <LoadFailure
+          sentence={t(unreachable ? "Oh no, can't reach the server" : "Could not load the library")}
+          busy={refreshing}
+          onRetry={() => void refresh()}
+          bottomInset={clearance}
+        />
+      ) : null}
       {widgetId ? <HomeWidgetViewer id={widgetId} onClose={() => setWidgetId(null)} /> : null}
       {shown && libraryTarget(shown) ? (
         shown.isWidget ? (

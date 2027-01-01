@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { agentPermissions } from "@tangow/chat-ui/external-agents";
 import { Button, SettingRow, Switch } from "@tangow/ui-web";
 import { useCallback, useEffect, useId, useState } from "react";
 import {
@@ -44,13 +45,11 @@ type State =
   | { kind: "terminal" };
 
 export function OAuthConsentPage() {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const query = signedOAuthQuery();
   const [state, setState] = useState<State>({ kind: query ? "loading" : "terminal" });
-  const [memory, setMemory] = useState(false);
-  const memoryId = useId();
-  const [configure, setConfigure] = useState(false);
-  const configureId = useId();
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const prefix = useId();
 
   const load = useCallback(async () => {
     if (!query) return;
@@ -68,14 +67,11 @@ export function OAuthConsentPage() {
   const ready = state.kind === "ready" ? state : null;
   const clientName = ready?.clientName?.trim() || t`Unnamed agent`;
   const spaceName = ready?.space.name ?? "";
-  const asks = (scope: string) => ready?.scopes.includes(scope) ?? false;
+  const requested = agentPermissions.filter(({ scope }) => ready?.scopes.includes(scope));
   // The client picks its own name, so only the address it returns to says where access really goes.
   const host = ready ? addressOf(ready.destination) : null;
   const title = ready ? t`What can ${clientName} do?` : undefined;
-  const allowed = [
-    ...(memory ? ["tangow:memory"] : []),
-    ...(configure ? ["tangow:configure"] : []),
-  ];
+  const allowed = requested.filter(({ scope }) => checked[scope]).map(({ scope }) => scope);
   useHeadingFocus(state.kind, title);
 
   async function decide(accept: boolean) {
@@ -132,50 +128,24 @@ export function OAuthConsentPage() {
           <Trans>Access goes to an app on this computer</Trans>
         )}
       </p>
-      {asks("tangow:memory") ? (
-        <SettingRow
-          label={
-            <label htmlFor={memoryId}>
-              <Trans>Read your memory</Trans>
-            </label>
-          }
-          subline={
-            <span id={`${memoryId}-detail`}>
-              <Trans>
-                Your memories and your conversations with your bots, in all your spaces.
-              </Trans>
-            </span>
-          }
-        >
-          <Switch
-            id={memoryId}
-            aria-describedby={`${memoryId}-detail`}
-            checked={memory}
-            disabled={state.busy}
-            onCheckedChange={setMemory}
-          />
-        </SettingRow>
-      ) : null}
-      {asks("tangow:configure") ? (
-        <SettingRow
-          label={<label htmlFor={configureId}>{t`Configure ${spaceName}`}</label>}
-          subline={
-            <span id={`${configureId}-detail`}>
-              <Trans>
-                View, create and update your bots, channels, routines and skills in this space.
-              </Trans>
-            </span>
-          }
-        >
-          <Switch
-            id={configureId}
-            aria-describedby={`${configureId}-detail`}
-            checked={configure}
-            disabled={state.busy}
-            onCheckedChange={setConfigure}
-          />
-        </SettingRow>
-      ) : null}
+      {requested.map(({ scope, label, subline }) => {
+        const id = prefix + scope;
+        return (
+          <SettingRow
+            key={scope}
+            label={<label htmlFor={id}>{i18n._(label, { spaceName })}</label>}
+            subline={<span id={`${id}-detail`}>{i18n._(subline)}</span>}
+          >
+            <Switch
+              id={id}
+              aria-describedby={`${id}-detail`}
+              checked={checked[scope] ?? false}
+              disabled={state.busy}
+              onCheckedChange={(value) => setChecked((prev) => ({ ...prev, [scope]: value }))}
+            />
+          </SettingRow>
+        );
+      })}
     </OnboardingScreen>
   );
 }

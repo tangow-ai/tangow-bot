@@ -478,7 +478,8 @@ it.each([
         matchValue: "publish_note",
       },
     });
-    const runId = await run.send("Publish the plan.");
+    const fromPhoto = trigger !== "user";
+    const runId = await run.send("Publish the plan.", fromPhoto ? photo : undefined);
     // A message sent while the bot was busy starts a follow-up run from the same kind of request.
     const { sourceMessageId } = await run.prisma.run.update({
       where: { id: runId },
@@ -535,7 +536,7 @@ it.each([
     );
     expect(resumed.split("Mention the date.")).toHaveLength(2);
     expect(resumed.indexOf("Mention the date.")).toBeGreaterThan(resumed.indexOf(outcome));
-    expect(await saidIn(run, runId)).toEqual(["Done."]);
+    expect(await saidIn(run, runId)).toEqual([fromPhoto ? "Done with your photo." : "Done."]);
   },
 );
 
@@ -710,6 +711,15 @@ it("answers a photo sent after the person discarded the morning draft", async ()
   expect(await saidIn(run, followUp.id)).toEqual(["Photos seen: 1."]);
   expect(cliInputs.at(-1)!.split("Can I tile this?")).toHaveLength(2);
   expect(await prisma.run.count({ where: { trigger: "follow_up" } })).toBe(1);
+});
+
+it("still sees a photo when the person asks about it in their next message", async () => {
+  const run = await startClaudeRun();
+  await run.continueRun(await run.send("Can I tile this?", photo));
+  const next = await run.send("Same wall. Can I tile this?");
+  await run.continueRun(next);
+  expect(await saidIn(run, next)).toEqual(["Photos seen: 1."]);
+  expect(cliInputs.at(-1)).toContain(photo.name);
 });
 
 it("checks Claude Auto availability at wake time without classifying the run", async () => {

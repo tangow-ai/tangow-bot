@@ -11,6 +11,7 @@ import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { openMobileSpace } from "../lib/open-space";
 import { HAS_HOME_WIDGET, reloadHomeWidget } from "../lib/session-store";
+import { nextJump, openChat } from "../lib/tab-navigation";
 import { CapsuleButton } from "./AskActions";
 import { useInboxNow } from "./home/inbox-provider";
 import { HomeWidgetLine } from "./home-widget-line";
@@ -64,13 +65,13 @@ export function useWidgetConversation(current?: MobileArtifactTarget) {
         ? "groupId" in current && current.groupId === target.groupId
         : "botId" in current && current.botId === target.botId)
     ) {
-      router.setParams({ messageId, editWidget });
+      router.setParams({ messageId, editWidget, jumpId: messageId && nextJump() });
       return;
     }
     const space = spaces.find((space) => space.id === target.spaceId);
     void openMobileSpace(target.spaceId, () => {
       const params = { ...(messageId && { messageId }), ...(editWidget && { editWidget }) };
-      router.push(
+      openChat(
         "groupId" in target
           ? {
               pathname: "/group-thread",

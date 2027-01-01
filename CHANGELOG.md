@@ -15,19 +15,42 @@ How to write an entry:
 
 ## [Unreleased]
 
-### 2026-12-30
+### 2027-01-01
 
 #### Added
 
 - **Put a bot’s updates on your iPhone Home Screen.** Let your primary bot choose what to show, or ask for a widget that follows your commute, spending or another topic. Once you’ve used Tangow on iPhone, the Library on mobile, web and desktop lets you try ideas, revisit earlier drawings, request changes and delete widgets.
+- **You can let an [external agent](docs/agent-access.md) talk to your primary bot.** Reconnect the agent and turn on “Talk to your primary bot” to let it send messages, wait for replies and stop work it started. On web, desktop and mobile, the agent’s name appears under its messages and you can expand long requests.
+
+#### Changed
+
+- On web and desktop, when a bot can’t finish, the conversation now keeps one clear line in your language at the place it stopped, with a button to change the model, sign in again or connect one when that repairs it, instead of a technical error above the message field that vanished after you saw it; debug mode adds the original error under Details.
+
+#### Fixed
+
+- On iPhone and Android, replying to a message after you start **Edit and resend** no longer removes the messages that follow the one you were editing.
+- On mobile, links and notifications open your primary bot in its own tab, and other conversations opened from there take you to Home.
+- On web, desktop and mobile, a failed routine now says when its model has no usage left, isn’t available or needs you to sign in again, and a routine that fails before it starts shows in the conversation instead of leaving no trace.
+
+### 2026-12-31
+
+#### Fixed
+
+- On iPhone and Android, when the server can’t be reached, Home, Your turn, the Library, Search and a conversation you open now say so in one clear line instead of a technical error, the tabs offer Try again, a list already on screen stays readable, and the line leaves by itself once the server answers.
+- On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error (a plain line under the field in the quick bar), even when the connection hangs.
+
+### 2026-12-30
+
+#### Added
+
 - **External agents can now find Tangow’s bot design guide automatically.** With [configuration access](docs/agent-access.md#configure-a-space), agents that support MCP Skills can load `create-bot` when you ask for a bot or a team. Older agents can still read the same guide through a tool.
 - **Connect and manage external agents in Settings on web, desktop and mobile.** Copy the setup command or share it from your phone, check what each agent can access and when it last used Tangow, or revoke its access.
 - **Ask about your Tangow memories and set up bots from another agent.** On web or desktop, choose whether an [MCP client](docs/agent-access.md) can read memories and direct conversations across your spaces, configure bots, channels, routines and skills in one space, or both. Agents create a bot you clearly ask for right away, and propose a plan first for a team. The page shows where the access goes before you allow it. Revoke access in External agents.
 
 #### Fixed
 
-- On iPhone and Android, replying to a message after you start **Edit and resend** no longer removes the messages that follow the one you were editing.
 - Bots on Claude Code or ChatGPT now act on what you send while they are working, photos included, instead of setting it aside, and a message sent right after you answer the draft of a morning check-in gets a reply instead of being lost.
+- Bots can still see the photos from your last few messages when you ask another question about them, instead of asking you to send them again.
 - On web, desktop and mobile, the nightly memory review now uses the night model you chose even when a bot’s own Claude, ChatGPT or Grok account is signed out, instead of failing for that bot.
 - On iPhone, long conversations with a bot whose notifications are silenced no longer turn blurry.
 - On web, desktop and mobile, a bot woken by a routine or another bot no longer offers again what a card already waiting for your answer covers.

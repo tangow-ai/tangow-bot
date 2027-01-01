@@ -42,13 +42,20 @@ export function agentHelp(client: AgentClient, mobile: boolean) {
 export const agentPermissions = [
   {
     scope: "tangow:memory",
-    label: "Read your memory",
-    subline: "Your memories and your conversations with your bots, in all your spaces.",
+    label: /*i18n*/ "Read your memory",
+    subline: /*i18n*/ "Your memories and your conversations with your bots, in all your spaces.",
+  },
+  {
+    scope: "tangow:chat",
+    label: /*i18n*/ "Talk to your primary bot",
+    subline:
+      /*i18n*/ "It acts with your apps and bots, in all your spaces. What you always allow happens without asking.",
   },
   {
     scope: "tangow:configure",
-    label: "Configure {spaceName}",
-    subline: "View, create and update your bots, channels, routines and skills in this space.",
+    label: /*i18n*/ "Configure {spaceName}",
+    subline:
+      /*i18n*/ "View, create and update your bots, channels, routines and skills in this space.",
   },
 ] as const;
 

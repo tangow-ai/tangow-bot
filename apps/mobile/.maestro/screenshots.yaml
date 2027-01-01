@@ -61,7 +61,7 @@ tags:
     env:
       LINK: "tangow:///account"
 - tapOn: "External agents(, .*)?"
-- assertVisible: "(?s).*Claude Code.*Read your memory.*Configure Studio.*"
+- assertVisible: "(?s).*Claude Code.*Read your memory.*Talk to your primary bot.*Configure Studio.*"
 - takeScreenshot: "04-agents"
 - tapOn: "Connect an agent"
 - assertVisible: "Other(, .*)?"
@@ -77,6 +77,7 @@ tags:
       LINK: "tangow:///external-agents"
 - tapOn: "(?s).*Claude Code.*Read your memory.*"
 - assertVisible: "Last used.*"
+- assertVisible: "Talk to your primary bot.*"
 - takeScreenshot: "04-agent-detail"
 - tapOn: "Revoke access(, .*)?"
 - assertVisible: "Revoke access for Claude Code[?]"
@@ -104,6 +105,37 @@ tags:
     notVisible: "Bold and graphic.*"
     timeout: 10000
 - tapOn: "Home"
+
+# With the server gone, what is loaded stays under one line, which leaves once it answers again.
+- evalScript: ${output.api = http.get(TANGOW_API_CONTROL_URL + "/down")}
+- assertTrue: ${output.api.ok}
+- extendedWaitUntil:
+    visible: "Oh no, can't reach the server"
+    timeout: 20000
+- assertVisible: "Researcher.*"
+- takeScreenshot: "04c-unreachable-loaded"
+# Opened without a server, every tab says so in place of its content.
+- launchApp:
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Oh no, can't reach the server"
+    timeout: 20000
+- assertVisible: "Try again"
+- assertNotVisible: "Create"
+- takeScreenshot: "04d-unreachable-home"
+- tapOn: "Your turn.*"
+- assertVisible: "Oh no, can't reach the server"
+- takeScreenshot: "04e-unreachable-your-turn"
+- tapOn: "Library"
+- assertVisible: "Oh no, can't reach the server"
+- tapOn: "Home"
+- evalScript: ${output.api = http.get(TANGOW_API_CONTROL_URL + "/up")}
+- assertTrue: ${output.api.ok}
+- extendedWaitUntil:
+    visible: "Researcher.*"
+    timeout: 20000
+- assertNotVisible: "Oh no, can't reach the server"
 
 # The person's own uploads stay out of the Library; the widget the Writer bot built is shelved.
 - tapOn: "Library"
@@ -501,6 +533,17 @@ tags:
       - takeScreenshot: "15-home-widget-steps"
       - tapOn: "Got it"
       - assertNotVisible: "Got it"
+- scrollUntilVisible:
+    element: "via Claude Code"
+    direction: UP
+    timeout: 20000
+    centerElement: true
+- assertVisible: "Show more"
+- takeScreenshot: "15-agent-folded"
+- tapOn: "Show more"
+- assertVisible: "Show less"
+- takeScreenshot: "15-agent-open"
+- tapOn: "Show less"
 # The image stacks seeded after it push the exchange above the fold.
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
@@ -508,6 +551,13 @@ tags:
     timeout: 20000
     # Off center it can stop under the header, where a long press opens the bot's menu.
     centerElement: true
+# A primary link selects its tab. A copy pushed over Home would have a Back button.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible:
+          id: "BackButton"
 - assertNotVisible: "(.*, )?Reply"
 - assertNotVisible: "(.*, )?Select text"
 - takeScreenshot: "15-thread"
@@ -994,6 +1044,12 @@ tags:
       - takeScreenshot: "26-dark-home-widget-steps"
       - tapOn: "Got it"
       - assertNotVisible: "Got it"
+- scrollUntilVisible:
+    element: "via Claude Code"
+    direction: UP
+    timeout: 20000
+    centerElement: true
+- takeScreenshot: "26-agent-dark"
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
     direction: UP

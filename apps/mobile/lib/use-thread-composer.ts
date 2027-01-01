@@ -192,7 +192,9 @@ export function useThreadComposer({
     () =>
       rows
         .flatMap((row) =>
-          row.item.kind === "message" && row.item.role === "user" ? [row.item] : [],
+          row.item.kind === "message" && row.item.role === "user" && !row.item.agent
+            ? [row.item]
+            : [],
         )
         .slice(-8)
         .map((message) => blockText(message)),

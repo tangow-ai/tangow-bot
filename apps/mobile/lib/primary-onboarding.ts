@@ -9,6 +9,7 @@ import { motion } from "@tangow/ui-tokens";
 import type { router } from "expo-router";
 import type { MobileMe } from "./api";
 import { rpc, selectSpace } from "./api";
+import { openChat } from "./tab-navigation";
 
 /** The primary bot whose focus card waits for a model, once onboarding was opened this session. */
 let waitingBotId: string | null = null;
@@ -50,7 +51,7 @@ export async function dressPrimaryBot(
   ]);
 }
 
-type Navigation = Pick<typeof router, "replace" | "dismissTo" | "push">;
+type Navigation = Pick<typeof router, "replace" | "dismissTo">;
 
 /**
  * Where the steps end. The primary bot is chosen only on first arrival: the one Tangow made at
@@ -76,7 +77,7 @@ export async function leaveOnboarding(
 
 /**
  * The steps are over: the primary bot starts and asks what to focus on, then the server's
- * integrations open first when due, else the bot's thread over home.
+ * integrations open first when due, else the bot's own tab.
  */
 export async function finishOnboarding(
   botId: string | null | undefined,
@@ -94,10 +95,7 @@ export async function finishOnboarding(
   waitingBotId = null;
   const path = await pathAfterModel();
   if (path === "/integration-setup" || !botId) router.dismissTo(path);
-  else {
-    router.dismissTo("/");
-    router.push({ pathname: "/thread", params: { botId, name } });
-  }
+  else openChat({ pathname: "/thread", params: { botId, name } });
 }
 
 /** Where a new account goes once it has a model: the server's integrations first, when due. */

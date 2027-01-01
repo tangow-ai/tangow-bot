@@ -1,32 +1,30 @@
-import type { NotificationDestination } from "../lib/live-notifications";
+import { openChat } from "../lib/tab-navigation";
 
-let openChat: ((to: NotificationDestination) => void) | undefined;
-
-export function onWidgetTap(open: (to: NotificationDestination) => void) {
-  openChat = open;
-  return () => {
-    openChat = undefined;
-  };
-}
-
-/** A warm widget link must push over the current draft. Expo can route a cold start normally. */
+/** Both tangow://thread (Android live status) and tangow:///thread can arrive before the inbox. */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
-  if (initial || !openChat) return path;
+  let url: URL;
   try {
-    const url = new URL(path);
-    if (url.protocol !== "tangow:" || url.pathname) return path;
-    const spaceId = url.searchParams.get("spaceId");
-    const botId = url.searchParams.get("botId");
-    const groupId = url.searchParams.get("groupId");
-    // Only the two parameters of a widget tap. Leave named links and message jumps to Expo.
-    if (!spaceId || [...url.searchParams].length !== 2) return path;
-    if (url.host === "thread" && botId)
-      openChat({ pathname: "/thread", params: { botId, spaceId } });
-    else if (url.host === "group-thread" && groupId)
-      openChat({ pathname: "/group-thread", params: { groupId, spaceId } });
-    else return path;
-    return null;
+    url = new URL(path, "tangow:///");
   } catch {
     return path;
   }
+  const pathname = url.pathname || `/${url.hostname}`;
+  if (pathname !== "/thread" && pathname !== "/group-thread") return path;
+  const params = url.searchParams;
+  const key = pathname === "/thread" ? "botId" : "groupId";
+  const id = params.get(key);
+  if (!id) return path;
+  openChat(
+    {
+      pathname,
+      params: {
+        [key]: id,
+        name: params.get("name") ?? undefined,
+        spaceId: params.get("spaceId") ?? undefined,
+        messageId: params.get("messageId") ?? undefined,
+      },
+    },
+    "navigate",
+  );
+  return initial ? "/" : null;
 }

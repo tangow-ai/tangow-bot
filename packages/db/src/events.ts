@@ -28,6 +28,7 @@ import {
   messagingChannelId,
   normalizeSpawnBotArgs,
   readDraft,
+  renderExternalAgentMessage,
   spawnBotApprovalBlock,
   spawnBotToolArgs,
   validateSpawnBotArgs,
@@ -39,7 +40,7 @@ import { getLogger } from "@tangow/logging";
 import { appendBackgroundTasksInTransaction } from "./background-tasks.js";
 import { activeBotNames } from "./bot-names.js";
 import type { BrowserApprovalCheckpoint } from "./browser-approval-checkpoint.js";
-import { cancelRunsInTransaction } from "./cancel-runs.js";
+import { canContinueExternalAgentRun, cancelRunsInTransaction } from "./cancel-runs.js";
 import type { PrismaClient, Run } from "./client.js";
 import { Prisma } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
@@ -310,6 +311,7 @@ export interface SendUserMessageResult {
  */
 export const conversationRunFilter = {
   parentRunId: null,
+  externalAgentRunId: null,
   NOT: {
     routineId: { not: null },
     OR: [{ trigger: "webhook" }, { trigger: "routine", bot: { parentBotId: { not: null } } }],
@@ -528,7 +530,7 @@ export async function rewindThread(
     const [target] = await tx.$queryRaw<Array<{ seq: number; createdAt: Date }>>`
       SELECT e.seq, e."createdAt" FROM session_entries e
       JOIN sessions s ON s.id = e."sessionId" AND s."threadId" = ${input.threadId} AND s.kind = 'thread'
-      WHERE e.id = ${input.messageId} AND e.type = 'user.message' AND ${ENTRY_ON_CHAIN}`;
+      WHERE e.id = ${input.messageId} AND e.type = 'user.message' AND e.payload -> 'agent' IS NULL AND ${ENTRY_ON_CHAIN}`;
     if (!target) return null;
     const [created] = await tx.$queryRaw<Array<{ seq: number }>>`
       SELECT seq FROM events
@@ -1408,10 +1410,24 @@ export async function answerRunInputInTransaction(
   }
 }
 
+/** Only free-text questions. Approvals, drafts and protected input stay in the app. */
+export function isAgentQuestion(block: AskCard) {
+  return (
+    !block.approvalEffectId &&
+    !block.draft &&
+    !block.spawnBot &&
+    !block.proposal &&
+    !block.credential &&
+    !isSecretAskBlock(block) &&
+    (block.questions?.length ?? 0) <= 1
+  );
+}
+
 export interface ResumeAskWithComposerTextInput {
   spaceId: string;
   threadId: string;
   runId: string;
+  agent?: { name: string };
   /** Free text typed in the main composer while the run is parked on an ask. */
   text: string;
 }
@@ -1485,6 +1501,7 @@ export async function resumeAskWithComposerTextInTransaction(
     return { resolvable: false };
   }
 
+  if (input.agent && !isAgentQuestion(pendingAsk)) return { resolvable: false };
   const text = input.text.trim();
   if (!text) return { resolvable: false };
 
@@ -1501,7 +1518,11 @@ export async function resumeAskWithComposerTextInTransaction(
 
   const task = await tx.task.updateMany({
     where: { runs: { some: { id: input.runId } } },
-    data: { prompt: buildComposerResumePrompt(text, pendingAsk.questions) },
+    data: {
+      prompt: input.agent
+        ? renderExternalAgentMessage(input.agent, input.text)
+        : buildComposerResumePrompt(text, pendingAsk.questions),
+    },
   });
   if (task.count !== 1) throw new Error("Run task was not available to answer");
 
@@ -1803,7 +1824,14 @@ export async function pauseRunForParent(
  */
 export async function messageHelper(
   prisma: PrismaClient,
-  input: { threadId: string; botId: string; userId: string; helperId: string; text: string },
+  input: {
+    threadId: string;
+    botId: string;
+    userId: string;
+    externalAgentRunId?: string | null;
+    helperId: string;
+    text: string;
+  },
 ): Promise<"answered" | "steered" | "ended" | "unknown"> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${input.threadId} FOR UPDATE`;
@@ -1814,6 +1842,7 @@ export async function messageHelper(
         botId: input.botId,
         // A helper runs as its parent's person; another person's is not this run's to message.
         userId: input.userId,
+        externalAgentRunId: input.externalAgentRunId ?? null,
         trigger: "helper",
       },
       select: { status: true, sessionId: true, userId: true },
@@ -2388,31 +2417,37 @@ async function createSteeringContinuation(
   tx: Prisma.TransactionClient,
   input: WakeScope,
 ): Promise<string | null> {
-  const { userId } = await tx.run.findUniqueOrThrow({
+  const { userId, externalAgentRunId } = await tx.run.findUniqueOrThrow({
     where: { id: input.runId },
-    select: { userId: true },
+    select: { userId: true, externalAgentRunId: true },
   });
+  if (!(await canContinueExternalAgentRun(tx, externalAgentRunId))) return null;
+  const conversation = externalAgentRunId
+    ? { parentRunId: null, externalAgentRunId }
+    : conversationRunFilter;
   const active = await tx.run.findFirst({
     where: {
       threadId: input.threadId,
       botId: input.botId,
       userId,
-      ...conversationRunFilter,
+      ...conversation,
       status: { in: [...ACTIVE_RUN_STATUSES] },
     },
     select: { id: true },
   });
   if (active) return null;
-  const pending = await tx.steeringMessage.findMany({
-    where: {
-      botId: input.botId,
-      userId,
-      runId: null,
-      message: { session: { threadId: input.threadId, kind: "thread" } },
-    },
-    include: { message: { select: { id: true } } },
-    orderBy: [{ message: { seq: "asc" } }, { id: "asc" }],
-  });
+  const pending = externalAgentRunId
+    ? []
+    : await tx.steeringMessage.findMany({
+        where: {
+          botId: input.botId,
+          userId,
+          runId: null,
+          message: { session: { threadId: input.threadId, kind: "thread" } },
+        },
+        include: { message: { select: { id: true } } },
+        orderBy: [{ message: { seq: "asc" } }, { id: "asc" }],
+      });
   const followUp = async (userId: string, prompt: string, sourceMessageId: string | null) => {
     const task = await tx.task.create({
       data: {
@@ -2433,13 +2468,15 @@ async function createSteeringContinuation(
         userId,
         status: "queued",
         trigger: "follow_up",
+        externalAgentRunId,
         sourceMessageId,
       },
     });
   };
   if (pending.length === 0) {
     // As the source message, the entry would stand in for the prompt and never reach the model.
-    if (!(await hasUnreadHelperEntry(tx, input, userId))) return null;
+    if (!(await hasUnreadHelperEntry(tx, { ...input, externalAgentRunId }, userId, conversation)))
+      return null;
     const woken = await followUp(userId, "A helper you started wrote back.", null);
     return woken.id;
   }
@@ -2459,13 +2496,14 @@ async function createSteeringContinuation(
  */
 async function hasUnreadHelperEntry(
   tx: Prisma.TransactionClient,
-  input: WakeScope,
+  input: WakeScope & { externalAgentRunId: string | null },
   userId: string,
+  conversation: Prisma.RunWhereInput,
 ) {
   const report = await newestHelperEntry(tx, input, userId);
   if (!report) return false;
   const { _max: read } = await tx.run.aggregate({
-    where: { threadId: input.threadId, botId: input.botId, userId, ...conversationRunFilter },
+    where: { threadId: input.threadId, botId: input.botId, userId, ...conversation },
     _max: { historyThroughSeq: true },
   });
   return read.historyThroughSeq == null || report.seq >= read.historyThroughSeq;
@@ -2473,7 +2511,7 @@ async function hasUnreadHelperEntry(
 
 async function newestHelperEntry(
   tx: Prisma.TransactionClient | PrismaClient,
-  scope: { threadId: string; botId: string },
+  scope: { threadId: string; botId: string; externalAgentRunId: string | null },
   userId: string,
   { createdAtOrBefore }: { createdAtOrBefore?: Date } = {},
 ): Promise<{ seq: number; helperId: string } | undefined> {
@@ -2483,6 +2521,7 @@ async function newestHelperEntry(
     JOIN runs helper ON helper.id = e.payload ->> 'helperId'
     WHERE e."botId" = ${scope.botId} AND e.type IN ('helper.report', 'helper.question')
       AND s."threadId" = ${scope.threadId} AND s.kind = 'thread' AND helper."userId" = ${userId}
+      AND helper."externalAgentRunId" IS NOT DISTINCT FROM ${scope.externalAgentRunId ?? null}
       ${createdAtOrBefore ? Prisma.sql`AND e."createdAt" <= ${createdAtOrBefore}` : Prisma.empty}
     ORDER BY e.seq DESC LIMIT 1`;
   return entry;
@@ -2500,6 +2539,7 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
     userId: true,
     createdAt: true,
     trigger: true,
+    externalAgentRunId: true,
     sourceMessage: { select: { type: true, sessionId: true, seq: true } },
   } as const;
   let origin = await prisma.run.findUniqueOrThrow({ where: { id: runId }, select });

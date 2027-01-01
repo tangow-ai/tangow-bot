@@ -42,6 +42,7 @@ export interface CreateThreadMessageInput {
   replyQuote?: string;
   clientNonce?: string;
   markUnread?: boolean;
+  agent?: { name: string };
   /** Where a person's message came from; a channel post is told by its block. */
   source?: SessionEntryOf<"user.message">["payload"]["source"];
   /** The bot whose feed shows the entry, for a thread with no bot of its own. */
@@ -109,6 +110,7 @@ function threadMessageEntry(input: CreateThreadMessageInput) {
         : {}),
       ...(input.clientNonce ? { clientNonce: input.clientNonce } : {}),
       ...(input.targets ? { targets: input.targets } : {}),
+      ...(input.agent ? { agent: input.agent } : {}),
       ...(input.authorId ? { authorId: input.authorId } : {}),
       source:
         input.source ??

@@ -48,6 +48,7 @@ const DEVICE_CONTROL_PORT = 3111;
 const HOST_API_URL = `http://127.0.0.1:${API_PORT}`;
 const DEVICE_CONTROL_URL = `http://127.0.0.1:${DEVICE_CONTROL_PORT}`;
 const EXPAND_NOTIFICATIONS_URL = `${DEVICE_CONTROL_URL}/expand-notifications`;
+const API_URL_CONTROL = `${DEVICE_CONTROL_URL}/api`;
 const WEB_ORIGIN = "https://tangow.example.com";
 
 type App = { request: (input: string, init?: RequestInit) => Response | Promise<Response> };
@@ -87,7 +88,7 @@ async function main() {
     hostname: "0.0.0.0",
     port: API_PORT,
   });
-  const deviceControl = startDeviceControlServer();
+  const deviceControl = startDeviceControlServer(server);
   disableIosPasswordSaving();
 
   try {
@@ -143,6 +144,8 @@ async function main() {
           `TANGOW_NOTIFICATION_VIDEO=${path.join(REPORT_DIR, "notification-demo")}`,
           "-e",
           `TANGOW_EXPAND_NOTIFICATIONS_URL=${EXPAND_NOTIFICATIONS_URL}`,
+          "-e",
+          `TANGOW_API_CONTROL_URL=${API_URL_CONTROL}`,
           path.join(FLOW_DIR, `${flow}.yaml`),
         ],
         process.env,
@@ -179,9 +182,21 @@ function disableIosPasswordSaving() {
   } catch {}
 }
 
-/** Maestro host-side helper: expand the Android shade without flaky status-bar swipes. */
-function startDeviceControlServer(): Server {
+/**
+ * Maestro host-side helpers: expand the Android shade without flaky status-bar swipes, and take
+ * the API down (`/api/down`) and back (`/api/up`) to show an app that cannot reach its server.
+ */
+function startDeviceControlServer(api: Pick<Server, "listen" | "close" | "closeAllConnections">) {
   const server = createServer((req, res) => {
+    if (req.method === "GET" && (req.url === "/api/down" || req.url === "/api/up")) {
+      const done = () => res.end("ok");
+      if (req.url === "/api/up") api.listen(API_PORT, "0.0.0.0", done);
+      else {
+        api.close(done);
+        api.closeAllConnections();
+      }
+      return;
+    }
     if (req.method !== "GET" || req.url !== "/expand-notifications") {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end("not found");
@@ -255,7 +270,7 @@ async function seedExternalAgents(prisma: PrismaClient, userId: string, referenc
   const day = 86_400_000;
   const createdAt = new Date(now - 20 * day);
   for (const [name, scopes, lastUsedAt] of [
-    ["Claude Code", ["tangow:memory", "tangow:configure"], new Date(now)],
+    ["Claude Code", ["tangow:memory", "tangow:chat", "tangow:configure"], new Date(now)],
     ["Codex", ["tangow:configure"], new Date(now - 3 * day)],
     ["Claude", ["tangow:memory"], null],
   ] as const) {
@@ -447,6 +462,23 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     },
   });
   await seedImageStacks(app, cookie, prisma, botThread, researcher.id);
+  await prisma.$transaction((tx) =>
+    appendSessionEntryInTransaction(tx, {
+      sessionId: botThread.sessionId as SessionId,
+      feedBotId: researcher.id,
+      type: "user.message",
+      payload: {
+        source: "channel",
+        agent: { name: "Claude Code" },
+        blocks: [
+          {
+            kind: "text",
+            text: "Compare the notes from our last two project reviews with the launch checklist. Pull out the decisions we still need to make, starting with the ones that could change the release date. For each one, include the options we discussed and who can make the final call.",
+          },
+        ],
+      },
+    }),
+  );
   const spending = await prisma.homeWidget.create({
     data: {
       userId: botThread.userId,

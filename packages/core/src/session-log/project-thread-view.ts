@@ -53,6 +53,10 @@ export type ThreadRow = {
   marker?: { at: string; withTime: boolean };
   messageId?: EntryId;
   previewMessageId?: EntryId;
+  /** On a failed run's or routine's line: the bot ended another run since, so nothing is left to fix. */
+  settled?: true;
+  /** On a failed run's line: it cut the reply on the row above, which already names the bot. */
+  cutsReply?: true;
   /** On the message that opens a stack of images, which rows of the messages that join it do not draw. */
   imageStack?: ImageStack;
 };
@@ -83,6 +87,8 @@ export type ThreadViewOptions = {
    * they never become the viewer's `waiting`.
    */
   othersRun?: (runId: string) => boolean;
+  /** What `ThreadEntries.endedRuns` holds. */
+  endedRuns?: EndedRuns;
 };
 
 const SHOWN_NOTES: ReadonlySet<string> = new Set([
@@ -137,7 +143,9 @@ export function projectThreadView(
   entries: readonly ThreadEntry[],
   options: ThreadViewOptions = {},
 ): ThreadView {
-  const projected = projectThread(onChain(entries), options.othersRun);
+  const chain = onChain(entries);
+  const projected = projectThread(chain, options.othersRun);
+  const lastEnded = lastEndedRuns(chain, options.endedRuns);
   const drawn = applyProgressLayer(projected.items, options.progress ?? new Map()).filter(
     (item) => !options.rendersNothing?.(item),
   );
@@ -154,6 +162,7 @@ export function projectThreadView(
   const rows: ThreadRow[] = [];
   let previous: { ts: string; line: boolean } | undefined;
   for (const [index, item] of items.entries()) {
+    const above = items[index - 1];
     if (stacks.absorbed.has(item.id)) {
       previous = { ts: item.ts, line: false };
       continue;
@@ -183,6 +192,13 @@ export function projectThreadView(
       ...(messageId ? { messageId } : {}),
       ...(previewMessageId ? { previewMessageId } : {}),
       ...(imageStack ? { imageStack } : {}),
+      ...((line || item.kind === "failure") && settles(item, lastEnded) ? { settled: true } : {}),
+      ...(item.kind === "failure" &&
+      !shows &&
+      above?.kind === "message" &&
+      isRunReply(above, item.runId)
+        ? { cutsReply: true }
+        : {}),
     });
     previous = { ts: item.ts, line };
   }
@@ -200,6 +216,35 @@ export function projectThreadView(
     open: projected.open,
     rowOf,
   };
+}
+
+/** Each bot's newest run that completed or failed. A cancelled run settles nothing. */
+type EndedRuns = ReadonlyMap<string, { runId: string; seq: number }>;
+
+function lastEndedRuns(entries: readonly ThreadEntry[], known: EndedRuns = new Map()): EndedRuns {
+  const last = new Map(known);
+  for (const entry of entries) {
+    if (
+      entry.type !== "run.recap" &&
+      entry.type !== "run.finished" &&
+      entry.type !== "routine.finished"
+    )
+      continue;
+    const { status } = entry.type === "run.recap" ? entry.payload.outcome : entry.payload;
+    if (status !== "cancelled" && entry.seq > (last.get(entry.botId)?.seq ?? -1))
+      last.set(entry.botId, { runId: entry.runId, seq: entry.seq });
+  }
+  return last;
+}
+
+function settles(item: ThreadItem, lastEnded: EndedRuns): boolean {
+  if (item.kind !== "failure" && item.kind !== "routine") return false;
+  const last = lastEnded.get(item.botId);
+  return last !== undefined && last.runId !== item.runId;
+}
+
+function isRunReply(item: MessageItem, runId: string): boolean {
+  return item.role === "bot" && item.runId === runId;
 }
 
 /** The rows as the objects drawn before wherever nothing changed, so a client can skip drawing them again. */
@@ -312,6 +357,8 @@ export type ThreadEntries = {
   olderCursor: EntryId | null;
   cursor?: number;
   layer: ProgressLayer;
+  /** Once a page of history took the place of the thread's end: the runs that ended after it. */
+  endedRuns?: EndedRuns;
 };
 
 export function threadEntriesOf<S extends { progress: readonly ProductEvent[] }>(
@@ -385,6 +432,7 @@ export function withEntriesAround<S extends ThreadEntries>(
     ...held,
     entries: mergeEntries(page.entries, joinsHeld(newer, page.entries) ? newer : landed),
     olderCursor: page.olderCursor,
+    endedRuns: lastEndedRuns(onChain(held.entries), held.endedRuns),
   };
 }
 

@@ -79,7 +79,8 @@ web), `state?: idle | typing | dictating | speaking`, `variant?: capsule | bar`.
 **Bar** (`variant="bar"`): the top row of the macOS quick bar, which is itself
 the surface: no material, edge or ring of its own, 11 around and 12 between
 its parts, so a 28 avatar in `leading` sits 14 from the edge beside the
-34 px buttons. There is no `attach`.
+34 px buttons. There is no `attach`. An error is a bare `destructive` line under
+the field, aligned with its text; typing or sending again takes it away.
 
 **Dictation mode** (`state="dictating"`): the capsule swaps its ambient
 `shadow-composer-rest`/`-focus` for a 1.5 px `foreground` ring (`+` stays in

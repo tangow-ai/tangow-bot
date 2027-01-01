@@ -490,15 +490,19 @@ export async function threadEventSeq(
   return nextEventSeq - 1;
 }
 
-/** The entry of a thread's main session that carries this clientNonce. */
+/** Grant-scoped agent requests can be retried after the person changes their primary bot. */
 export async function threadEntryByNonce(
   prisma: PrismaClient | Prisma.TransactionClient,
-  threadId: string,
+  scope: string | { userId: string },
   clientNonce: string,
 ): Promise<SessionEntry | undefined> {
+  const thread =
+    typeof scope === "string"
+      ? Prisma.sql`t.id = ${scope}`
+      : Prisma.sql`t."userId" = ${scope.userId} AND e.payload -> 'agent' IS NOT NULL`;
   const [row] = await prisma.$queryRaw<SessionEntryRow[]>`
     SELECT e.* FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
-    WHERE t.id = ${threadId} AND e.payload ->> 'clientNonce' = ${clientNonce}`;
+    WHERE ${thread} AND e.payload ->> 'clientNonce' = ${clientNonce}`;
   return row && sessionEntryFromRow(row);
 }
 
@@ -723,9 +727,21 @@ export async function openRoutineSessionInTransaction(
 }
 
 /**
+ * Whether a routine answers its person alone: one they wrote or a wake, never one whose words came
+ * from elsewhere.
+ */
+export function routineReadsWakes(routine: {
+  internal: string | null;
+  untrustedPrompt: boolean;
+}): boolean {
+  return routine.internal !== null || !routine.untrustedPrompt;
+}
+
+/**
  * Close a run's log with how the run ended, and a routine run's mark in its thread with its final
- * words, `result`. A run that never wrote `run.started` has no log to close and a closed one stays
- * closed, so every way a run ends can call this. A cancel closes only a run still active, any other
+ * words, `result`. A run that ended before `run.started` has no log to close: it leaves a recap in
+ * its thread, or its routine's line when a routine failed. A closed log stays closed, so every way
+ * a run ends can call this. A cancel closes only a run still active, any other
  * ending only the run whose status already says so. Usage defaults to what the run recorded.
  */
 export async function appendRunFinishedInTransaction(
@@ -750,9 +766,16 @@ export async function appendRunFinishedInTransaction(
       routineId: string | null;
       parentRunId: string | null;
       trigger: string;
+      spaceId: string;
+      threadId: string;
+      modelProvider: string | null;
+      modelId: string | null;
+      createdAt: Date;
     }>
   >`
-    SELECT status, "sessionId", "botId", "routineId", "parentRunId", trigger FROM runs WHERE id = ${runId} FOR NO KEY UPDATE`;
+    SELECT status, "sessionId", "botId", "routineId", "parentRunId", trigger,
+      "spaceId", "threadId", "modelProvider", "modelId", "createdAt"
+    FROM runs WHERE id = ${runId} FOR NO KEY UPDATE`;
   const endingNow =
     ending.status === "cancelled"
       ? ACTIVE_RUN_STATUSES.some((status) => status === run?.status)
@@ -770,13 +793,44 @@ export async function appendRunFinishedInTransaction(
   const started = logged.find((entry) => entry.type === "run.started");
   if (logged.some((entry) => entry.type === "run.finished")) return;
   if (!started?.botId) {
-    if (!run || run.routineId || run.parentRunId || !run.sessionId || run.trigger === "messaging")
-      return;
+    if (!run || run.parentRunId || !run.sessionId) return;
     const session = await tx.conversationSession.findUnique({
       where: { id: run.sessionId },
       select: { kind: true },
     });
     if (session?.kind !== "thread") return;
+    const outcome = { ...ending, usage: { inputTokens: 0, outputTokens: 0 } };
+    if (run.routineId && (run.trigger === "routine" || run.trigger === "webhook")) {
+      // A routine that failed before its log opened still says so in its thread.
+      if (ending.status !== "failed") return;
+      const routine = await tx.routine.findUniqueOrThrow({
+        where: { id: run.routineId },
+        select: { name: true, notify: true, internal: true, untrustedPrompt: true },
+      });
+      await openRoutineSessionInTransaction(
+        tx,
+        { id: runId, spaceId: run.spaceId, threadId: run.threadId, botId: run.botId },
+        {
+          routineId: run.routineId,
+          name: routine.name,
+          trigger: run.trigger,
+          ...(run.trigger === "routine" && routineReadsWakes(routine)
+            ? { readsWakes: true as const }
+            : {}),
+          scheduledAt: run.createdAt.toISOString(),
+          model: { provider: run.modelProvider ?? "", id: run.modelId ?? "" },
+          ...(routine.notify ? { notify: true as const } : {}),
+        },
+      );
+      await appendSessionEntryInTransaction(tx, {
+        type: "routine.finished",
+        sessionId: SessionId.parse(run.sessionId),
+        botId: run.botId,
+        runId,
+        payload: { ...outcome, result },
+      });
+      return;
+    }
     const indexed = await tx.sessionEntry.findFirst({
       where: { runId, type: "run.recap" },
       select: { id: true },
@@ -790,7 +844,7 @@ export async function appendRunFinishedInTransaction(
         payload: {
           version: 1,
           sessionId: SessionId.parse(run.sessionId),
-          outcome: { ...ending, usage: { inputTokens: 0, outputTokens: 0 } },
+          outcome,
           recap: {
             state: "missing",
             reason: ending.status === "completed" ? "absent" : "interrupted",

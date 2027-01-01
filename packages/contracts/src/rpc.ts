@@ -328,7 +328,7 @@ export const appContract = {
           spaceName: z.string(),
           createdAt: z.iso.datetime(),
           lastUsedAt: z.iso.datetime().nullable(),
-          scopes: z.array(z.enum(["tangow:configure", "tangow:memory"])),
+          scopes: z.array(z.enum(["tangow:memory", "tangow:chat", "tangow:configure"])),
         }),
       ),
     ),
