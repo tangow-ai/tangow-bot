@@ -828,6 +828,21 @@ it("answers a question once with the choice the voice kept, and speaks the resul
   ]);
 });
 
+it("does not answer the next card with more words of the turn that settled the last one", async () => {
+  const { run, replied, heard, request, sent, ask, answers, prisma } = await cardWaiting("city");
+  replied("Lisbonne or Porto?");
+  heard("city", "Porto.");
+  replied("Porto, noted.");
+  await sent(2);
+  await ask(run.id, city);
+  await vi.waitFor(() => expect(answers).toHaveLength(2));
+  replied("Lisbonne or Porto?");
+  request("late", "Porto and a hotel", "city");
+  const referral = "Which city? Lisbonne or Porto. Answer on the screen.";
+  await vi.waitFor(() => expect(answers.slice(2)).toEqual([["late", referral]]));
+  expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+});
+
 it("speaks the result of a kept choice on the request that announced a card from before the voice", async () => {
   const { owner, bot, request, heard, sent, say, ask, replied, finish, answers } =
     await conversation();
