@@ -10,6 +10,7 @@ import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot
 import { useSheetCancel } from "../components/sheet-cancel";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { openChat } from "../lib/tab-navigation";
@@ -55,7 +56,7 @@ export default function NewGroup() {
         params: { groupId: group.id, name: group.name },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not create channel"));
+      setError(failureText(err, t("Could not create channel")));
     } finally {
       setPending(false);
     }

@@ -18,6 +18,7 @@ import {
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { computerUpdates } from "../lib/computer-updates";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 import { useMediaQuery } from "../lib/use-media-query";
 import type { TeachMenuAction } from "./teach/TeachComputerOverlay";
@@ -64,7 +65,7 @@ export function ComputerMaintenanceActions({
       setMenuOpen(false);
       await onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not update computer`);
+      setError(failureText(err, t`Could not update computer`));
     } finally {
       setPending(null);
     }

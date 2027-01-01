@@ -128,7 +128,7 @@ export const BOT_DELEGATION_GUIDANCE = [
 
 /** Offered only on a turn the user opened in the app, where a yes can only come from them. */
 export const BOT_OFFER_DEDICATED_BOT =
-  "When the user keeps bringing you a distinct, recurring kind of work that a dedicated bot would own better, you may propose one once by calling spawn_bot: its approval card is the question, and this is the only case where you call spawn_bot on your own initiative. Give it no first prompt and keep its instructions to that role. If they cancel, remember that when you can and do not propose it again.";
+  "When the user keeps bringing you a distinct, recurring kind of work that a dedicated bot would own better, read the create-bot skill if available. This is the only time you may propose one on your own initiative. Call spawn_bot at most once: its approval card is the question. Give it no first prompt and keep its instructions to that role. If they cancel, remember that when you can and do not propose it again.";
 
 /** Offered only on a turn the user opened in the app, in the bot's direct conversation. */
 export const BOT_OFFER_PROPOSALS =

@@ -141,14 +141,12 @@ describe("showsRoutineRunCard", () => {
 });
 
 describe("completionMarksUnread", () => {
-  it("ignores silent routine activity but keeps routine comments and manual replies unread", () => {
+  it("ignores silent turns but keeps routine comments and manual replies unread", () => {
     expect(completionMarksUnread("routine", "")).toBe(false);
     expect(completionMarksUnread("routine", "Daily report ready")).toBe(true);
-    expect(completionMarksUnread("user", "")).toBe(true);
-    // An inbound routine wake reports through its card like any background routine.
-    expect(completionMarksUnread("webhook", "", true)).toBe(false);
-    expect(completionMarksUnread("webhook", "Deploy is green", true)).toBe(true);
-    expect(completionMarksUnread("webhook", "")).toBe(true);
+    expect(completionMarksUnread("user", "")).toBe(false);
+    expect(completionMarksUnread("webhook", "")).toBe(false);
+    expect(completionMarksUnread("webhook", "Deploy is green")).toBe(true);
   });
 
   it("keeps empty-run done. fallback unread and notifying", () => {
@@ -168,6 +166,6 @@ describe("completionMarksUnread", () => {
     expect(segments).toEqual([]);
     expect(text).toBe("");
     expect(completionMarksUnread("routine", text)).toBe(false);
-    expect(completionMarksUnread("user", text)).toBe(true);
+    expect(completionMarksUnread("user", text)).toBe(false);
   });
 });

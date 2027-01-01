@@ -15,6 +15,7 @@ import { useMemoryRecords } from "../MemoryLines";
 import { ScratchpadSection } from "../ScratchpadSection";
 import type { BotDetail } from "../shell/layout";
 import type { BotPageContext } from "./page-kit";
+import { CouldNotLoad } from "./page-kit";
 
 /** What the bot knows: its memory, the files on its computer, its skills, and open work. */
 export function KnowledgeTab({
@@ -126,10 +127,10 @@ export function MemoryDetail({
   documentId: string;
   onDone: () => void;
 }) {
-  const { t } = useLingui();
   const [read, setRead] = useState<
     { kind: "loading" } | { kind: "failed" } | { kind: "ready"; doc: MemoryDocument | undefined }
   >({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     // The owner's memory of the bot, or its team memory.
@@ -144,7 +145,7 @@ export function MemoryDetail({
     return () => {
       cancelled = true;
     };
-  }, [botId, documentId]);
+  }, [botId, documentId, attempt]);
   // A document that is gone (removed by the bot) leaves the tab showing.
   const missing = read.kind === "ready" && !read.doc;
   useEffect(() => {
@@ -152,7 +153,12 @@ export function MemoryDetail({
   }, [missing, onDone]);
 
   if (read.kind === "failed") {
-    return <p className="py-10 text-center text-meta text-muted-foreground">{t`Could not load`}</p>;
+    return (
+      <CouldNotLoad
+        onRetry={() => setAttempt((count) => count + 1)}
+        className="py-10 text-center text-meta"
+      />
+    );
   }
   if (read.kind !== "ready" || !read.doc) return null;
   return (

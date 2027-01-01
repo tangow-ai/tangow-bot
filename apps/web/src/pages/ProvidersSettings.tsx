@@ -83,7 +83,7 @@ export function ProvidersSettings({
 
   useEffect(() => {
     void refreshVoice().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : t`Could not load voice settings`),
+      setError(failureText(err, t`Could not load voice settings`)),
     );
   }, []);
 
@@ -110,7 +110,7 @@ export function ProvidersSettings({
       setNotice(t`Connected ${selectedVoice.name}.`);
       onConnected?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect this voice provider`);
+      setError(failureText(err, t`Could not connect this voice provider`));
     } finally {
       markPending(null);
     }
@@ -126,7 +126,7 @@ export function ProvidersSettings({
       setApiKey("");
       await refreshVoice();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not disconnect this voice provider`);
+      setError(failureText(err, t`Could not disconnect this voice provider`));
     } finally {
       markPending(null);
     }

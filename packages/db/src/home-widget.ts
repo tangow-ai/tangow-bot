@@ -194,7 +194,7 @@ export async function listHomeWidgets(
     ),
   );
   // Version ids are positive PostgreSQL bigint values.
-  const previous =
+  let previous =
     version && id && /^[1-9]\d{0,18}$/.test(version) && BigInt(version) < 2n ** 63n
       ? await db.homeWidgetVersion.findUnique({
           where: { id: BigInt(version), widgetId: id },
@@ -202,6 +202,19 @@ export async function listHomeWidgets(
         })
       : null;
   if (version !== undefined && !previous) return missing;
+  // A clear leaves the screen empty. A named widget can still reuse its last design.
+  if (id && !previous && widgets[0]?.defaultOf === null && versions[0]?.expiresAt === null) {
+    previous = await db.homeWidgetVersion.findFirst({
+      where: {
+        widgetId: id,
+        expiresAt: { not: null },
+        runId: { not: null },
+        format: HOME_WIDGET_FORMAT,
+      },
+      orderBy: { id: "desc" },
+      select: { input: true },
+    });
+  }
   return {
     widgets: widgets.map((widget, index) => {
       const latest = versions[index];

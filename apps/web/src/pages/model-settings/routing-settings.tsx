@@ -4,6 +4,7 @@ import type { ModelCategory, ThinkingLevel } from "@tangow/contracts";
 import { parseModelOptionKey, spaceModelChoices, thinkingChoices } from "@tangow/core";
 import { ModelThinkingOptions } from "@tangow/ui-web";
 import { useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { harnessAuth, rpc } from "../../lib/rpc";
 import { thinkingLevelLabel } from "../bot-page/model-options";
 import { ModelPicker } from "./model-picker";
@@ -27,9 +28,7 @@ export function RoutingSettings({ settings, userId }: { settings: ModelSettings;
       await action();
       await settings.refresh();
     } catch (error) {
-      settings.setError(
-        error instanceof Error ? error.message : t`Could not change the default model`,
-      );
+      settings.setError(failureText(error, t`Could not change the default model`));
     } finally {
       setSaving(false);
     }

@@ -731,12 +731,12 @@ describeWithDatabase("API authorization and resource isolation", () => {
     );
     expect(await drawings()).toEqual([]);
     expect(await get(id)).toMatchObject({ frames: [{ summary: "Prune" }] });
-    await appendHomeWidgetVersion(
-      db,
-      primary,
-      { input: { layout: null }, setAt, frames: [], expiresAt: null },
-      { id },
-    );
+    const clear = { input: { layout: null }, setAt, frames: [], expiresAt: null };
+    await appendHomeWidgetVersion(db, primary, clear, { id });
+    await appendHomeWidgetVersion(db, primary, clear, { id });
+    expect(await listHomeWidgets(db, primary, id)).toMatchObject({
+      widgets: [{ input: null, summary: null, version_input: version("Prune").input }],
+    });
     expect(await get(id)).toMatchObject({
       frames: [],
       primaryBot: { botId: gardener.id, spaceId: space },
@@ -788,6 +788,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect((await library()).widgets.map((widget) => widget.id)).toEqual([automatic.id]);
     expect(await listHomeWidgets(db, primary, left.id)).toEqual(missing);
     expect(await rpc(app, owner, "homeWidget/list")).toMatchObject({ widgets: [] });
+
+    await appendHomeWidgetVersion(db, primary, clear);
+    const clearedDefault = await listHomeWidgets(db, primary, automatic.id);
+    expect(clearedDefault).toMatchObject({ widgets: [{ input: null }] });
+    expect(clearedDefault).not.toHaveProperty("widgets.0.version_input");
   });
 
   it("records which widget a home screen reads, at most once an hour", async () => {

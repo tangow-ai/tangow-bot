@@ -3,6 +3,7 @@ import { StrictMode, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
+import { CrashScreen } from "./components/CrashScreen";
 import { DesktopUpdatesProvider } from "./components/DesktopUpdates";
 import { I18nBootstrap } from "./components/I18nBootstrap";
 import { applyUiDirection } from "./lib/apply-ui-direction";
@@ -36,13 +37,15 @@ createRoot(document.getElementById("root")!).render(
     <PerformanceProbe />
     <AppearanceSync />
     <I18nBootstrap>
-      <BrowserRouter>
-        <DesktopUpdatesProvider>
-          <SaveStoreProvider store={saveStore}>
-            <App />
-          </SaveStoreProvider>
-        </DesktopUpdatesProvider>
-      </BrowserRouter>
+      <CrashScreen>
+        <BrowserRouter>
+          <DesktopUpdatesProvider>
+            <SaveStoreProvider store={saveStore}>
+              <App />
+            </SaveStoreProvider>
+          </DesktopUpdatesProvider>
+        </BrowserRouter>
+      </CrashScreen>
     </I18nBootstrap>
   </StrictMode>,
 );

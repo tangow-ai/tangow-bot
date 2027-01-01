@@ -4,6 +4,7 @@ import { EntityMentionsProvider } from "@tangow/chat-ui/web";
 import type { AgentSkillCatalogEntry, Bot, RunFailureKind } from "@tangow/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import type { ComposerMention, SkillSourceBlock } from "@tangow/core";
+import { failureRepair } from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
 import { Paperclip } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";

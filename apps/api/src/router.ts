@@ -1733,7 +1733,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         const secret = await loadWebhookSecret(deps, bot);
         if (secret === null) {
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
+          throw new ORPCError("CONFLICT", {
             message: "This bot's webhook key cannot be read. Rotate it to get a new one.",
           });
         }

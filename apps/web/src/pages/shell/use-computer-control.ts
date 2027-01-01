@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, ComputerReleaseReason } from "@tangow/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { rpc } from "../../lib/rpc";
 import {
   computerPanelAutoBoot,
@@ -70,7 +71,7 @@ export function useComputerControl({
       if (takeControl) await rpc.computer.takeover({ botId: bot.id });
       await refreshAfterControl(bot.id);
     } catch (error) {
-      setComputerError(error instanceof Error ? error.message : t`Could not take control`);
+      setComputerError(failureText(error, t`Could not take control`));
       setComputerErrorFromScreen(false);
       throw error;
     } finally {
