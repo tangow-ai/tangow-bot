@@ -357,7 +357,7 @@ msgstr "{name} 失败"
 msgid "{name} finished"
 msgstr "{name} 已完成"
 
-#: src/pages/shell/voice-pill.tsx:122
+#: src/pages/shell/voice-pill.tsx:124
 msgid "{name} is waiting for you"
 msgstr "{name}正在等你"
 
@@ -2481,7 +2481,7 @@ msgstr "邮箱"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:242
+#: src/pages/shell/voice-pill.tsx:250
 msgid "End voice"
 msgstr "结束语音"
 
@@ -3330,7 +3330,7 @@ msgstr "把它们移到共享记忆。"
 msgid "Move to"
 msgstr "移动到"
 
-#: src/pages/shell/voice-pill.tsx:217
+#: src/pages/shell/voice-pill.tsx:225
 msgid "Mute microphone"
 msgstr "将麦克风静音"
 
@@ -3923,7 +3923,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:65
+#: src/pages/shell/voice-pill.tsx:67
 #: src/pages/VoicePage.tsx:135
 msgid "Reconnect"
 msgstr "重新连接"
@@ -4198,7 +4198,7 @@ msgstr ""
 msgid "Result"
 msgstr "结果"
 
-#: src/pages/shell/voice-pill.tsx:196
+#: src/pages/shell/voice-pill.tsx:199
 msgid "Resume"
 msgstr "继续"
 
@@ -4440,7 +4440,7 @@ msgstr "正在搜索…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:71
+#: src/pages/shell/voice-pill.tsx:73
 msgid "See why"
 msgstr ""
 
@@ -4974,7 +4974,7 @@ msgstr "触发"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:67
+#: src/pages/shell/voice-pill.tsx:69
 msgid "Try again"
 msgstr "重试"
 
