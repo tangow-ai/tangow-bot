@@ -1,6 +1,6 @@
 # Answer a question and refuse a card by voice
 
-A question never blocks the voice more than the keyboard: whatever the person asks while it waits goes to the bot and closes it. A draft is the same, except for a sentence that opens with a yes. The person can also refuse an approval or a draft by voice. Approving, and entering a secret, stay on the screen. It builds on [what the voice answers alone](2026-12-31-voice-exchanges.md).
+A question never blocks the voice more than the keyboard: whatever the person asks while it waits goes to the bot and closes it. A draft is the same, except for a yes or an order to send it. The person can also refuse an approval or a draft by voice. Approving, and entering a secret, stay on the screen. It builds on [what the voice answers alone](2026-12-31-voice-exchanges.md).
 
 "Measured" means seen in earlier trials against the provider. "Unknown" means nobody has seen it.
 
@@ -68,7 +68,7 @@ The answer in a request is not compared to the options. The bot reads the senten
 While a draft waits, a request also takes the path of typed text. The draft is put away unsent, the bot reads the sentence and writes the draft again or does what was asked. The request that put it away hears the next card or the result. Two sentences do not take this path:
 
 - **A plain "no"** refuses the card, as section 3 says.
-- **A sentence that opens with a yes** ("yes", "ok", "send it") leaves the draft waiting, whatever follows. The voice says that the request was not passed on and that approval is given on the screen. `startsWithAgreement` in `packages/core` compares whole words with a closed list in French and English, so "envoie-le" counts and "envoyer un autre mail" does not.
+- **A yes, or an order to send** ("ok", "yes, send it") leaves the draft waiting. The voice says that the request was not passed on and that approval is given on the screen. `isSpokenAgreement` in `packages/core` knows a closed list in French and English. A yes followed by anything else, as in "ok, make it ten minutes", is a correction.
 
 The draft also stays if the bot has another active run. Security approvals and proposals, such as a routine or a channel, always stay on the screen. Putting a proposal away with a text would let a spoken yes reach the bot as an answer to it.
 
@@ -96,7 +96,7 @@ If the card was already answered on the screen, nothing is refused and the "no" 
 
 ## 5. Limits
 
-- **A yes that does not come first, or is not in the list.** "Hmm, yes" puts the draft away unsent and the bot writes it again. "Ok, make it ten minutes" changes nothing until the person says it again without the "ok".
+- **A yes that is not in the list.** "Hmm, yes" puts the draft away unsent, and the bot writes it again.
 - **Changes typed on a draft's card.** A spoken correction puts away the draft as the bot wrote it. What the person typed on the card without sending is lost.
 - **A pause after "no".** If the provider sends "no" as a request before the person adds "change the date", the card is refused. Waiting for the end of the turn would take seconds or never finish.
 - **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said too early. The gap lasts as long as what the voice was saying: a few seconds for a waiting phrase, longer for a result it was reading. A "no" about that result then refuses the card.

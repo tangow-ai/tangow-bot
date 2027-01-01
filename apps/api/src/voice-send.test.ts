@@ -795,7 +795,7 @@ it("refuses nothing when the card was answered on the screen meanwhile", async (
 });
 
 it.each([
-  ["a correction", announcedThen("Mets plutôt dix minutes")],
+  ["a correction", announcedThen("Ok, mets plutôt dix minutes")],
   ["a no with more words", announcedThen("Non, change la date")],
   [
     "another request, before the voice spoke of it",
@@ -821,7 +821,7 @@ it.each([
 );
 
 it.each([
-  ["a yes with a change", announcedThen("Oui, mais mets dix minutes")],
+  ["an order to send", announcedThen("Ok, envoie-le")],
   ["a yes", announcedThen("Oui")],
   ["a no before the voice spoke of it", ({ request }) => request("last", "No")],
   [

@@ -24,11 +24,11 @@ import {
   blocksToAgentHistoryText,
   groupLeadBotId,
   isActive,
+  isSpokenAgreement,
   isSpokenRefusal,
   resolveGroupTargetBotIds,
   routineResultBlocks,
   runFailureError,
-  startsWithAgreement,
   stripMentionToken,
 } from "@tangow/core";
 import type { DraftLeft, Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
@@ -949,7 +949,7 @@ export async function sendThreadMessage(
             const ask = await latestRunAsk(tx, pending.id);
             const card = ask?.block;
             const text = input.text ?? "";
-            const decides = isSpokenRefusal(text) || startsWithAgreement(text);
+            const decides = isSpokenRefusal(text) || isSpokenAgreement(text);
             if (card?.draft && (decides || activeRuns.length > 1))
               throw new VoiceInputRequired(pending.id, "draft");
             if (card?.approvalEffectId && !card.draft)

@@ -42,15 +42,19 @@ export function startLiveVoiceDeadline(disconnect: (cause: "limit" | "noSignal")
 }
 
 const REFUSALS = new Set(["non", "nonmerci", "refuse", "annule", "no", "nothanks", "cancel"]);
-/** Without accents, and with a space for each apostrophe or hyphen. */
-const AGREEMENTS = [
+/** Both lists: without accents, and with a space for each apostrophe or hyphen. */
+const YES = [
   "oui|ouais|ok|okay|d accord|vas y|allez y|c est bon|c est ok|c est parfait|ca marche|ca me va",
-  "parfait|tres bien|bien sur|envoie|envoyez|tu peux envoyer|tu peux l envoyer|valide|validez",
-  "je valide|confirme|confirmez|je confirme|approuve|j approuve|yes|yeah|yep|sure|of course",
-  "go ahead|go for it|do it|looks good|sounds good|perfect|send|please send|you can send",
-  "approve|i approve|approved|confirm|i confirm",
+  "parfait|super|tres bien|bien sur|pour moi|merci|yes|yeah|yep|sure|of course|go ahead|go for it",
+  "do it|looks good|sounds good|perfect|great|for me|please|thanks|thank you",
 ].join("|");
-const AGREES = new RegExp(`^(${AGREEMENTS})( |$)`);
+const SEND = [
+  "envoie|envoyez|tu peux envoyer|tu peux l envoyer|valide|validez|je valide|confirme|confirmez",
+  "je confirme|approuve|j approuve|send|you can send|approve|i approve|approved|confirm|i confirm",
+].join("|");
+const AGREES = new RegExp(
+  `^(?:(?:${YES})(?: |$))*(?:$|(?:${SEND})(?! (?:une?|an?|another) )(?: |$))`,
+);
 const MAX_SPOKEN_CHOICES = 500;
 
 function withoutAccents(text: string) {
@@ -65,10 +69,11 @@ export function isSpokenRefusal(sentence: string) {
   return REFUSALS.has(bareWords(sentence));
 }
 
-/** Whether the sentence opens with a yes, whatever follows it. */
-export function startsWithAgreement(sentence: string) {
+/** Whether the sentence only says yes, or orders the sending: "ok, make it ten minutes" does not. */
+export function isSpokenAgreement(sentence: string) {
   const spoken = withoutAccents(sentence).toLowerCase();
-  return AGREES.test(spoken.replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+  const words = spoken.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return words !== "" && AGREES.test(words);
 }
 
 /** The options of a card's single question, as the voice says them. None if one cannot be said. */

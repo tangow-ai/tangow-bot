@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  isSpokenAgreement,
   isSpokenChoice,
   isSpokenRefusal,
   LIVE_VOICE_HEARTBEAT_MS,
   liveVoiceInstructions,
   startLiveVoiceDeadline,
-  startsWithAgreement,
 } from "./live-voice.js";
 
 describe("liveVoiceInstructions", () => {
@@ -44,27 +44,29 @@ describe("isSpokenRefusal", () => {
   ])("does not take %j as a no", (text) => expect(isSpokenRefusal(text)).toBe(false));
 });
 
-describe("startsWithAgreement", () => {
+describe("isSpokenAgreement", () => {
   it.each([
     "Oui.",
-    "Oui mais mets dix minutes",
+    "Oui, merci",
     "D’accord, envoie",
+    "Ok, envoie-le à Paul",
     "Vas-y !",
-    "C'est bon",
-    "Très bien",
-    "Envoie-le",
-    "Go ahead",
-    "Yes, but tomorrow",
-  ])("hears a yes at the start of %j", (text) => expect(startsWithAgreement(text)).toBe(true));
+    "C'est bon pour moi",
+    "Go ahead, send it",
+    "Yes please",
+  ])("takes %j as a yes", (text) => expect(isSpokenAgreement(text)).toBe(true));
 
   it.each([
     "",
+    "Ok, mets dix minutes",
+    "Oui mais demain",
+    "Envoie un autre mail à Paul",
     "Envoyer un autre mail à Paul",
     "Mets plutôt dix minutes, oui",
     "Non",
     "Yesterday I wrote to Paul",
-    "C'est bonjour qu'il faut écrire",
-  ])("hears no yes at the start of %j", (text) => expect(startsWithAgreement(text)).toBe(false));
+    "Send another one to Paul",
+  ])("does not take %j as a yes", (text) => expect(isSpokenAgreement(text)).toBe(false));
 });
 
 describe("isSpokenChoice", () => {
