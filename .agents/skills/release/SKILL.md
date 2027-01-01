@@ -93,9 +93,18 @@ building. If it already exists, inspect the matching release and resume only if
 it belongs to this attempt; never repoint it or manufacture an empty release.
 
 Use the change analysis to write public release notes per client, including old
-and new versions, changes, and any migration steps for breaking changes. Update
-`CHANGELOG.md` only for user-visible outcomes not already recorded, following the
-repository's dated Unreleased format; do not duplicate entries just for a version
+and new versions, changes, and any migration steps for breaking changes.
+
+For each iOS submission, write fresh TestFlight “What to Test” notes in the ignored
+`apps/mobile/builds/what-to-test.txt`. Use the changelog and the diff since the last
+iOS build uploaded to App Store Connect. Write in English and keep it short.
+Use plain text without Markdown or links. Follow the GitHub release notes
+privacy rules. Under “What's new”, describe only changes visible on iPhone
+in a few lines. Under “Please test”, give one to three concrete flows,
+prioritizing those still untested on a physical iPhone.
+
+Update `CHANGELOG.md` only for user-visible outcomes not already recorded. Follow
+the repository's dated Unreleased format. Do not duplicate entries just for a version
 bump. Review `git status` and the exact staged diff, then commit only the intended
 version, necessary lockfile metadata, and changelog changes. Do not bypass hooks.
 Record this commit as `release_sha`; build and tag that exact revision. If a
@@ -106,12 +115,14 @@ retry finds an existing release preparation commit, reuse it and its versions.
 Skip this section for `desktop`.
 
 Use the existing local production build, which leaves the IPA available for GitHub.
-Run from `apps/mobile`, stopping immediately on either command's failure:
+Run from `apps/mobile`, stopping immediately on any failure:
 
 ```sh
 mkdir -p builds
 npx eas-cli@latest build --platform ios --profile production --local --output builds/tangow-production.ipa
-npx eas-cli@latest submit --platform ios --profile production --path builds/tangow-production.ipa --wait
+notes="$(cat builds/what-to-test.txt)" && test -n "$notes" &&
+  npx eas-cli@latest submit --platform ios --profile production \
+    --path builds/tangow-production.ipa --what-to-test "$notes" --wait
 ```
 
 When a release adds a new iOS extension target, its first production build needs
@@ -130,6 +141,12 @@ never `--latest`. Wait for the submission result and retain its reference.
 The production profile increments the remote iOS build number. Do not submit
 twice or rebuild automatically after a submission failure. Inspect the existing
 submission before resuming.
+
+In App Store Connect → TestFlight, check that “What to Test” matches the file
+for that version and build number. If processing is pending or you cannot check,
+report the notes as unverified. If the notes are rejected, missing or incorrect,
+provide the text and ask the operator to paste it into that field. Never
+resubmit the build to fix notes.
 
 EAS submission uploads to App Store Connect for TestFlight processing. It does
 not itself publish the app on the App Store, and a production IPA cannot be
