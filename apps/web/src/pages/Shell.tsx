@@ -30,7 +30,7 @@ import { BotsSidebar } from "./shell/sidebar";
 import type { RailState } from "./shell/sidebar-rail";
 import { SidebarRail } from "./shell/sidebar-rail";
 import { resolveSpaceRoute, spaceChatPaths, spaceOfRoute } from "./shell/space-column";
-import { useBrowserNotifications } from "./shell/use-browser-notifications";
+import { useBrowserNotifications, voiceOnBot } from "./shell/use-browser-notifications";
 import { useComposerDraft } from "./shell/use-composer-draft";
 import { useComposerMentions } from "./shell/use-composer-mentions";
 import { useComputerControl } from "./shell/use-computer-control";
@@ -106,7 +106,8 @@ export function ShellPage() {
   const computerRunStatus = inGroup ? thread.takeoverRun?.status : store.snapshot?.run?.status;
   const screen = useComputerScreen({ panel, botId: computerBot?.id, store });
   const [agentSkills, refreshAgentSkills] = useAgentSkillCatalog(roster.activeBotId);
-  const notifications = useBrowserNotifications(roster.botsRef);
+  const voiceOnBotRef = useRef<string>(undefined);
+  const notifications = useBrowserNotifications(roster.botsRef, voiceOnBotRef);
   // The bot page's commands are built below from state these hooks own; reads go through the ref.
   const botCommandsRef = useRef<BotCommands>(null);
   const refreshRoutines = useCallback(
@@ -184,6 +185,7 @@ export function ShellPage() {
     covered: Boolean(dialogs.top) || panels.panelCoversColumn,
     away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
   });
+  voiceOnBotRef.current = voiceOnBot(voice.live);
   const voiceLine = useVoiceLine(voice.line);
   const send = useThreadSend({
     roster,

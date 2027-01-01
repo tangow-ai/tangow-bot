@@ -439,7 +439,7 @@ msgid "Access token"
 msgstr "Токен доступа"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:357
+#: src/pages/Shell.tsx:359
 msgid "Account"
 msgstr "Аккаунт"
 
@@ -5195,7 +5195,7 @@ msgid "Yesterday"
 msgstr ""
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:300
+#: src/pages/Shell.tsx:302
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:37
 msgid "You"

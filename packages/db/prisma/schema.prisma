@@ -615,6 +615,8 @@ model Thread {
   dreamedSeq             Int?
   nextEventSeq           Int                   @default(0)
   unread                 Boolean               @default(false)
+  /// While this is in the future, a live voice is on in this thread.
+  liveVoiceUntil         DateTime?
   // The main session. The database fills it: a uuid default, and the threads_create_main_session
   // trigger inserts the matching sessions row, so every thread has its log from its first insert.
   sessionId              String                @unique @default(dbgenerated("(gen_random_uuid())::text"))

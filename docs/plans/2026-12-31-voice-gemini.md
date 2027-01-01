@@ -53,7 +53,7 @@ The request loop in `voice-loop.ts` has the same duty. Section 6 says how slice 
 
 ### Two answers to one call
 
-The request loop can answer one request twice: first that a card waits on the screen, then the result. The adapter sends both as a `function_result` for the same call.
+The request loop can answer one request more than once: first that the work is in progress or that a card waits, then the result. The adapter sends each one as a `function_result` for the same call.
 
 The guide says to return "a `function_result` event" for a call. It gives no limit and does not say what a second one does. In the trials the voice spoke both, 3 times out of 3, with the second sent after 25 seconds of silence (measured). A result that arrives while the voice is speaking is less sure: see section 8.
 
@@ -81,9 +81,9 @@ The waiting phrase is dropped at the call, finished or not. If the request is th
 
 A request takes the last sentence whose transcript has ended since the previous call or `idle`. Its `turnId` and its text are those of that sentence.
 
-The voice makes no call while another call waits for its answer. When the first call is answered, the pending calls arrive together (measured in one session). The adapter gives the last sentence to the first of them, and the others get the fixed answer. Two sentences said without a pause can also get one call, which takes the last one (measured in one session).
+The voice makes no call while another call waits for its answer. The request loop therefore answers a long request early: see section 6. When the first call is answered, the pending calls arrive together (measured in one session). The adapter gives the last sentence to the first of them, and the others get the fixed answer. Two sentences said without a pause can also get one call, which takes the last one (measured in one session).
 
-The request loop therefore sends more than that sentence. Before it, the request carries each sentence that ended after an earlier request was sent and before its final answer, one per line, in the order spoken. A sentence that ends after that final answer is carried too, as long as an earlier carried sentence still waits for its call, so the order spoken is kept. A result, a card, a refusal and a failure are final answers. "Added to the work in progress. The result will follow." is not. This holds for any session with a `relay`. A sentence is carried once: if the send fails or a card refuses it, the sentence goes to the thread as history. Words dropped for a secret are never carried.
+The request loop therefore sends more than that sentence. Before it, the request carries each sentence that ended after an earlier request was sent and before its final answer, one per line, in the order spoken. A sentence that ends after that final answer is carried too, as long as an earlier carried sentence still waits for its call, so the order spoken is kept. A result, a card, a refusal and a failure are final answers. "That is in progress. The result will follow." is not. This holds for any session with a `relay`. A sentence is carried once: if the send fails or a card refuses it, the sentence goes to the thread as history. Words dropped for a secret are never carried.
 
 Any other earlier sentence keeps its own turn. The request loop writes it in the thread just before the request, as it does for OpenAI. The cost: the bot reads that sentence as history and not in its prompt, and a run that is already working does not see it.
 
@@ -109,6 +109,7 @@ In 9 recorded interruptions, `idle` never came between the person's next sentenc
 
 ### Limits
 
+- **A card that opens during the early answer.** The loop takes any turn of the voice after a card opens as the announcement of that card. If the voice is still saying "That is in progress. The result will follow." at that moment, a quick "no" could refuse an approval or a draft that the person has not heard. If the card is a question, the person's next request becomes its answer, whatever it says. Waiting phrases already allow this. The loop cannot tell which words a turn of the voice answers without new state, so this slice accepts the risk. Check it with a microphone.
 - **A request that is still open.** The provider sends no `idle` until it has its answer. What the voice answers alone meanwhile is written late, and can carry the bot's answer as its reply. The next request carries that small talk if the thread does not have it yet. If the voice makes a call by itself, the small talk can be sent alone. It holds only the person's own words.
 - **Sentences that are not carried.** The loop decides when it reads a sentence, and it reads nothing during a send. Sentences said during a slow send that then fails or meets a card are read after the final answer, so they go to the thread as history. Past 20,000 characters, the held sentences also go to the thread as history.
 - **A transcript that starts before the previous one stops.** The adapter keeps one open transcript per speaker, so the first sentence is lost. No trial showed it.
@@ -287,14 +288,21 @@ Slice 6 is the only one that a person can see. A real session with a microphone 
 
 All of it is in `voice-loop.ts`. No contract, copy or route changes. A request still needs new speech since the previous one.
 
-**Every call gets an answer.** A run tells one request about its cards and its result. A later request that joins the run gets no answer, or gets one only if it answers a card. The loop now answers it when it joins: "Added to the work in progress. The result will follow." Waiting for the end of the run would be too late. If the run asks a question meanwhile, the person needs a new call to answer it, and the open call can prevent that.
+**Every call gets an answer.** A run tells one request about its cards and its result. A later request that joins the run gets no answer, or gets one only if it answers a card. The loop now answers it when it joins: "That is in progress. The result will follow." Waiting for the end of the run would be too late. If the run asks a question meanwhile, the person needs a new call to answer it, and the open call can prevent that.
 
 - The loop does this only when the session has a `relay`. OpenAI speaks every answer and does not need this one.
 - The Gemini adapter cannot do it. It does not know which calls share a run.
 - The sentence never replaces an answer. If the request later becomes the one that the run tells, for instance in a continuation, it gets the result as a second answer.
 - It does not count as the announcement of a card, so the card that the person just heard can still be answered.
-- One weakness grows a little. The loop takes any turn of the voice after a card appears as the announcement of that card. If the voice is still saying this sentence when the card appears, a quick "no" could refuse a card that the person has not heard. Waiting phrases already allow this. Check it with a microphone.
+- One weakness grows a little: a card that opens while the voice says this sentence. See the limits in section 2.
 - A message sent without a run does not happen here. Only a group message can wake no bot, and a voice session is with one bot.
+
+**A long request is answered early.** The first request of a run would otherwise stay open until the run ends, and the person's next requests would wait with it. If it has no answer 5 seconds after it gets its run, the loop answers it with the same sentence. The voice can then make new calls during the run. The result follows as a second answer to the first call, and the voice speaks it (measured).
+
+- The 5 seconds are a constant, not a setting.
+- A result, a card, a failure or the end of the session before then cancels the early answer.
+- It is not a final answer, so the next request still carries the sentences said since the first one. This holds if no `idle` comes between the early answer and that request's call: after an `idle`, those sentences are written in the thread as history. Pending calls were measured to arrive together, before any `idle`; the real replay checks it with a request said before the 5 seconds.
+- Only a session with a `relay` does this.
 
 **A turn dropped for a secret is refused.** The loop keeps the id of the last turn that it dropped. A request takes the last finished sentence, so one id is enough and takes no growing memory. A request with that id sends and writes nothing, and gets "The message was not sent, because it may contain a secret." Like any request, it takes the announced card, so a later "no" cannot refuse a card from before it. This holds for every provider. OpenAI's request comes before its turn, so it does not meet this case.
 
@@ -319,7 +327,7 @@ All of it is in `voice-loop.ts`. No contract, copy or route changes. A request s
 - **Conformance.** The shared suite runs against `gemini-live.ts`, with the relay in place of a socket and a simulated connection.
 - **The connection.** A local HTTP server: abort at each step, refusals, a redirect, and the `DELETE`.
 - **The adapter.** The fixture, small talk before a request, a call with no new words and its answer, a waiting phrase before the call, two sentences before one call, a call while a sentence is open, an interruption, a reconnection warning, and every error and log line searched for the key, the token, the session id, the SDP and the words.
-- **The request loop.** A turn, a waiting phrase and then the request write one message. A call that joins a run is answered at once, and the next call can still answer the run's question. A call for a secret is refused after its card closed. Long sentences, and long ids, are written before they pass the limit.
+- **The request loop.** A turn, a waiting phrase and then the request write one message. A request still open after 5 seconds is answered early, and its result follows. A call that joins a run is answered at once, and the next call can still answer the run's question. A call for a secret is refused after its card closed. Long sentences, and long ids, are written before they pass the limit.
 - **The relay.** Another person, an old `relayId`, a call that is too large, a call after the end, and order. `voice/relay` joins the anonymous-caller test beside `voice/live`.
 - **The catalog.** Dictation and read-aloud are the same before and after a key without synthesis is saved. The choice of the live provider is tested with a subscription, a key, both and neither. These tests use the real Gemini entry, with its key check simulated.
 - **The web.** Plan for slice 6, above.
@@ -345,7 +353,7 @@ It runs after slice 6, on the web app, with a microphone, a Gemini key and no Ch
 4. **A result during speech (CA17).** Ask for something that takes about 20 seconds. Start a long sentence just before the result arrives. The voice must say the result when the person stops, and must not cut in.
 5. **A card during speech (CA19).** Ask for something that opens a question or an approval, then ask a general question whose answer is long. The card must open while the voice answers. The voice must finish its sentence, then say what waits on the screen.
 6. **A quick "no".** Repeat scenario 5 and say "no" before the voice speaks of the card. The card must stay open.
-7. **Requests during a run.** Ask for a long task, then for two other things. No call is expected before the result. After it, both requests must reach the bot in one message. Then ask for one more thing: the voice must still make a call.
+7. **Requests during a run.** Ask for a long task, then for two other things. After 5 seconds the voice says that the work is in progress. Both requests must then reach the bot during the run, and the voice must still say the result. Then ask for one more thing: the voice must still make a call.
 8. **A secret.** Open a card that asks for a password. The microphone must be off. Close the card and speak again: the next request must work. The sentence "The message was not sent, because it may contain a secret." needs a modified app, so this trial does not replay it.
 9. **A call without new words.** Stay silent after an answer. If the voice makes a call by itself, it gets "There is nothing else to pass on." Note what it says.
 10. **`idle` after an interruption.** Cut the voice off and make a request in the same breath. Do it five times. Each request must reach the bot. Note whether `idle` came between the sentence and its call: the call would then get "There is nothing else to pass on."

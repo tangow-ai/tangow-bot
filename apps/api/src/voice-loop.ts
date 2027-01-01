@@ -28,8 +28,9 @@ type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
-const joined = "Added to the work in progress. The result will follow.";
+const inProgress = "That is in progress. The result will follow.";
 const withheld = "The message was not sent, because it may contain a secret.";
+const EARLY_ANSWER_MS = 5_000;
 const MAX_HELD_CHARS = 20_000;
 const MAX_SPOKEN_CHOICES = 500;
 
@@ -329,6 +330,7 @@ export function voiceLoop(
       const arrival = arrivals++;
       const first = !requested.has(event.turnId) && (announced?.heard ?? event.turnId);
       const card = announced?.said && first === event.turnId ? announced : undefined;
+      const previous = announced;
       announced = undefined;
       requested.add(event.turnId);
       if (event.turnId === dropped) return session.answer(event.id, withheld);
@@ -345,7 +347,7 @@ export function voiceLoop(
       const acknowledge = async () => {
         if (signal.aborted || !unanswered) return;
         unanswered = false;
-        await session.answer(event.id, joined);
+        await session.answer(event.id, inProgress);
       };
       const tried = [...held].filter(([turnId, { carries }]) => carries || turnId === event.turnId);
       for (const [turnId] of tried) held.delete(turnId);
@@ -378,13 +380,23 @@ export function voiceLoop(
       if ("waiting" in sent) {
         const waits = await latestRunAsk(prisma, sent.runId);
         const beforePause = await lastMessage(sent.runId);
-        await answer(referral(waits?.block), waits && { ...waits, beforePause });
+        const known = previous?.entryId === waits?.entryId ? previous : undefined;
+        if (known?.said) known.heard ??= event.turnId;
+        getLogger().info("live voice request refused by a waiting card", {
+          card: sent.waiting,
+          said: !!known?.said,
+          afterAnotherSentence: !!known?.heard && known.heard !== event.turnId,
+        });
+        await answer(referral(waits?.block), waits && { ...known, ...waits, beforePause });
       } else if (runId) {
         track(
           runId,
           { arrival, messageSeq: sent.seq, tookCard: !!card, answer, acknowledge },
           card?.beforePause,
         );
+        if (!unanswered) return;
+        const early = setTimeout(() => acknowledge().catch(failed), EARLY_ANSWER_MS);
+        signal.addEventListener("abort", () => clearTimeout(early), { once: true });
       }
     }
     return {
