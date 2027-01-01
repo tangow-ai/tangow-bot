@@ -6,14 +6,15 @@ While a card waits, the live voice sends nothing to the bot and points to the sc
 
 ## 1. When the voice has just spoken about a card
 
-`voice-loop.ts` keeps one value per session, the announced card: the entry id of the card, whether the voice has finished a turn since, and the first turn of the person that ended after that.
+`voice-loop.ts` keeps one value per session, the announced card: the entry id of the card, whether the voice has finished a turn since, whether speech came after that, and the first turn of the person that ended after that.
 
 | Event | Effect |
 | --- | --- |
 | The server gives the voice a text about a card | That card becomes the announced card. |
 | The card that was announced refuses a request | It stays announced. If it was said, it still counts as said, and its first sentence stays the same, or becomes the refused request if there was none. |
+| Another sentence than the card's answer could not be sent | The card stays announced if it was said. Its first sentence stays the same, or becomes the failed request if there was none. |
 | The server gives the voice any other text | No card is announced. |
-| A voice's turn ends | The announced card counts as said. |
+| A voice's turn ends | The loop first tries to settle the announced card with the sentence the voice kept: see below. Then the card counts as said. |
 | A person's turn ends that made no request | If the card was said and no turn is remembered yet, this turn is the first sentence. |
 | A request arrives | It takes the announced card, and none is left. It counts only if the card was said, its turn made no earlier request, and no other turn is the first sentence. |
 
@@ -26,6 +27,27 @@ OpenAI sends a request before its own turn ends, and Gemini after (measured for 
 With OpenAI, the end of the person's turn is no use for the decision. It arrives seconds after the request, or only when the session closes (measured, 4 of 5). The request holds the person's own transcript, so the server decides on it.
 
 The person may start to speak before the voice's turn ends, as long as the turn ends before their request arrives. In one trial of five it ended after the "yes" had started. If it ends later still, the voice points to the screen.
+
+### When the voice replies without a request
+
+The voice model sometimes replies to an answer or a "no" by itself. When its turn ends, `settle` passes the person's sentence to the card if all of this is true:
+
+- the sentence is the first one since the card was said, the only one held, and its turn made no request;
+- the person has spoken since the last request, and speech came after the voice said the card: a sentence said before the card, whose turn ends after it, settles nothing by itself;
+- the card still waits;
+- for a question, the whole sentence is one of its choices; for an approval or a draft, it is a refusal of the closed list.
+
+| The voice kept | Question | Approval or draft | Secret, or several questions |
+| --- | --- | --- | --- |
+| Exactly one of the choices | Answers it | Nothing | Nothing |
+| A plain "no" | Nothing, unless "No" is a choice | Refuses it | Nothing |
+| Anything else, "yes" included | Nothing, unless it is a choice | Nothing | Nothing |
+
+`isSpokenChoice` in `packages/core` ignores case, accents on Latin letters, punctuation, symbols and spaces. It compares the sentence with the options as the voice says them, so "Monday" matches "1. Monday". Nothing matches if two options become the same, if several can be chosen, or if the voice leaves the options to the screen.
+
+The sentence uses up the speech, as a request does. The run's next card or result goes to the request that announced the card. After a refusal, that request first gets "You refused it.", so the person hears a refusal they did not mean. A "no" is not written in the thread. If the send fails or the card refuses the sentence, it is written with the voice's reply, as small talk is.
+
+The loop remembers the last sentence that settled a card, and ignores a late request with the same turn and the same words. If that request holds more words, it is sent whole, and the bot reads the first words twice.
 
 ## 2. Answer a question
 
@@ -41,7 +63,7 @@ The run's next card or result goes to the request that answered, and only to it.
 
 When a single question opens, the voice says the question, then its options in order, joined by "or". It no longer says to answer on the screen. If the text is too long, the question is shortened and the options stay. Options that take more than 500 characters to say are left to the screen: the voice then says only the question. The descriptions of the options and the recommended one stay on the screen.
 
-The answer is not compared to the options. The bot reads the sentence next to its own question and options, so "the second one" is an answer. A card with several questions still points to the screen.
+The answer in a request is not compared to the options. The bot reads the sentence next to its own question and options, so "the second one" is an answer. A card with several questions still points to the screen.
 
 ## 3. Refuse a card
 
@@ -69,6 +91,12 @@ If the card was already answered on the screen, nothing is refused and the "no" 
 
 - **A pause after "no".** If the provider sends "no" as a request before the person adds "change the date", the card is refused. Waiting for the end of the turn would take seconds or never finish.
 - **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said too early. The gap lasts as long as what the voice was saying: a few seconds for a waiting phrase, longer for a result it was reading. The person's next sentence, even about that result, then answers the card, and a "no" refuses it.
+- **A "no" or a choice meant for something else.** If it is the first sentence after the card, or after the unrelated turn above, it settles the card even if the voice kept it. The adapters report the end of a voice's turn, not its start, so the loop cannot tell which turn says the card. The person hears "You refused it." after a refusal, and the bot's next words after an answer.
+- **A result of another run between the card and the next sentence.** The loop then forgets the card and what was said about it. If the card later refuses a request, the next sentence can answer it. This needs two runs followed at once. The answer to a sentence withheld because it may contain a secret forgets the card in the same way.
+- **The voice's own words heard by the microphone.** If echo cancellation fails and the transcript of the echo is exactly one choice, it answers the question as a kept sentence would. An approval or a draft can only be refused this way. Measure it in the microphone trial.
+- **An answer spoken over the end of the voice's turn.** Its speech came before the card counted as said, so a kept sentence does not settle the card. A request for that sentence still can. If the voice keeps it, only the screen can, even if the person repeats it.
+- **A sentence said before the card, whose turn ends after it, followed by new speech.** Speech does not name its turn. If the person speaks again and the voice's turn ends before that new turn does, the earlier "no" or choice settles the card. Gemini reports speech only when the turn ends, so there the late end alone is enough. How often turns that made no request end late is unknown. Measure it in the microphone trial.
+- **A new sentence that starts before the voice's reply ends.** If the kept sentence settles the card then, it uses up the speech of both. A request for the new sentence is dropped if no more speech comes before it. Its words still go to the thread.
 - **A first sentence that makes no request and whose turn ends late.** The server cannot see it, so the next sentence counts as the first.
 - **Options that the voice leaves out.** Its instructions say not to read out lists, and it rewords what the server gives it. Whether it says every option is unknown. Measure it in the microphone trial.
 - **A question that takes several options.** The voice joins them with "or" and does not say that several can be chosen.
