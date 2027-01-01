@@ -23,7 +23,9 @@ export function ownThread(
 /** Copies the rows the end of the thread shows, or nothing when what is on screen is about to be cut. */
 function copyEnd(scroller: HTMLElement | null) {
   const height = scroller?.clientHeight;
-  const last = scroller?.lastElementChild;
+  let last = scroller?.lastElementChild;
+  // The voice may have moved on by the time the copy shows.
+  while (last?.hasAttribute("data-voice-state")) last = last.previousElementSibling;
   if (!scroller || !height || !last) return null;
   if (!scroller.querySelector("[data-message-id]") || scroller.querySelector("[data-rewound]"))
     return null;

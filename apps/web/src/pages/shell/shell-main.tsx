@@ -31,6 +31,7 @@ import type { ThreadViewState } from "./use-thread-view";
 import type { TranscriptWindow } from "./use-transcript-window";
 import type { Voice } from "./use-voice";
 import { useVoiceNotice } from "./use-voice-notice";
+import { useVoiceLineText } from "./voice-line";
 
 const ATTACHMENT_MAX_MB = ATTACHMENT_MAX_BYTES / (1024 * 1024);
 
@@ -104,6 +105,7 @@ export function ShellMain({
     snapshot: activeSnapshot,
     historyPage: transcriptWindow.historyPage,
   });
+  const voiceLineText = useVoiceLineText(voice.line);
   const name = voice.live?.bot?.name;
   const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
@@ -299,6 +301,7 @@ export function ShellMain({
                       ? t`Your voice and ${name}’s replies go through ${company}.`
                       : undefined
                   }
+                  voiceLine={voice.line?.here ? voiceLineText : undefined}
                 />
               </RecentThread>
             )}

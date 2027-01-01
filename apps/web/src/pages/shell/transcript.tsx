@@ -125,6 +125,8 @@ type TranscriptProps = {
   onSpeak: (message: MessageItem) => void;
   /** Where the voice goes, said at the end of the thread. It is never part of the conversation. */
   voiceNotice?: string;
+  /** Why the voice ended. The shell announces it, so the line itself stays silent. */
+  voiceLine?: string;
 };
 
 /** Your own message sits at the end; a bot's, or someone else's in a group, at the start. */
@@ -329,6 +331,7 @@ export const Transcript = memo(function Transcript({
   speakingMessageId,
   onSpeak,
   voiceNotice,
+  voiceLine,
 }: TranscriptProps) {
   const { t } = useLingui();
   const showSteps = useDebugMode();
@@ -347,6 +350,7 @@ export const Transcript = memo(function Transcript({
       rows,
       running,
       voiceNotice,
+      voiceLine,
       start,
       placedAt,
       pendingJump,
@@ -572,8 +576,13 @@ export const Transcript = memo(function Transcript({
           <ActiveBotGlyph bots={workingBots} label={workingLabel} startedAt={workingStartedAt} />
         ) : null}
         {voiceNotice ? (
-          <SystemLine role="status" className="text-balance wrap-anywhere">
+          <SystemLine data-voice-state role="status" className="text-balance wrap-anywhere">
             {voiceNotice}
+          </SystemLine>
+        ) : null}
+        {voiceLine ? (
+          <SystemLine data-voice-state data-testid="voice-line" className="text-balance">
+            {voiceLine}
           </SystemLine>
         ) : null}
       </div>

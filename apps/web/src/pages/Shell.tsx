@@ -47,6 +47,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
+import { useVoiceLineText } from "./shell/voice-line";
 import { DetachedVoicePill } from "./shell/voice-pill";
 import { VoicePillTravel } from "./shell/voice-pill-travel";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
@@ -162,15 +163,6 @@ export function ShellPage() {
     navigate,
     setPanel,
   });
-  const send = useThreadSend({
-    roster,
-    store,
-    sync,
-    thread,
-    draft,
-    showLatest: transcriptWindow.showLatest,
-    flushPendingBrowserNotifications: notifications.flushPendingBrowserNotifications,
-  });
   const control = useComputerControl({
     panel,
     roster,
@@ -193,6 +185,17 @@ export function ShellPage() {
     away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
   });
   voiceOnBotRef.current = voice.live?.phase === "on" ? voice.live.bot?.id : undefined;
+  const voiceLineText = useVoiceLineText(voice.line);
+  const send = useThreadSend({
+    roster,
+    store,
+    sync,
+    thread,
+    draft,
+    showLatest: transcriptWindow.showLatest,
+    onSentToBot: voice.messageSent,
+    flushPendingBrowserNotifications: notifications.flushPendingBrowserNotifications,
+  });
   const detachedVoice = voice.live?.detached && !voiceHidden ? voice.live : null;
   const besidePill =
     yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null;
@@ -363,6 +366,10 @@ export function ShellPage() {
       data-ready={shellReady}
       className="rk-ambient relative flex h-full min-w-0 overflow-hidden text-foreground/90"
     >
+      {/* Radix hides what lies under an open dialog, except `aria-live`. */}
+      <span role="status" aria-live="polite" className="sr-only">
+        {voiceLineText}
+      </span>
       <ComputerUpdateProgress
         onCompleted={() => {
           if (active) void sync.refreshThread(active.id);
