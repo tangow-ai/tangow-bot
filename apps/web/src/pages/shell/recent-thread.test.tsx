@@ -840,33 +840,71 @@ it("drops the earlier messages it had loaded when the thread was cleared while d
   expect(count("threads.get")).toBe(2);
 });
 
-it("ignores a voice readiness answer that a newer request replaced", async () => {
-  act(() => root.unmount());
-  server.voiceStatus.mockResolvedValue({ ready: true, configured: true });
-  await load("/app/A");
-  const pressVoice = () =>
-    act(async () => document.querySelector<HTMLElement>("[data-testid=open-voice]")!.click());
-  const closeSettings = (label: string) =>
-    act(async () => document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click());
-  const refreshes: ((status: unknown) => void)[] = [];
-  server.voiceStatus.mockImplementation(() => new Promise((resolve) => refreshes.push(resolve)));
-  for (const visit of [1, 2]) {
+describe("the voice button pressed while the change made in Settings is still being read", () => {
+  let refreshes: ((status: unknown) => void)[];
+  const settings = () => document.querySelector("[data-testid=user-settings]");
+  const answer = (index: number, live: boolean) =>
+    act(async () => refreshes.at(index)!({ ready: true, configured: true, live }));
+
+  beforeEach(async () => {
+    act(() => root.unmount());
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    server.voiceStatus.mockResolvedValue({ ready: true, configured: true });
+    server.openVoice.mockReturnValue({ close: vi.fn(), setMicrophone: vi.fn() });
+    await load("/app/A");
+    refreshes = [];
+    server.voiceStatus.mockImplementation(() => new Promise((resolve) => refreshes.push(resolve)));
+    for (const visit of [1, 2]) {
+      await act(async () => ui.overlays.openSettings("usage"));
+      await settle();
+      await act(async () =>
+        document.querySelector<HTMLButtonElement>('[aria-label="Close user settings"]')!.click(),
+      );
+      await settle();
+      expect(settings()).toBeNull();
+      expect(refreshes).toHaveLength(visit);
+    }
+    await act(async () => document.querySelector<HTMLElement>("[data-testid=open-voice]")!.click());
+    await settle();
+    expect(settings()).toBeNull();
+  });
+
+  it("opens the voice once the latest answer says that it can, not on an older one", async () => {
+    await answer(0, true);
+    expect(server.openVoice).not.toHaveBeenCalled();
+    await answer(1, true);
+    expect(server.openVoice).toHaveBeenCalledOnce();
+    expect(settings()).toBeNull();
+  });
+
+  it("opens Settings when no service is connected after all", async () => {
+    await answer(1, false);
+    await settle();
+    expect(settings()).not.toBeNull();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing once Settings cover the conversation again", async () => {
     await act(async () => ui.overlays.openSettings("usage"));
     await settle();
-    await closeSettings("Close user settings");
+    await answer(1, true);
     await settle();
-    expect(document.querySelector("[data-testid=user-settings]")).toBeNull();
-    expect(refreshes).toHaveLength(visit);
-  }
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
 
-  await act(async () => refreshes[0]?.({ ready: true, configured: true, live: true }));
-  await pressVoice();
-  await settle();
-  expect(server.openVoice).not.toHaveBeenCalled();
-  await closeSettings("Close voice settings");
-  await act(async () => refreshes.at(-1)?.({ ready: true, configured: true, live: true }));
-  await pressVoice();
-  expect(server.openVoice).toHaveBeenCalledOnce();
+  it("opens nothing while the person is in another window", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    await answer(1, true);
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing once the person went to another bot", async () => {
+    await go("/app/B");
+    await answer(1, true);
+    await go("/app/A");
+    expect(server.openVoice).not.toHaveBeenCalled();
+    expect(settings()).toBeNull();
+  });
 });
 
 it("leaves why the voice stopped out of the preview, since it may be open again by then", async () => {

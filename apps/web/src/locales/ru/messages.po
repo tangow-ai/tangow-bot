@@ -2330,7 +2330,7 @@ msgstr "Скачивание…"
 msgid "Draft skill"
 msgstr "Черновик навыка"
 
-#: src/pages/shell/shell-main.tsx:210
+#: src/pages/shell/shell-main.tsx:221
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2764,7 +2764,7 @@ msgstr "Изображение {n} из {total}, от {sender}"
 msgid "Image, from {sender}"
 msgstr "Изображение, от {sender}"
 
-#: src/pages/shell/shell-main.tsx:213
+#: src/pages/shell/shell-main.tsx:224
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3441,7 +3441,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "Лимит исчерпан"
 
-#: src/pages/shell/shell-main.tsx:235
+#: src/pages/shell/shell-main.tsx:246
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -4688,7 +4688,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Научить задачу"
 
-#: src/pages/shell/shell-main.tsx:331
+#: src/pages/shell/shell-main.tsx:342
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Обучение в процессе. Прекратите обучение, прежде чем отправлять новое сообщение."
 
@@ -5215,6 +5215,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:301
+#: src/pages/shell/shell-main.tsx:312
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Ваш голос и ответы {name} проходят через {company}."

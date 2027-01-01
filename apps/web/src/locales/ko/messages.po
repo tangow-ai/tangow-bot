@@ -2330,7 +2330,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "작업 기술 초안"
 
-#: src/pages/shell/shell-main.tsx:210
+#: src/pages/shell/shell-main.tsx:221
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2764,7 +2764,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender}의 이미지"
 
-#: src/pages/shell/shell-main.tsx:213
+#: src/pages/shell/shell-main.tsx:224
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3441,7 +3441,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "사용 한도 소진"
 
-#: src/pages/shell/shell-main.tsx:235
+#: src/pages/shell/shell-main.tsx:246
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -4688,7 +4688,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "작업 가르치기"
 
-#: src/pages/shell/shell-main.tsx:331
+#: src/pages/shell/shell-main.tsx:342
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼저 가르치기를 종료하세요."
 
@@ -5215,6 +5215,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:301
+#: src/pages/shell/shell-main.tsx:312
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "내 음성과 {name}의 답변은 {company}을(를) 거쳐 전달돼요."
