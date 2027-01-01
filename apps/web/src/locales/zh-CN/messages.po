@@ -2582,8 +2582,8 @@ msgstr "{when}失败"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "发送消息失败"
+msgid "Argh, your message didn't send"
+msgstr "哎呀，这条消息没发出去"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
@@ -5128,3 +5128,9 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
+#: src/pages/shell/use-thread-send.ts:262
+#: src/pages/shell/use-thread-send.ts:264
+#~ msgid "Failed to send message"
+#~ msgstr "发送消息失败"

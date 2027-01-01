@@ -978,6 +978,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Not an email address": "Это не адрес электронной почты",
   "A new key is on its way.": "Новый ключ уже в пути.",
   "Couldn't reach the server.": "Не удалось связаться с сервером.",
+  "Oh no, can't reach the server": "Ну вот, нет связи с сервером",
+  Details: "Подробности",
   "Wrong email or password.": "Неверная почта или пароль.",
   "This email already has an account.": "Для этого адреса уже есть аккаунт.",
   "Sign-ups are closed on this server.": "Регистрация на этом сервере закрыта.",

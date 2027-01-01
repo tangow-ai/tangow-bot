@@ -2582,8 +2582,8 @@ msgstr "Échec {when}"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "Impossible d'envoyer le message"
+msgid "Argh, your message didn't send"
+msgstr "Mince, votre message n'est pas parti"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
@@ -5128,3 +5128,9 @@ msgstr "À toi"
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
+
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
+#: src/pages/shell/use-thread-send.ts:262
+#: src/pages/shell/use-thread-send.ts:264
+#~ msgid "Failed to send message"
+#~ msgstr "Impossible d'envoyer le message"
