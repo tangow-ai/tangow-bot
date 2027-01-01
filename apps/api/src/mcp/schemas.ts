@@ -35,6 +35,9 @@ const crons = z
   .max(20);
 const timezone = z.string().min(1);
 
+const routineNotify =
+  "True forces a notification for runs with something to report. False leaves normal delivery in place. Routine cards stay silent and other runs follow the bot's settings.";
+
 const botName = z.string().trim().min(1).max(BOT_NAME_MAX_LENGTH);
 const botTitle = z.string().trim().max(BOT_TITLE_MAX_LENGTH);
 const botDescription = z.string().trim().max(BOT_DESCRIPTION_MAX_LENGTH);
@@ -96,13 +99,13 @@ export const TOOLS = {
   },
   list_bots: {
     description:
-      "List the bots of this space, with their id and full instructions. Call it before creating a bot, to avoid a duplicate, and before update_bot.",
+      "List the bots of this space, with their id and, for bots the person owns, full instructions. Call it before creating a bot, to avoid a duplicate, and before update_bot.",
     annotations: read,
     input: z.strictObject({}),
   },
   create_bot: {
     description:
-      "Create a bot in this space. It starts nothing: the bot works when someone writes to it or when one of its routines runs. To change a bot that exists, use update_bot.",
+      "Read get_team_design_guide first unless the create-bot skill is loaded. Create a bot in this space. It starts nothing: the bot works when someone writes to it or when one of its routines runs. To change a bot that exists, use update_bot.",
     annotations: create,
     input: z.strictObject({
       name: botName.describe("Name shown in the app, at most 80 characters."),
@@ -114,10 +117,10 @@ export const TOOLS = {
       description: botDescription
         .optional()
         .describe(
-          "One or two sentences on what it does, for people and for the other bots. The bot itself does not follow it: put its orders in instructions.",
+          "One or two sentences on what it does, for people and for the other bots. If instructions are empty, the bot falls back to its name, title and description.",
         ),
       instructions: botInstructions.describe(
-        "What the bot follows in every conversation: its job, method, tone, limits, and when to ask the person. Write to the bot, as You.",
+        "Durable rules specific to this bot, as described in the create-bot guide. Omit personal background.",
       ),
       spawnKey: z
         .string()
@@ -141,7 +144,7 @@ export const TOOLS = {
       description: botDescription
         .optional()
         .describe(
-          "New text on what it does, for people and other bots. The bot does not follow it.",
+          "New text on what it does, for people and other bots. It contributes to the bot's role only when instructions are empty.",
         ),
       instructions: botInstructions
         .optional()
@@ -198,7 +201,7 @@ export const TOOLS = {
   },
   list_routines: {
     description:
-      "List the routines of this space, or of one bot: scheduled or event-triggered work, with id, full prompt, schedules, timezone, whether active, and next and last run. Call it before update_routine.",
+      "List the routines of this space, or of one bot: scheduled or event-triggered work, with id, full prompt, schedules, timezone, whether active, and next and last run. If a routine already covers the request, leave it unchanged. notify=false means no override. The bot may still notify. Call it before update_routine.",
     annotations: read,
     input: z.strictObject({
       botId: z.string().min(1).optional().describe("Only this bot's routines. Omit for all."),
@@ -233,12 +236,7 @@ export const TOOLS = {
         .describe(
           "true: it runs from its next time. false: it is saved switched off, for the person to turn on. Use true when they asked for the work to happen.",
         ),
-      notify: z
-        .boolean()
-        .default(false)
-        .describe(
-          "true: notify the person at each run that has something to say, even when the bot's notifications are off.",
-        ),
+      notify: z.boolean().default(false).describe(routineNotify),
       webhookEnabled: z
         .boolean()
         .default(false)
@@ -271,7 +269,7 @@ export const TOOLS = {
       notify: z
         .boolean()
         .optional()
-        .describe("Notify the person at each run that has something to say."),
+        .describe(`${routineNotify} Only change when explicitly requested.`),
       webhookEnabled: z.boolean().optional().describe("Run on a webhook call."),
       githubEnabled: z.boolean().optional().describe("Run on GitHub events."),
     }),
@@ -338,7 +336,7 @@ export const TOOLS = {
   },
   get_team_design_guide: {
     description:
-      "Read how to turn what the person wants into a good bot or team: what to create, when to propose first, how to write the instructions. Call it before you create a bot or a team, or when they describe a need without saying what to create. Skip it if the create-bot skill is already loaded or they already spelled out the change.",
+      "Read how to turn what the person wants into a good bot or team: what to create, when to propose first, how to write the instructions. Call it before you create a bot or a team, or when they describe a need without saying what to create. Skip it if the create-bot skill is already loaded.",
     annotations: read,
     input: z.strictObject({}),
   },

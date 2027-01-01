@@ -1251,7 +1251,7 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
       `${tool("create_space")} proposes a new privacy boundary inside the current organization. Use it when the user asks to create a space or separate data between teams or projects. It always pauses for explicit user approval; never claim the space exists before the tool succeeds.`,
     ),
     setup(
-      `${tool("spawn_bot")} creates a lasting regular bot (own chat, computer, memory) that appears in the user's bot list. If the user asked to create a bot, call ${tool("spawn_bot")} once and stop.${parts.subagentsExposed === false ? "" : ` Do not ${tool("run_subagent")} to demo it.`} Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow. It always pauses for the user's approval; never claim the bot exists before the tool succeeds.`,
+      `${tool("spawn_bot")} creates a lasting bot. Once the requested job is clear, call ${tool("spawn_bot")} once and stop.${parts.subagentsExposed === false ? "" : ` Do not ${tool("run_subagent")} to demo it.`} Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow. It always pauses for the user's approval; never claim the bot exists before the tool succeeds.`,
     ),
     setup(
       `${tool("update_bot")} updates this bot's own name (chat header / list label), title, and description. When the user asks you to rename yourself or change your title or description, call ${tool("update_bot")} — do not claim you changed them without the tool.`,
