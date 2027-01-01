@@ -8,10 +8,10 @@ import { BotAvatar } from "@tangow/ui-web";
 import { Paperclip } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
+import { desktopBridge } from "../../lib/desktop";
 import { failureRepair } from "../../lib/failure-repair";
 import { rpc } from "../../lib/rpc";
 import { useUnchanged } from "../../lib/use-unchanged";
-import type { ProviderDetail } from "../provider-detail";
 import { Composer } from "./composer";
 import { useComposerFileDrop } from "./composer-attachments";
 import { botPageFor, threadJumpLocation } from "./layout";
@@ -33,7 +33,7 @@ import type { TranscriptWindow } from "./use-transcript-window";
 import type { Voice } from "./use-voice";
 import { useVoiceNotice } from "./use-voice-notice";
 import { useVoicePress } from "./use-voice-press";
-import type { VoiceLineCopy } from "./voice-line";
+import type { VoiceFix, VoiceLineCopy } from "./voice-line";
 
 const ATTACHMENT_MAX_MB = ATTACHMENT_MAX_BYTES / (1024 * 1024);
 
@@ -173,10 +173,14 @@ export function ShellMain({
   );
   const { dismissLine } = voice;
   const fixVoice = useCallback(
-    (connection?: ProviderDetail) => {
+    (opens: VoiceFix) => {
       dismissLine();
-      if (connection) openSettings("providers", { connection });
-      else openVoiceSettings();
+      if (opens === "microphoneSettings")
+        void desktopBridge()
+          ?.openMicrophoneSettings?.()
+          .catch(() => undefined);
+      else if (opens === "voiceSettings") openVoiceSettings();
+      else openSettings("providers", { connection: opens });
     },
     [dismissLine, openSettings, openVoiceSettings],
   );

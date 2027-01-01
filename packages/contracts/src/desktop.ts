@@ -63,6 +63,8 @@ export interface TangowDesktop {
     /** The page's height in CSS px; the window keeps its top and stays on its display. */
     resize: (height: number) => Promise<void>;
   };
+  /** Opens the microphone page of macOS System Settings. Only the macOS app has it. */
+  openMicrophoneSettings?: () => Promise<void>;
   window: {
     close: () => Promise<void>;
     minimize: () => Promise<void>;

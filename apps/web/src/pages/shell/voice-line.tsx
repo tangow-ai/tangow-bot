@@ -2,12 +2,13 @@ import type { ProviderDetail } from "../provider-detail";
 import { FailureButton, FailureRow } from "./run-failure-line";
 import { SystemLine } from "./thread-row";
 
+export type VoiceFix = ProviderDetail | "voiceSettings" | "microphoneSettings";
+
 export type VoiceLineCopy = {
   sentence: string;
   /** The voice could not open, rather than stopped by itself. */
   failed?: boolean;
-  /** Opens `connection` in Settings, else the choice of the voice mode service. */
-  fix?: { label: string; connection?: ProviderDetail };
+  fix?: { label: string; opens: VoiceFix };
 };
 
 /** Why the voice ended. The shell announces it, so the line itself stays silent. */
@@ -16,7 +17,7 @@ export function VoiceLine({
   onFix,
 }: {
   line: VoiceLineCopy;
-  onFix?: (connection?: ProviderDetail) => void;
+  onFix?: (opens: VoiceFix) => void;
 }) {
   const shared = {
     "data-voice-state": true,
@@ -26,9 +27,7 @@ export function VoiceLine({
   if (!failed) return <SystemLine {...shared}>{sentence}</SystemLine>;
   return (
     <FailureRow {...shared} sentence={sentence}>
-      {fix ? (
-        <FailureButton onClick={() => onFix?.(fix.connection)}>{fix.label}</FailureButton>
-      ) : null}
+      {fix ? <FailureButton onClick={() => onFix?.(fix.opens)}>{fix.label}</FailureButton> : null}
     </FailureRow>
   );
 }

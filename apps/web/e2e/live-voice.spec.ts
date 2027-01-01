@@ -1657,6 +1657,17 @@ async function nameService(page: Page, name: string) {
   });
 }
 
+async function standInDesktop(page: Page, platform?: "macOS") {
+  const calls = await page.evaluateHandle((mac) => {
+    const received: unknown[][] = [];
+    const openMicrophoneSettings = async (...args: unknown[]) => void received.push(args);
+    const bridge = { window: {}, ...(mac ? { openMicrophoneSettings } : {}) };
+    Object.assign(window, { tangowDesktop: bridge });
+    return received;
+  }, platform === "macOS");
+  return () => calls.jsonValue();
+}
+
 async function failNextVoice(
   page: Page,
   how: LiveVoiceCause | "NotAllowedError" | "NotFoundError",
@@ -1784,12 +1795,22 @@ test("the conversation says why the voice did not open, and leads to what repair
       "Argh, allow the microphone in your browser",
     ],
     [
+      "blocked-older-app",
+      "NotAllowedError",
+      "Dan",
+      "ChatGPT",
+      "Mince, le micro est bloqué pour Tangow",
+      "Argh, the microphone is blocked for Tangow",
+    ],
+    [
       "blocked-mac",
       "NotAllowedError",
       "Dan",
       "ChatGPT",
       "Mince, le micro est bloqué pour Tangow",
       "Argh, the microphone is blocked for Tangow",
+      "Ouvrir les réglages du Mac",
+      "Open Mac settings",
     ],
     [
       "no-microphone",
@@ -1811,8 +1832,8 @@ test("the conversation says why the voice did not open, and leads to what repair
       const restore = await showThread(page, spokenThread(botId, locale));
       await expect(disc).toBeVisible();
       await expect(line).toHaveCount(0);
-      if (shot === "blocked-mac")
-        await page.evaluate(() => Object.assign(window, { tangowDesktop: { window: {} } }));
+      if (shot === "blocked-older-app") await standInDesktop(page);
+      if (shot === "blocked-mac") await standInDesktop(page, "macOS");
       await failNextVoice(page, how);
       await disc.click();
       await expect(line.locator("p")).toHaveText(text);
@@ -1829,6 +1850,17 @@ test("the conversation says why the voice did not open, and leads to what repair
       await restore();
     }
   }
+
+  await page.setViewportSize(desktop);
+  await page.goto(`/app/${botId}`);
+  const macSettings = await standInDesktop(page, "macOS");
+  await failNextVoice(page, "NotAllowedError");
+  await disc.click();
+  await line.getByRole("button", { name: "Open Mac settings" }).click();
+  await expect(line).toHaveCount(0);
+  await expect(announced).toHaveCount(0);
+  await expect(disc).toBeVisible();
+  expect(await macSettings()).toEqual([[]]);
 
   await nameService(page, "ChatGPT");
   for (const size of [desktop, phone]) {

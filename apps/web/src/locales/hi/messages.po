@@ -405,7 +405,7 @@ msgid "{what} · paused"
 msgstr "{what} · रोका गया"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:497
+#: src/pages/shell/transcript.tsx:496
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} काम कर रहा है"
 
@@ -784,7 +784,7 @@ msgstr "आर्काइव किया गया। चैट, मेमो�
 msgid "Archiving…"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:42
+#: src/pages/shell/use-voice-line.ts:46
 msgid "Argh, {name} is no longer connected"
 msgstr ""
 
@@ -792,7 +792,7 @@ msgstr ""
 msgid "Argh, allow the microphone in your browser"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:34
+#: src/pages/shell/use-voice-line.ts:38
 msgid "Argh, no microphone found"
 msgstr ""
 
@@ -804,11 +804,11 @@ msgstr ""
 msgid "Argh, this model has no usage left"
 msgstr "अरे, मॉडल की लिमिट खत्म हो गई"
 
-#: src/pages/shell/use-voice-line.ts:51
+#: src/pages/shell/use-voice-line.ts:55
 msgid "Argh, voice couldn't start"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:47
+#: src/pages/shell/use-voice-line.ts:51
 msgid "Argh, you've hit your {name} voice limit"
 msgstr ""
 
@@ -1052,7 +1052,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "बॉट डिफ़ॉल्ट रूप से बिना पूछे कार्रवाई करते हैं। अपवाद तभी जोड़ें जब आप किसी प्रकार की कार्रवाई की पहले समीक्षा करना चाहते हों।"
 
-#: src/pages/shell/transcript.tsx:498
+#: src/pages/shell/transcript.tsx:497
 msgid "Bots are working"
 msgstr "बॉट काम कर रहे हैं"
 
@@ -1155,7 +1155,7 @@ msgstr "पासवर्ड बदलें"
 msgid "Change photo"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:48
+#: src/pages/shell/use-voice-line.ts:52
 msgid "Change service"
 msgstr ""
 
@@ -2400,7 +2400,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "ड्राफ़्ट स्किल"
 
-#: src/pages/shell/shell-main.tsx:238
+#: src/pages/shell/shell-main.tsx:242
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2839,7 +2839,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender} की इमेज"
 
-#: src/pages/shell/shell-main.tsx:241
+#: src/pages/shell/shell-main.tsx:245
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3040,7 +3040,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:543
+#: src/pages/shell/transcript.tsx:542
 msgid "Load earlier messages"
 msgstr "पुराने संदेश लोड करें"
 
@@ -3069,7 +3069,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:543
+#: src/pages/shell/transcript.tsx:542
 msgid "Loading…"
 msgstr "लोड हो रहा है…"
 
@@ -3529,7 +3529,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "लिमिट खत्म"
 
-#: src/pages/shell/shell-main.tsx:263
+#: src/pages/shell/shell-main.tsx:267
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3667,6 +3667,10 @@ msgstr "पूरी विंडो में खोलें"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:265
 msgid "Open in Tangow"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:33
+msgid "Open Mac settings"
 msgstr ""
 
 #: src/pages/shell/your-turn.tsx:276
@@ -3904,7 +3908,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:217
-#: src/pages/shell/use-voice-line.ts:43
+#: src/pages/shell/use-voice-line.ts:47
 #: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "फिर से कनेक्ट करें"
@@ -4786,7 +4790,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "कोई कार्य सिखाएं"
 
-#: src/pages/shell/shell-main.tsx:360
+#: src/pages/shell/shell-main.tsx:364
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "सिखाना जारी है। नया संदेश भेजने से पहले सिखाना रोकें।"
 
@@ -5315,6 +5319,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:329
+#: src/pages/shell/shell-main.tsx:333
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "आपकी आवाज़ और {name} के जवाब {company} से होकर जाते हैं।"

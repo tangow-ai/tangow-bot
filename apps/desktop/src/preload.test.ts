@@ -167,6 +167,17 @@ describe("macOS shortcut bridge", () => {
   });
 });
 
+describe("macOS microphone settings bridge", () => {
+  it("sends nothing the page passes", async () => {
+    const { invoke, exposeInMainWorld } = runPreload("preload.cjs", {}, "darwin");
+    const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
+    const open = bridge.openMicrophoneSettings as (...args: unknown[]) => Promise<void>;
+
+    await open("https://attacker.example.com", { url: "file:///etc/hosts" });
+    expect(invoke.mock.calls).toEqual([["desktop.microphoneSettings.open"]]);
+  });
+});
+
 describe("setup preload bridge", () => {
   it("exposes only the first-run setup operations", async () => {
     const { invoke, exposeInMainWorld } = runPreload("setup-preload.cjs");

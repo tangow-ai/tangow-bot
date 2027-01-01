@@ -405,7 +405,7 @@ msgid "{what} · paused"
 msgstr "{what} · duraklatıldı"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:497
+#: src/pages/shell/transcript.tsx:496
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} çalışıyor"
 
@@ -784,7 +784,7 @@ msgstr "Arşivlendi. Sohbet, hafıza ve dosyalar korundu."
 msgid "Archiving…"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:42
+#: src/pages/shell/use-voice-line.ts:46
 msgid "Argh, {name} is no longer connected"
 msgstr ""
 
@@ -792,7 +792,7 @@ msgstr ""
 msgid "Argh, allow the microphone in your browser"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:34
+#: src/pages/shell/use-voice-line.ts:38
 msgid "Argh, no microphone found"
 msgstr ""
 
@@ -804,11 +804,11 @@ msgstr ""
 msgid "Argh, this model has no usage left"
 msgstr "Tüh, bu model için kullanım hakkın bitti"
 
-#: src/pages/shell/use-voice-line.ts:51
+#: src/pages/shell/use-voice-line.ts:55
 msgid "Argh, voice couldn't start"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:47
+#: src/pages/shell/use-voice-line.ts:51
 msgid "Argh, you've hit your {name} voice limit"
 msgstr ""
 
@@ -1052,7 +1052,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Botlar varsayılan olarak sormadan hareket eder. Yalnızca belirli bir işlem türünü önce incelemek istediğinde istisna ekle."
 
-#: src/pages/shell/transcript.tsx:498
+#: src/pages/shell/transcript.tsx:497
 msgid "Bots are working"
 msgstr "Botlar çalışıyor"
 
@@ -1155,7 +1155,7 @@ msgstr "Parolayı değiştir"
 msgid "Change photo"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:48
+#: src/pages/shell/use-voice-line.ts:52
 msgid "Change service"
 msgstr ""
 
@@ -2400,7 +2400,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Taslak beceri"
 
-#: src/pages/shell/shell-main.tsx:238
+#: src/pages/shell/shell-main.tsx:242
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2839,7 +2839,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender} tarafından gönderilen görsel"
 
-#: src/pages/shell/shell-main.tsx:241
+#: src/pages/shell/shell-main.tsx:245
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3040,7 +3040,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:543
+#: src/pages/shell/transcript.tsx:542
 msgid "Load earlier messages"
 msgstr "Önceki mesajları yükle"
 
@@ -3069,7 +3069,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:543
+#: src/pages/shell/transcript.tsx:542
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
@@ -3529,7 +3529,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "Kullanım hakkı bitti"
 
-#: src/pages/shell/shell-main.tsx:263
+#: src/pages/shell/shell-main.tsx:267
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3667,6 +3667,10 @@ msgstr "Tam pencerede aç"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:265
 msgid "Open in Tangow"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:33
+msgid "Open Mac settings"
 msgstr ""
 
 #: src/pages/shell/your-turn.tsx:276
@@ -3904,7 +3908,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:217
-#: src/pages/shell/use-voice-line.ts:43
+#: src/pages/shell/use-voice-line.ts:47
 #: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
@@ -4786,7 +4790,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Görev öğret"
 
-#: src/pages/shell/shell-main.tsx:360
+#: src/pages/shell/shell-main.tsx:364
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Öğretme sürüyor. Yeni mesaj göndermeden önce öğretmeyi durdur."
 
@@ -5315,6 +5319,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:329
+#: src/pages/shell/shell-main.tsx:333
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Sesiniz ve {name} yanıtları {company} üzerinden geçer."
