@@ -182,7 +182,7 @@ export function toVoiceCredential(row: {
   };
 }
 
-export async function loadDefaultVoiceCredential(deps: VoiceDeps, actor: Actor) {
+async function loadDefaultVoiceCredential(deps: VoiceDeps, actor: Actor) {
   return loadVoiceCredential(deps, actor);
 }
 

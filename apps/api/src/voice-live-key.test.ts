@@ -51,6 +51,7 @@ async function setup() {
     });
   }
   return {
+    prisma,
     voice,
     connect,
     signIn,
@@ -102,6 +103,7 @@ it("lists and picks the voices of a key connected in another space", async () =>
   const voice = await voiceInAnotherSpace();
   expect(await voice.status()).toMatchObject({ configured: false });
   expect(await voice.voices({})).toEqual([]);
+  expect(await voice.voices({ provider: "elevenlabs" })).toEqual([]);
   const [listed] = await voice.voices({ provider: "scripted" });
   const voiceId = listed!.id;
   const picked = { provider: "scripted", voiceId };
@@ -123,8 +125,23 @@ it("never lists or picks a voice with someone else's key", async () => {
 
   await connect("scripted");
   await connectTheirs();
+  expect(await voice.voices({})).toEqual(voices);
+  expect(await voice.voices({ provider: "scripted" })).toEqual(voices);
   const elsewhere = await voiceInAnotherSpace();
   expect(await elsewhere.voices({ provider: "scripted" })).toEqual(voices);
+});
+
+it("never opens a stored secret that belongs to someone else", async () => {
+  const { prisma, voice, connect, strangerVoice } = await setup();
+  const scripted = { provider: "scripted" };
+  const theirs = await strangerVoice();
+  await theirs.connect({ ...scripted, apiKey: "their-key" });
+  const { id: secretId } = await prisma.secret.findFirstOrThrow();
+  await connect("scripted");
+  expect(await voice.voices(scripted)).toHaveLength(1);
+  await prisma.userVoiceCredential.updateMany({ where: scripted, data: { secretId } });
+  expect(await voice.voices(scripted)).toEqual([]);
+  expect(await theirs.voices(scripted)).toHaveLength(1);
 });
 
 const chatgpt = { provider: "openai", subscription: "openai-codex" };
