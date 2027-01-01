@@ -20,6 +20,7 @@ How to write an entry:
 #### Added
 
 - **You can let an [external agent](docs/agent-access.md) talk to your primary bot.** Reconnect the agent and turn on “Talk to your primary bot” to let it send messages, wait for replies and stop work it started. On web, desktop and mobile, the agent’s name appears under its messages and you can expand long requests.
+- **On iPhone and Android, the tab bar shows where you have unread messages.** A dot on your primary bot marks its direct chat, and a dot on Home covers other chats across all spaces. Muted chats stay quiet, and conversations already in Your turn get just that one dot.
 
 #### Changed
 

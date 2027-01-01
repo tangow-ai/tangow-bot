@@ -1,4 +1,18 @@
 import type { YourTurnItem } from "@tangow/core";
+import { captureApiRequestContext, rpc } from "./api";
+import type { CardEdits } from "./draft-edit";
+
+export async function answerYourTurn(item: YourTurnItem, answer: string, edits?: CardEdits) {
+  const requestContext = await captureApiRequestContext(item.spaceId);
+  const target = item.groupId ? { groupId: item.groupId } : { botId: item.botId };
+  // Read before resuming the bot: its next message must stay unread, even if it replies at once.
+  await rpc("threads/markRead", target, { requestContext });
+  await rpc(
+    "threads/answer",
+    { ...target, runId: item.runId, messageId: item.entryId, answer, ...(edits ? { edits } : {}) },
+    { requestContext },
+  );
+}
 
 export type Phase = "answered" | "folding" | "gone";
 export type Answered = { item: YourTurnItem; phase: Phase };

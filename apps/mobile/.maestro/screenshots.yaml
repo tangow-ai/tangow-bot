@@ -104,7 +104,7 @@ tags:
 - extendedWaitUntil:
     notVisible: "Bold and graphic.*"
     timeout: 10000
-- tapOn: "Home"
+- tapOn: "Home(, unread)?"
 
 # With the server gone, what is loaded stays under one line, which leaves once it answers again.
 - evalScript: ${output.api = http.get(TANGOW_API_CONTROL_URL + "/down")}
@@ -129,7 +129,7 @@ tags:
 - takeScreenshot: "04e-unreachable-your-turn"
 - tapOn: "Library"
 - assertVisible: "Oh no, can't reach the server"
-- tapOn: "Home"
+- tapOn: "Home(, unread)?"
 - evalScript: ${output.api = http.get(TANGOW_API_CONTROL_URL + "/up")}
 - assertTrue: ${output.api.ok}
 - extendedWaitUntil:
@@ -143,7 +143,7 @@ tags:
     visible: "launch-checklist.html.*"
     timeout: 10000
 - takeScreenshot: "04c-library"
-- tapOn: "Home"
+- tapOn: "Home(, unread)?"
 
 - tapOn: "Search"
 - inputText: "fixture"

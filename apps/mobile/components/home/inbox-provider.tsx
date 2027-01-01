@@ -20,6 +20,7 @@ import type {
   MobileSpaceNavigation,
 } from "../../lib/api";
 import {
+  captureApiRequestContext,
   fetchProfileImage,
   groupFromServer,
   loadSessionToken,
@@ -38,6 +39,7 @@ import {
   retryInboxSpaceFallback,
   selectInboxSpace,
   unreadConversationCount,
+  unreadTabDots,
 } from "../../lib/inbox-spaces";
 import { syncAppBadge } from "../../lib/live-notifications";
 import { followOnboarding } from "../../lib/primary-onboarding";
@@ -71,9 +73,16 @@ function placeIn<T extends { id: string; sectionId?: string | null }>(
   );
 }
 
+function withBotOwners(known: ReadonlyMap<string, boolean>, bots: MobileBot[]) {
+  const next = new Map(known);
+  for (const bot of bots) next.set(bot.id, bot.isOwner);
+  return next;
+}
+
 function useInboxState() {
   const { t } = useI18n();
   const router = useRouter();
+  const [owners, setOwners] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [groups, setGroups] = useState<MobileGroup[]>([]);
   const [botSections, setBotSections] = useState<MobileBotSection[]>([]);
@@ -115,6 +124,7 @@ function useInboxState() {
       setUnreachable(null);
       currentSpaceId.current = navigation.current.id;
       setBots(navigation.current.bots);
+      setOwners((known) => withBotOwners(known, navigation.current.bots));
       setBotSections(navigation.current.botSections);
       setGroups(navigation.current.groups.map(groupFromServer));
       setSpaces(navigation.spaces);
@@ -281,12 +291,26 @@ function useInboxState() {
 
   const pending = useMemo(() => yourTurnItems(spaces), [spaces]);
 
+  // Compact rosters omit ownership. Only fetch a full roster when an unread bot could be
+  // either silenced or shared with us. Remember ownership across space switches.
+  useEffect(() => {
+    for (const space of spaces) {
+      if (!space.bots.some((bot) => bot.unread && !bot.notifyOnFinish && !owners.has(bot.id)))
+        continue;
+      void captureApiRequestContext(space.id)
+        .then((requestContext) => rpc<MobileBot[]>("bots/list", {}, { requestContext }))
+        .then((roster) => setOwners((known) => withBotOwners(known, roster)))
+        .catch(() => undefined);
+    }
+  }, [spaces]);
+
   return {
     bots,
     groups,
     botSections,
     spaces,
     pending,
+    unread: unreadTabDots(spaces, pending, me?.primaryBotId, owners),
     primaryBot: primaryInboxBot(spaces, me?.primaryBotId),
     me,
     error,
