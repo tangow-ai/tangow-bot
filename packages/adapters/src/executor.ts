@@ -7794,6 +7794,7 @@ export async function runNotificationsEnabled(
       thread: {
         select: {
           groupId: true,
+          liveVoiceUntil: true,
           group: {
             select: { people: { where: { userId: run.userId }, select: { muted: true } } },
           },
@@ -7801,6 +7802,10 @@ export async function runNotificationsEnabled(
       },
     },
   });
+  // The person is talking with this bot. A routine they subscribed to still pages: the voice
+  // does not speak it.
+  const liveUntil = source?.thread.liveVoiceUntil;
+  if (!opts?.forceEnabled && liveUntil && liveUntil > new Date()) return false;
   // A group its person silenced stays quiet, even for a routine they subscribed to.
   return notificationsEnabled({
     groupId: source?.thread.groupId ?? null,

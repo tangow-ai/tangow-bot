@@ -518,6 +518,7 @@ describe("run notification preference", () => {
         thread: {
           select: {
             groupId: true,
+            liveVoiceUntil: true,
             group: { select: { people: { where: { userId: "user-1" }, select: { muted: true } } } },
           },
         },
@@ -554,6 +555,31 @@ describe("run notification preference", () => {
         { forceEnabled: true },
       ),
     ).resolves.toBe(true);
+  });
+
+  it.each([
+    ["stays quiet while the voice is on", 30_000, false, false],
+    ["pages once the voice's date has passed", -1, false, true],
+    ["pages when no voice ever ran", null, false, true],
+    ["pages a subscribed routine during a voice", 30_000, true, true],
+  ])("%s", async (_, offset, forceEnabled, notifies) => {
+    const findFirst = vi.fn(async () => ({
+      bot: { notifyOnFinish: true },
+      thread: {
+        groupId: null,
+        group: null,
+        liveVoiceUntil: offset === null ? null : new Date(Date.now() + offset),
+      },
+    }));
+    const prisma = { run: { findFirst } } as unknown as PrismaClient;
+
+    await expect(
+      runNotificationsEnabled(
+        prisma,
+        { botId: "bot-1", threadId: "thread-1", spaceId: "workspace-1", userId: "user-1" },
+        { forceEnabled },
+      ),
+    ).resolves.toBe(notifies);
   });
 
   it("keeps a group its person silenced quiet, even for a routine they subscribed to", async () => {

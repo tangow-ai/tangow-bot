@@ -43,7 +43,18 @@ function quiet(isWorking = () => false) {
   return () => ({ isWorking, accept: async () => {} });
 }
 
-function fixture() {
+function fixture(database?: typeof db.prisma) {
+  const marks: (Date | null)[] = [];
+  // The write stays in memory: on a fake clock the database pool's own timers would run with it.
+  const thread = {
+    updateMany: async ({ data }: { data: { liveVoiceUntil: Date | null } }) =>
+      marks.push(data.liveVoiceUntil),
+  };
+  const prisma =
+    database ??
+    new Proxy(db.prisma, {
+      get: (target, key) => (key === "thread" ? thread : Reflect.get(target, key)),
+    });
   let push: (event: LiveVoiceEvent) => void;
   const provider = new ScriptedVoiceProvider((emit) => {
     push = emit;
@@ -60,13 +71,13 @@ function fixture() {
     vi.spyOn(session, "close");
     return session;
   });
-  const sessions = createLiveVoiceSessions(db.prisma, open);
+  const sessions = createLiveVoiceSessions(prisma, open);
   const controller = new AbortController();
   const start = async (isWorking = () => false) =>
     (
       await sessions.start(actor, { botId, sdpOffer }, controller.signal, quiet(isWorking), voice)
     ).getReader();
-  return { sessions, start, controller, open, push: (event: LiveVoiceEvent) => push(event) };
+  return { sessions, start, controller, open, marks, push: (event: LiveVoiceEvent) => push(event) };
 }
 
 it("refuses missing, non-audio and mixed media before opening", async () => {
@@ -313,4 +324,46 @@ it("logs an opening that times out, but not one the person leaves", async () => 
   controller.abort();
   await vi.advanceTimersByTimeAsync(LIVE_VOICE_SIGNAL_TIMEOUT_MS);
   expect(logs.events).toHaveLength(1);
+});
+
+it("saves the live date on the thread, and clears it when the voice ends", async () => {
+  const saved = async () =>
+    (await db.prisma.thread.findUniqueOrThrow({ where: { botId } })).liveVoiceUntil;
+  const { start, sessions } = fixture(db.prisma);
+  const reader = await start();
+  await reader.read();
+  await vi.waitFor(async () => expect((await saved())?.getTime()).toBeGreaterThan(Date.now()));
+  await sessions.shutdown();
+  expect(await saved()).toBeNull();
+});
+
+it("renews the live date at each heartbeat", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], now: 0 });
+  const { start, marks } = fixture();
+  const reader = await start();
+  await reader.read();
+  vi.setSystemTime(60_000);
+  await vi.advanceTimersByTimeAsync(LIVE_VOICE_HEARTBEAT_MS);
+  expect(marks.map((mark) => mark?.getTime())).toEqual([
+    LIVE_VOICE_SIGNAL_TIMEOUT_MS,
+    60_000 + LIVE_VOICE_HEARTBEAT_MS + LIVE_VOICE_SIGNAL_TIMEOUT_MS,
+  ]);
+  await reader.cancel();
+});
+
+it.each(["abort", "cancel", "provider"])("clears the live date on %s", async (action) => {
+  const { start, controller, marks, push } = fixture();
+  const reader = await start();
+  await reader.read();
+  if (action === "abort") controller.abort();
+  if (action === "cancel") await reader.cancel();
+  if (action === "provider") push({ type: "ended", reason: "unavailable" });
+  await vi.waitFor(() => expect(marks.at(-1)).toBeNull());
+});
+
+it("never marks the thread live when the voice cannot open", async () => {
+  const { start, open, marks } = fixture();
+  open.mockRejectedValueOnce(new LiveVoiceError(503));
+  await (await start()).read();
+  expect(marks.filter(Boolean)).toEqual([]);
 });
