@@ -71,6 +71,13 @@ it("stays closed, its cross out of a held key's reach, until a first voice is on
   expect(document.activeElement).toBe(document.body);
   await render(<VoiceControls voice={voice} />);
   expect(document.activeElement).toBe(mute());
+  const held = new KeyboardEvent("keydown", {
+    key: "Enter",
+    repeat: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  expect(mute()!.dispatchEvent(held), "a held key never mutes").toBe(false);
 
   await render(<VoiceControls voice={{ ...voice, phase: "opening", resumed: true }} />);
   expect(mute()).not.toBeNull();
