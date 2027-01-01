@@ -6,12 +6,14 @@ import { BotAvatar } from "@tangow/ui-web";
 import { ChevronRight, Inbox } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import type { AskBlock, CardEdits } from "../../components/AskCard";
+import type { CardEdits } from "../../components/AskCard";
 import { AskCard } from "../../components/AskCard";
+import { AskSettled } from "../../components/ask/AskSettled";
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { threadJumpLocation } from "./layout";
+import { ReplyCard } from "./your-turn-reply";
 
 /** Your turn rides on the history entry, so Back returns to it and any other navigation leaves. */
 export type YourTurnState = { yourTurn: true; peek?: string };
@@ -65,7 +67,12 @@ const RECEIPT_MS = 600;
 // The fold's own transition, plus a frame of slack before the item is dropped.
 const FOLD_MS = motion.arrive + 60;
 
-type Leaving = { item: YourTurnItem; card: AskBlock; folding: boolean };
+/** As answered here: a card holds its answer, a question comes with the reply sent. */
+type Leaving = { item: YourTurnItem; reply?: string; folding: boolean };
+type CardItem = Extract<YourTurnItem, { card: unknown }>;
+
+const targetOf = (item: YourTurnItem) =>
+  item.groupId ? { groupId: item.groupId } : { botId: item.botId };
 
 /**
  * The cards waiting on the person, answered where they are listed. An answered card keeps its
@@ -115,8 +122,8 @@ export function YourTurnFeed({
   }, []);
 
   const fold = useCallback(
-    (item: YourTurnItem, card: AskBlock) => {
-      setLeaving((current) => new Map(current).set(item.entryId, { item, card, folding: true }));
+    (item: YourTurnItem, reply?: string) => {
+      setLeaving((current) => new Map(current).set(item.entryId, { item, reply, folding: true }));
       later(FOLD_MS, () => {
         setGone((current) => new Set(current).add(item.entryId));
         setLeaving((current) => {
@@ -133,7 +140,7 @@ export function YourTurnFeed({
     const listed = new Set(items.map((item) => item.entryId));
     for (const item of shown.current) {
       if (!listed.has(item.entryId) && !leaving.has(item.entryId) && !gone.has(item.entryId)) {
-        fold(item, item.card);
+        fold(item);
       }
     }
     shown.current = items;
@@ -153,10 +160,39 @@ export function YourTurnFeed({
   ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const count = visible.filter((item) => !leaving.get(item.entryId)?.folding).length;
 
-  async function answer(item: YourTurnItem, text: string, edits?: CardEdits) {
+  function settle(item: YourTurnItem, reply?: string) {
+    setLeaving((current) => new Map(current).set(item.entryId, { item, reply, folding: false }));
+    later(RECEIPT_MS, () => fold(item, reply));
+    onAnswered();
+  }
+
+  async function sendReply(item: YourTurnItem, text: string) {
+    try {
+      await rpc.threads.send(
+        { ...targetOf(item), replyRequestId: item.entryId, text },
+        { context: { spaceId: item.spaceId } },
+      );
+    } catch (error) {
+      // It may have been answered or taken off elsewhere: refresh, and let the card say why.
+      onAnswered();
+      throw error;
+    }
+    settle(item, text);
+  }
+
+  async function remove(item: YourTurnItem) {
+    await rpc.threads.dismissQuestion(
+      { ...targetOf(item), entryId: item.entryId },
+      { context: { spaceId: item.spaceId } },
+    );
+    fold(item);
+    onAnswered();
+  }
+
+  async function answer(item: CardItem, text: string, edits?: CardEdits) {
     await rpc.threads.answer(
       {
-        ...(item.groupId ? { groupId: item.groupId } : { botId: item.botId }),
+        ...targetOf(item),
         runId: item.runId,
         messageId: item.entryId,
         answer: text,
@@ -167,12 +203,14 @@ export function YourTurnFeed({
     );
     // A question card settles itself once its answer resolves; other cards read the answer
     // from the block, and a draft shows what was sent.
-    const card: AskBlock = askFormOf(item.card)
-      ? item.card
-      : { ...withDraftEdits(item.card, edits), status: "answered", answer: text };
-    setLeaving((current) => new Map(current).set(item.entryId, { item, card, folding: false }));
-    later(RECEIPT_MS, () => fold(item, card));
-    onAnswered();
+    settle(
+      askFormOf(item.card)
+        ? item
+        : {
+            ...item,
+            card: { ...withDraftEdits(item.card, edits), status: "answered", answer: text },
+          },
+    );
   }
 
   return (
@@ -213,6 +251,7 @@ export function YourTurnFeed({
           <ul className="pt-6">
             {visible.map((item) => {
               const left = leaving.get(item.entryId);
+              const shownItem = left?.item ?? item;
               return (
                 <li
                   key={item.entryId}
@@ -230,19 +269,37 @@ export function YourTurnFeed({
                         onOpen={() => onOpen(item)}
                       />
                       <div
-                        className={`rounded-card ${
+                        className={`${"request" in item ? "rounded-bubble" : "rounded-card"} ${
                           openEntryId === item.entryId ? "ring-selected ring-foreground" : ""
                         }`}
                       >
-                        <AskCard
-                          block={left?.card ?? item.card}
-                          canAnswer={!left?.folding}
-                          viewerUserId={viewerUserId}
-                          onAnswer={(text, edits) => answer(item, text, edits)}
-                          onReconnect={onReconnect}
-                          messageId={item.entryId}
-                          botId={item.botId}
-                        />
+                        {!("request" in shownItem) ? (
+                          <AskCard
+                            block={shownItem.card}
+                            canAnswer={!left?.folding}
+                            viewerUserId={viewerUserId}
+                            onAnswer={(text, edits) => answer(shownItem, text, edits)}
+                            onReconnect={onReconnect}
+                            messageId={item.entryId}
+                            botId={item.botId}
+                          />
+                        ) : left?.reply ? (
+                          <AskSettled
+                            view={{
+                              kind: "answered",
+                              line: shownItem.request.question,
+                              bubble: { kind: "single", value: { kind: "text", text: left.reply } },
+                            }}
+                            className="animate-in fade-in duration-(--duration-arrive)"
+                          />
+                        ) : (
+                          <ReplyCard
+                            request={shownItem.request}
+                            disabled={Boolean(left)}
+                            onSend={(text) => sendReply(item, text)}
+                            onRemove={() => remove(item)}
+                          />
+                        )}
                       </div>
                     </div>
                   </div>

@@ -179,6 +179,7 @@ import {
   IsolationError,
   issueMessagingLinkCode,
   listPendingForSpaces,
+  listReplyRequests,
   listSpaceMembers,
   lockGroupForPerson,
   markHomeWidgetShown,
@@ -199,6 +200,7 @@ import {
   removeHomeWidget,
   removeSpaceMember,
   renewSpaceDeletionClaim,
+  resolveReplyRequest,
   revokeSpaceInvitation,
   SharedGroupHistoryError,
   SPACE_DELETION_CLAIM_TIMEOUT_MS,
@@ -299,6 +301,7 @@ import {
   enqueueLinkPreview,
   groupSendBots,
   OUTLIVES_STOP,
+  questionReply,
   reactToThreadMessage,
   readSessionEntries,
   resolveThreadTarget,
@@ -2217,6 +2220,18 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
         }
         await wakeAnsweredRun(deps, input.runId);
+        return { ok: true as const };
+      }),
+      dismissQuestion: authed.threads.dismissQuestion.handler(async ({ context, input }) => {
+        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        await deps.prisma.$transaction((tx) =>
+          resolveReplyRequest(
+            tx,
+            input.entryId,
+            { threadId: target.threadId, userId: context.actor.userId },
+            "dismissed",
+          ),
+        );
         return { ok: true as const };
       }),
       markRead: authed.threads.markRead.handler(async ({ context, input }) => {
@@ -5492,6 +5507,7 @@ async function spaceNavigationDto(
     contentBots,
     contentGroups,
     pending,
+    replyRequests,
   ] = await Promise.all([
     repos.listBots(actor),
     groupRepos.listGroups(actor),
@@ -5513,6 +5529,7 @@ async function spaceNavigationDto(
       distinct: ["spaceId"],
     }),
     listPendingForSpaces(deps.prisma, actor.userId, spaceIds),
+    listReplyRequests(deps.prisma, actor.userId, spaceIds),
   ]);
   const spacesWithContent = new Set([
     ...contentBots.map((row) => row.spaceId),
@@ -5591,6 +5608,7 @@ async function spaceNavigationDto(
           hidden: membership.directMessagesHidden,
         },
         pending: pending.get(membership.spaceId) ?? [],
+        replyRequests: replyRequests.get(membership.spaceId),
       };
     }),
   };
