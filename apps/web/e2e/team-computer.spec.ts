@@ -25,9 +25,17 @@ test("Team Computer gives bots a home folder plus shared space while Private sta
   await completeOnboarding(page);
   const chiefId = activeBotId(page);
 
+  // The label only stands in while there is no screen URL, so withhold it for this check.
+  await page.route("**/rpc/computer/screenUrl", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ json: { url: null } }),
+    }),
+  );
   await openComputerPanel(page);
   await expect(page.getByText("Team Computer", { exact: true }).last()).toBeVisible();
   await captureScreenshot(page, testInfo, "41-team-computer");
+  await page.unroute("**/rpc/computer/screenUrl");
 
   const writerId = await createBot(page, "Writer", "team");
   await sendAndWait(
