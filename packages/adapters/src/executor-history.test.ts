@@ -3289,6 +3289,73 @@ describe("interactive executor sessions with durable history", () => {
     },
   );
 
+  it.each([
+    { kind: "scheduled routine", trigger: "routine", trusted: true },
+    { kind: "morning wake", trigger: "routine", internal: "morning", trusted: true },
+    { kind: "untrusted routine", trigger: "routine", untrustedPrompt: true, trusted: false },
+    { kind: "webhook", trigger: "webhook", trusted: false },
+  ])(
+    "scopes access to an unanswered question on the next run of a $kind",
+    async ({ trigger, internal, untrustedPrompt, trusted }) => {
+      const c = await conversation();
+      const { prisma, run } = c;
+      const owner = { spaceId: run.spaceId, userId: run.userId, botId: BOT, threadId: c.thread.id };
+      const routine = await prisma.routine.create({
+        data: {
+          ...owner,
+          name: "Delivery",
+          prompt: "Check delivery",
+          crons: [],
+          internal,
+          untrustedPrompt,
+        },
+      });
+      const question = "Which day should we use for the next delivery, Monday or Friday?";
+      const pending = async () =>
+        (await listReplyRequests(prisma, run.userId, [run.spaceId])).get(run.spaceId) ?? [];
+      const config = { trigger, routineId: routine.id, sourceMessageId: null };
+      await fixture({
+        database: prisma,
+        run: await prisma.run.update({ where: { id: run.id }, data: config }),
+        call: { name: "message_user", args: { message: question, your_turn: { question } } },
+      }).execute();
+      const open = await pending();
+      expect(open).toMatchObject([{ request: { question } }]);
+      const id = open[0]!.entryId;
+
+      const task = await prisma.task.create({
+        data: { ...owner, prompt: routine.prompt, status: "queued" },
+      });
+      const next = await prisma.run.create({
+        data: { ...owner, ...config, taskId: task.id, status: "queued" },
+      });
+      let search: unknown;
+      const request = await fixture({
+        database: prisma,
+        run: next,
+        runtime: async function* (request) {
+          // A caller can supply a known run or question ID even when a tool is hidden.
+          if (!trusted) {
+            search = await request.executeTool!(
+              "search_runs",
+              { runId: run.id, query: "delivery" },
+              "search",
+            );
+          }
+          await request.executeTool!("resolve_question", { id }, "close");
+          yield { type: "done", text: "NO_REPLY" };
+        },
+      }).request();
+      if (!trusted) expect(search).toMatchObject({ error: expect.any(String) });
+      expect(await pending()).toEqual(trusted ? [] : open);
+      expect(request.prompt.includes(id)).toBe(trusted);
+      expect(request.prompt.includes(question)).toBe(trusted);
+      for (const name of ["resolve_question", "search_runs"]) {
+        expect(request.tools.some((tool) => tool.name === name)).toBe(trusted);
+      }
+    },
+  );
+
   it("lets a bot close its question on the next turn without posting anything", async () => {
     const c = await conversation();
     const question = "Which address?";

@@ -231,7 +231,8 @@ export const WAKE_NO_DRAFT_REFUSAL =
 
 /**
  * Why a tool call is refused during a wake, if it is: reads run freely and wake_me_at schedules
- * the bot's own checks. It can update the home widget and prepare one draft after message_user.
+ * the bot's own checks. It can close its own questions, update the home widget and prepare
+ * one draft after message_user.
  * Nothing else may write, delegate or send.
  */
 export function wakeToolRefusal(input: {
@@ -245,6 +246,7 @@ export function wakeToolRefusal(input: {
 }): string | undefined {
   if (
     input.name === "wake_me_at" ||
+    input.name === "resolve_question" ||
     input.name === "set_home_widget" ||
     input.name === "save_home_widget"
   )

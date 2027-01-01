@@ -155,7 +155,7 @@ export function buildWakePrompt(input: WakePromptInput): string {
     fill(WAKE_PROMPTS[input.kind]),
     fill(WAKE_RULES),
     input.kind === "morning"
-      ? "One exception to the rules on cost and questions: at most one item may be something that shows over several days, even if nothing is due now. Say what you saw and ask one question. Never raise it twice. You may repeat an open item if it is due today or overdue."
+      ? "One exception to the rules on cost and questions: at most one item may be something that shows over several days, even if nothing is due now. Say what you saw and ask one question. Never raise it twice. You may remind them about a deadline due today or overdue without repeating an open question."
       : undefined,
     previous,
     activityBlock(input.activitySince, input.activity),
