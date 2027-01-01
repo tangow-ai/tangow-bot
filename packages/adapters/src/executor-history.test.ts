@@ -24,6 +24,7 @@ import {
   appendSessionEntryInTransaction,
   createThreadEvents,
   createThreadMessage,
+  listReplyRequests,
   readsWakes,
 } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
@@ -1048,7 +1049,7 @@ describe("the history a run reads from its session log", () => {
     ]);
   });
 
-  it("gives a routine run its final reply as its voice, without message_user, and a person's run message_user", async () => {
+  it("keeps routine reports in the final reply and ordinary replies in message_user", async () => {
     const offered = async (run?: Record<string, unknown>) => {
       const { instructions, tools } = await fixture(run ? { run } : {}).request();
       return { instructions, tools: tools.map((tool) => tool.name) };
@@ -1060,12 +1061,15 @@ describe("the history a run reads from its session log", () => {
     const person = await offered();
 
     for (const routine of routines) {
-      expect(routine.instructions).toContain("Your final reply is what gets seen.");
-      expect(routine.instructions).not.toContain("message_user is the only way");
-      expect(routine.tools).not.toContain("message_user");
+      expect(routine.instructions).toContain("Put your report in your final reply.");
+      expect(routine.instructions).not.toContain("ask_user");
+      expect(routine.tools).not.toContain("resolve_question");
     }
-    expect(person.instructions).toContain("message_user is the only way to reach the user.");
-    expect(person.tools).toContain("message_user");
+    for (const name of ["message_user", "ask_user"]) {
+      expect(person.tools).toContain(name);
+      expect(person.instructions).toContain(name);
+    }
+    expect(person.instructions).toContain("your_turn");
   });
 
   it("hands a group member another bot's words as a bot message, and its own as its turns", async () => {
@@ -1362,6 +1366,28 @@ describe("external messaging history", () => {
     fromAddress: "+10000000000",
     fromLabel: "Ada",
     text,
+  });
+
+  it("does not post a failure when the native channel transcript ends at message_user", async () => {
+    const source = {
+      type: "user.message",
+      payload: { source: "channel", blocks: [channelPost("channel-1", "Any news?")] },
+    };
+    const { finalized } = await fixture({
+      page: chain(0, [source]),
+      source,
+      run: { trigger: "messaging", sourceMessageId: "e-0" },
+      runtime: async function* () {
+        yield {
+          type: "transcript",
+          entries: [{ kind: "controller", turn: 0, name: "message_user" }],
+          unverifiedCalls: 0,
+        };
+        yield { type: "done" };
+      },
+    }).execute();
+    expect(finalized).toMatchObject({ outcome: "completed", blocks: [], result: "" });
+    expect(finalized).not.toHaveProperty("publicBlocks");
   });
 
   it("keeps only the latest 200 matching posts in external messaging", async () => {
@@ -2077,7 +2103,6 @@ describe("interactive executor sessions with durable history", () => {
       ]);
       expect(JSON.stringify(parent)).not.toContain("Private closing words");
       expect(request.freeTextIsPrivate).toBe(true);
-      expect(request.instructions).toContain("message_user is the only way to reach the user");
     },
   );
 
@@ -2420,7 +2445,8 @@ describe("interactive executor sessions with durable history", () => {
         expect(request.prompt).toContain("person-canary");
         expect(request.prompt).toContain("user-canary");
       }
-      expect(request.tools.map((tool) => tool.name)).not.toContain("message_user");
+      if (trigger === "bot_message")
+        expect(request.tools.map((tool) => tool.name)).not.toContain("message_user");
       expect((await c.prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe(
         "completed",
       );
@@ -3183,6 +3209,199 @@ describe("interactive executor sessions with durable history", () => {
       expect(send).toHaveBeenCalledTimes(shown ? 1 : 0);
     },
   );
+
+  it.each([
+    {
+      trigger: "routine",
+      report: "The invoice is ready.",
+      expected: "The invoice is ready.",
+    },
+    { trigger: "routine", internal: "morning", report: "NO_REPLY", expected: "" },
+    { trigger: "webhook", report: "Which address?", expected: "" },
+    {
+      trigger: "routine",
+      parentBotId: "parent-1",
+      report: "Summary",
+      expected: "Summary",
+    },
+  ])(
+    "delivers a $trigger question once, preserving the separate report $report",
+    async ({ trigger, internal, report, expected, parentBotId }) => {
+      const c = await conversation();
+      const routine = await c.prisma.routine.create({
+        data: {
+          spaceId: "space-1",
+          userId: "user-1",
+          botId: BOT,
+          threadId: c.thread.id,
+          name: "Delivery",
+          prompt: "Check",
+          crons: [],
+          notify: true,
+          internal,
+        },
+      });
+      const run = await c.prisma.run.update({
+        where: { id: c.run.id },
+        data: { trigger, routineId: routine.id, requireToolApproval: true },
+      });
+      const send = vi.fn(async (_message: unknown) => undefined);
+      const question = "Which address?";
+      const request = await fixture({
+        database: c.prisma,
+        run,
+        parentBotId,
+        notifications: { describe: () => ({}), send },
+        runtime: async function* (request) {
+          if (!internal)
+            await request.executeTool!(
+              "message_user",
+              { message: "Do not publish this report." },
+              "invalid",
+            );
+          await request.executeTool!(
+            "message_user",
+            { message: question, your_turn: { question } },
+            "ask",
+          );
+          yield { type: "text", text: report };
+          yield { type: "done", text: report };
+        },
+      }).request();
+      expect(
+        request.tools.find((tool) => tool.name === "message_user")?.inputSchema.required,
+      ).toEqual(internal ? ["message"] : ["message", "your_turn"]);
+      const parent = await c.parent();
+      expect(
+        parent
+          .filter((entry) => entry.type === "assistant.text")
+          .map((entry) => entry.payload.blocks),
+      ).toEqual([[{ kind: "text", text: question }]]);
+      expect(
+        parent
+          .filter((entry) => entry.type === "routine.finished")
+          .map((entry) => entry.payload.result),
+      ).toEqual([expected]);
+      expect(
+        (await listReplyRequests(c.prisma, run.userId, [run.spaceId])).get(run.spaceId),
+      ).toMatchObject([{ request: { question } }]);
+      expect(send.mock.calls.map(([message]) => message)).toMatchObject([
+        { body: expected || question },
+      ]);
+    },
+  );
+
+  it.each([
+    { kind: "scheduled routine", trigger: "routine", trusted: true },
+    { kind: "morning wake", trigger: "routine", internal: "morning", trusted: true },
+    { kind: "untrusted routine", trigger: "routine", untrustedPrompt: true, trusted: false },
+    { kind: "webhook", trigger: "webhook", trusted: false },
+  ])(
+    "scopes access to an unanswered question on the next run of a $kind",
+    async ({ trigger, internal, untrustedPrompt, trusted }) => {
+      const c = await conversation();
+      const { prisma, run } = c;
+      const owner = { spaceId: run.spaceId, userId: run.userId, botId: BOT, threadId: c.thread.id };
+      const routine = await prisma.routine.create({
+        data: {
+          ...owner,
+          name: "Delivery",
+          prompt: "Check delivery",
+          crons: [],
+          internal,
+          untrustedPrompt,
+        },
+      });
+      const question = "Which day should we use for the next delivery, Monday or Friday?";
+      const pending = async () =>
+        (await listReplyRequests(prisma, run.userId, [run.spaceId])).get(run.spaceId) ?? [];
+      const config = { trigger, routineId: routine.id, sourceMessageId: null };
+      await fixture({
+        database: prisma,
+        run: await prisma.run.update({ where: { id: run.id }, data: config }),
+        call: { name: "message_user", args: { message: question, your_turn: { question } } },
+      }).execute();
+      const open = await pending();
+      expect(open).toMatchObject([{ request: { question } }]);
+      const id = open[0]!.entryId;
+
+      const task = await prisma.task.create({
+        data: { ...owner, prompt: routine.prompt, status: "queued" },
+      });
+      const next = await prisma.run.create({
+        data: { ...owner, ...config, taskId: task.id, status: "queued" },
+      });
+      const request = await fixture({
+        database: prisma,
+        run: next,
+        // Exercise the server guard even if the second run already knows the ID.
+        call: { name: "resolve_question", args: { id } },
+      }).request();
+      expect(await pending()).toEqual(trusted ? [] : open);
+      expect(request.prompt.includes(id)).toBe(trusted);
+      expect(request.prompt.includes(question)).toBe(trusted);
+      const tools = request.tools.map((tool) => tool.name);
+      expect(tools.includes("resolve_question")).toBe(trusted);
+      expect(tools).toContain("search_runs");
+    },
+  );
+
+  it("lets a bot correct a missing question before posting it once and close it on the next turn", async () => {
+    const c = await conversation();
+    const question = "Which address?";
+    const ask = { message: "Delivery is Friday.", your_turn: { question } };
+    const message = `${ask.message} ${question}`;
+    let invalidContext: unknown;
+    let rejected: unknown;
+    let accepted: unknown;
+    await fixture({
+      database: c.prisma,
+      run: c.run,
+      runtime: async function* (request) {
+        invalidContext = await request.executeTool!(
+          "message_user",
+          { message, your_turn: { question, context: " " } },
+          "blank-context",
+        );
+        rejected = await request.executeTool!("message_user", ask, "missing");
+        accepted = await request.executeTool!("message_user", { ...ask, message }, "corrected");
+        yield { type: "done", text: "" };
+      },
+    }).execute();
+    expect(invalidContext).toMatchObject({ error: expect.stringContaining("your_turn.context") });
+    expect(rejected).toMatchObject({ error: expect.stringContaining("your_turn.question") });
+    const requests = async () =>
+      (await listReplyRequests(c.prisma, c.run.userId, [c.run.spaceId])).get(c.run.spaceId) ?? [];
+    const pending = await requests();
+    expect(pending).toMatchObject([{ request: ask.your_turn }]);
+    const id = pending[0]!.entryId;
+    expect(accepted).toMatchObject({ ok: true, questionId: id });
+    const sent = await createThreadEvents(c.prisma).sendUserMessage({
+      spaceId: c.run.spaceId,
+      threadId: c.thread.id,
+      botId: BOT,
+      userId: c.run.userId,
+      blocks: [{ kind: "text", text: "Office" }],
+      prompt: "Office",
+      trigger: "user",
+    });
+    const run = await c.prisma.run.findUniqueOrThrow({ where: { id: sent.runId! } });
+    const request = await fixture({
+      database: c.prisma,
+      run,
+      runtime: async function* (request) {
+        await request.executeTool!("resolve_question", { id }, "close");
+        yield { type: "done", text: "" };
+      },
+    }).request();
+    expect(request.prompt).toContain(id);
+    expect(await requests()).toEqual([]);
+    expect(
+      (await c.parent())
+        .filter((entry) => entry.type === "assistant.text")
+        .map((entry) => entry.payload.blocks),
+    ).toEqual([[{ kind: "text", text: message }]]);
+  });
 
   it("pages nobody for a sub-bot's follow-up that ends in its own session", async () => {
     const c = await conversation("follow_up");

@@ -126,6 +126,19 @@ test("at phone width Your turn opens from the list and leaves for the conversati
 
 type Json = Record<string, unknown>;
 
+/** Lists `waiting()` in the first space, on top of what the server answers. */
+async function listWaiting(page: Page, waiting: () => Json) {
+  for (const procedure of ["spaces/list", "bootstrap"]) {
+    await page.route(`**/rpc/${procedure}`, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { json: Json & { spaces?: Json[] } };
+      const [first, ...others] = body.json.spaces ?? [];
+      if (first) body.json.spaces = [{ ...first, ...waiting() }, ...others];
+      await route.fulfill({ response, json: body });
+    });
+  }
+}
+
 /**
  * The served app has no mail connector, so the waiting mail is listed here and Send is answered
  * here: the queue shows what the server would, and the test sees what Send asked for.
@@ -158,18 +171,7 @@ async function waitingMail(page: Page, botId: string) {
       },
     },
   };
-  const withMail = (spaces: Json[]) =>
-    spaces.map((space, index) =>
-      index === 0 && sent.length === 0 ? { ...space, pending: [item] } : space,
-    );
-  for (const procedure of ["spaces/list", "bootstrap"]) {
-    await page.route(`**/rpc/${procedure}`, async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as { json: Json & { spaces?: Json[] } };
-      if (Array.isArray(body.json.spaces)) body.json.spaces = withMail(body.json.spaces);
-      await route.fulfill({ response, json: body });
-    });
-  }
+  await listWaiting(page, () => (sent.length === 0 ? { pending: [item] } : {}));
   await page.route(/\/rpc\/threads\/answer(?:\?|$)/, async (route) => {
     sent.push((route.request().postDataJSON() as { json: Json }).json);
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ json: {} }) });
@@ -202,5 +204,67 @@ for (const width of [1440, 390]) {
     await expect.poll(() => sent.at(0)).toMatchObject({ messageId: "mail-card", answer: "allow" });
     await expect(page).toHaveURL(here);
     await expect(item).toHaveCount(0, { timeout: 15_000 });
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`a question is answered where Your turn lists it (${width})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
+    await signup(page, `your-turn-reply-${width}-${Date.now()}@tangow.test`, "password12", "Ana");
+    await completeOnboarding(page);
+    const from = {
+      botId: activeBotId(page),
+      avatarCharacter: null,
+      groupId: null,
+      groupName: null,
+    };
+    const questions = [
+      {
+        ...from,
+        botName: "Scout",
+        runId: "posters-run",
+        entryId: "posters",
+        createdAt: new Date(Date.now() - 60_000).toISOString(),
+        request: {
+          context: "The printer delivers the posters on Friday morning.",
+          question: "Where should they go?",
+        },
+      },
+      {
+        ...from,
+        botName: "Picker",
+        runId: "museum-run",
+        entryId: "museum",
+        createdAt: new Date().toISOString(),
+        request: {
+          question: "When do you want to visit the museum?",
+          options: ["Tuesday at 10", "Thursday at 2"],
+        },
+      },
+    ];
+    const sent: Json[] = [];
+    await listWaiting(page, () => ({
+      replyRequests: questions.filter(
+        ({ entryId }) => !sent.some(({ replyRequestId }) => replyRequestId === entryId),
+      ),
+    }));
+    await page.route(/\/rpc\/threads\/send(?:\?|$)/, async (route) => {
+      sent.push((route.request().postDataJSON() as { json: Json }).json);
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ json: {} }) });
+    });
+    await page.goto(width > 1000 ? page.url() : "/app");
+    await page.getByTestId("rail-tab-your-turn").click();
+    const items = page.getByTestId("your-turn").getByTestId("your-turn-item");
+    await expect(items).toHaveCount(2);
+    await captureBothThemes(page, testInfo, `your-turn-questions-${width}`);
+
+    const museum = items.filter({ hasText: "Picker" });
+    await museum.getByRole("button", { name: "Thursday at 2" }).click();
+    await expect(museum.getByRole("textbox")).toHaveValue("Thursday at 2");
+    await museum.getByRole("button", { name: "Send" }).click();
+    await expect
+      .poll(() => sent)
+      .toEqual([expect.objectContaining({ replyRequestId: "museum", text: "Thursday at 2" })]);
+    await expect(items).toHaveCount(1, { timeout: 15_000 });
   });
 }

@@ -168,6 +168,7 @@ const threadSendInput = threadTarget
       .max(64)
       .optional(),
     replyToMessageId: Id.optional(),
+    replyRequestId: Id.optional(),
     replyQuote: z.string().trim().min(1).max(REPLY_QUOTE_MAX_LENGTH).optional(),
     clientNonce: z.string().min(1).max(200).optional(),
     /** `false` opts this message out of any link preview, whatever its first link. */
@@ -185,6 +186,16 @@ const threadSendInput = threadTarget
         code: "custom",
         message: "Provide text or at least one attachment",
         path: ["text"],
+      });
+    }
+    if (
+      input.replyRequestId &&
+      (!text || input.replyToMessageId || input.draft || input.mentions || artifactIds.length)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A Your turn reply only takes text.",
+        path: ["replyRequestId"],
       });
     }
     if (input.replyQuote && !input.replyToMessageId) {
@@ -633,6 +644,9 @@ export const appContract = {
             .optional(),
         }),
       )
+      .output(z.object({ ok: z.literal(true) })),
+    dismissQuestion: oc
+      .input(threadTarget.safeExtend({ entryId: Id }))
       .output(z.object({ ok: z.literal(true) })),
     markRead: oc.input(threadTarget).output(z.object({ ok: z.literal(true) })),
     markUnread: oc.input(threadTarget).output(z.object({ ok: z.literal(true) })),

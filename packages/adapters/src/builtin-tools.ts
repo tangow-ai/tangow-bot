@@ -3,6 +3,7 @@ import {
   BotSecretDestination,
   BotSecretName,
   ModelCategorySchema,
+  ReplyQuestionSchema,
   SecretAskPurpose,
   SecretHttpRequest,
   SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH,
@@ -114,7 +115,7 @@ export function describeWidgetTool(tool: ConnectorTool, primary: boolean) {
 /** A helper reports to the bot that ran it, never to the user, and delegates nothing further. */
 export const isHelperTool = (name: string) =>
   !DELEGATION_TOOL_NAMES.has(name) &&
-  !["message_user", "recall"].includes(name) &&
+  !["message_user", "resolve_question", "recall"].includes(name) &&
   !HOME_WIDGET_TOOLS.has(name);
 
 /** A background helper runs with nobody watching it: no tool may wait on the person. */
@@ -176,6 +177,25 @@ export function helperInstructions(name: string, ...extra: Array<string | undefi
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+export function withYourTurn(tool: ConnectorTool, required = false): ConnectorTool {
+  const { properties } = tool.inputSchema as { properties: object };
+  return {
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      ...(required ? { required: ["message", "your_turn"] } : {}),
+      properties: {
+        ...properties,
+        your_turn: {
+          ...z.toJSONSchema(ReplyQuestionSchema, { io: "input" }),
+          description:
+            "For a needed reply without pausing this run. Write a standalone question in message and copy it exactly here. Copy optional context word for word. Offer 2–3 short options only for genuine choices. Visible to the whole channel. Skip offers, rhetorical, repeated or answered questions, secrets and approvals.",
+        },
+      },
+    },
+  };
 }
 
 export const builtinAgentTools: ConnectorTool[] = [
@@ -437,7 +457,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      'Ask the user questions in one card and wait for all answers. Batch related questions into one call rather than asking turn by turn. Omit `options` for a free-text question; the user can always answer in their own words. `required: false` lets the user skip a question. Put what an option does in its `description`, one short line, and mark at most one option `recommended: true`; never write "Reco:" in the question.',
+      'When work cannot proceed without an answer, ask in one card and wait. Batch related questions into one call rather than asking turn by turn. Omit `options` for a free-text question; the user can always answer in their own words. `required: false` lets the user skip a question. Put what an option does in its `description`, one short line, and mark at most one option `recommended: true`; never write "Reco:" in the question.',
     inputSchema: {
       type: "object",
       properties: {
@@ -490,12 +510,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   },
   {
     name: "message_user",
-    description: `Send a message the user sees (supports markdown). This is the only way to reach them:
-your ordinary text, final reply included, and other tools’ output stay private, and a turn
-without message_user is silent.
-
-Report useful progress during work and send the outcome before finishing. Avoid messages
-that merely narrate internal operations.`,
+    description: "Send a visible Markdown message. Your final reply stays private.",
     inputSchema: {
       type: "object",
       properties: {
@@ -506,6 +521,12 @@ that merely narrate internal operations.`,
       },
       required: ["message"],
     },
+  },
+  {
+    name: "resolve_question",
+    description:
+      "Silently remove one of your open questions here when the person has answered in chat, you found the answer, or it no longer matters. Leave it open for partial or unrelated replies. This grants no consent.",
+    inputSchema: z.toJSONSchema(z.object({ id: z.string().min(1) })),
   },
   {
     name: "request_secret",

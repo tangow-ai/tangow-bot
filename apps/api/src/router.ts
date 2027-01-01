@@ -179,6 +179,7 @@ import {
   IsolationError,
   issueMessagingLinkCode,
   listPendingForSpaces,
+  listReplyRequests,
   listSpaceMembers,
   lockGroupForPerson,
   markHomeWidgetShown,
@@ -199,6 +200,7 @@ import {
   removeHomeWidget,
   removeSpaceMember,
   renewSpaceDeletionClaim,
+  resolveReplyRequest,
   revokeSpaceInvitation,
   SharedGroupHistoryError,
   SPACE_DELETION_CLAIM_TIMEOUT_MS,
@@ -299,6 +301,7 @@ import {
   enqueueLinkPreview,
   groupSendBots,
   OUTLIVES_STOP,
+  questionReply,
   reactToThreadMessage,
   readSessionEntries,
   resolveThreadTarget,
@@ -2217,6 +2220,18 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
         }
         await wakeAnsweredRun(deps, input.runId);
+        return { ok: true as const };
+      }),
+      dismissQuestion: authed.threads.dismissQuestion.handler(async ({ context, input }) => {
+        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        await deps.prisma.$transaction((tx) =>
+          resolveReplyRequest(
+            tx,
+            input.entryId,
+            { threadId: target.threadId, userId: context.actor.userId },
+            "dismissed",
+          ),
+        );
         return { ok: true as const };
       }),
       markRead: authed.threads.markRead.handler(async ({ context, input }) => {
@@ -5492,6 +5507,7 @@ async function spaceNavigationDto(
     contentBots,
     contentGroups,
     pending,
+    replyRequests,
   ] = await Promise.all([
     repos.listBots(actor),
     groupRepos.listGroups(actor),
@@ -5513,6 +5529,7 @@ async function spaceNavigationDto(
       distinct: ["spaceId"],
     }),
     listPendingForSpaces(deps.prisma, actor.userId, spaceIds),
+    listReplyRequests(deps.prisma, actor.userId, spaceIds),
   ]);
   const spacesWithContent = new Set([
     ...contentBots.map((row) => row.spaceId),
@@ -5591,6 +5608,7 @@ async function spaceNavigationDto(
           hidden: membership.directMessagesHidden,
         },
         pending: pending.get(membership.spaceId) ?? [],
+        replyRequests: replyRequests.get(membership.spaceId),
       };
     }),
   };
@@ -5801,17 +5819,25 @@ async function wakeAnsweredRun(deps: RouterDeps, runId: string) {
 async function sendMessage(
   deps: RouterDeps,
   actor: Actor,
-  input: Parameters<typeof sendThreadMessage>[3] & { botId?: string; groupId?: string },
+  input: Omit<Parameters<typeof sendThreadMessage>[3], "answering"> & {
+    botId?: string;
+    groupId?: string;
+    replyRequestId?: string;
+  },
 ) {
   const target = await resolveThreadTarget(deps.prisma, actor, input);
+  const { replyRequestId } = input;
+  const send = replyRequestId
+    ? { ...input, answering: await questionReply(deps.prisma, actor, target, replyRequestId) }
+    : input;
   const bots =
-    target.kind === "bot" ? [target.bot] : await groupSendBots(deps.prisma, actor, target, input);
+    target.kind === "bot" ? [target.bot] : await groupSendBots(deps.prisma, actor, target, send);
   const setups = await Promise.all(bots.map((bot) => modelSetup(deps, actor, bot)));
   const issue = await agentModelIssue({ ...deps, secretStore: deps.secrets }, actor, setups);
   if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
   if (target.kind === "bot")
     await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
-  const sent = await sendThreadMessage(deps, actor, target, input).catch((error: unknown) => {
+  const sent = await sendThreadMessage(deps, actor, target, send).catch((error: unknown) => {
     // A replaced draft's recipients the server refused: the reply goes back to the composer.
     if (error instanceof InvalidAnswerError) {
       throw new ORPCError("BAD_REQUEST", { message: error.message });
