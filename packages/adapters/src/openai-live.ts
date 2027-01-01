@@ -218,6 +218,7 @@ async function attach(
     events: events.values({ preventCancel: true }),
     async answer(requestId, text) {
       if (ended) return;
+      timeReply(undefined);
       const content = [{ type: "input_text", text }];
       socket.send(
         JSON.stringify({

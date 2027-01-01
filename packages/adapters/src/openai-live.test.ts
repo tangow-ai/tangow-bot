@@ -327,14 +327,15 @@ describe("events", () => {
     expect(written).not.toContain("ferns");
   });
 
+  const turn = (role: "user" | "assistant", start_ms?: number, end_ms?: number) => {
+    const { type, turn } = spoke(role, "Water the ferns");
+    return { type, turn: { ...turn, start_ms, end_ms } };
+  };
+
   it("logs only how long each reply to the person took", async () => {
     const logs = captureLogs();
     const { open, push } = await fakeProvider();
     const session = await open();
-    const turn = (role: "user" | "assistant", start_ms?: number, end_ms?: number) => {
-      const { type, turn } = spoke(role, "Water the ferns");
-      return { type, turn: { ...turn, start_ms, end_ms } };
-    };
     push(turn("assistant", 0, 500));
     push(turn("user", 1000, 1600));
     push(turn("assistant", 2400, 3400));
@@ -361,6 +362,19 @@ describe("events", () => {
         ...reply,
       })),
     );
+  });
+
+  it("does not count the bot's own work as a slow reply", async () => {
+    const logs = captureLogs();
+    const { open, push } = await fakeProvider();
+    const session = await open();
+    push(turn("user", 1000, 2000));
+    for await (const _ of session.events) break;
+    await session.answer("request-1", "Your ferns are watered.");
+    push(turn("assistant", 22000, 23000));
+    push({ type: "session.closed" });
+    await collect(session);
+    expect(logs.events).toEqual([]);
   });
 
   it("ends as unavailable when the provider's socket drops", async () => {
