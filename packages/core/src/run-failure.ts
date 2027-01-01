@@ -23,7 +23,7 @@ const MISSING_MODEL_ERRORS: ReadonlySet<string> = new Set([
 const SETUP_PREFIX = /^Run setup failed(?: after \d+ attempts)?: /;
 
 const SIGN_IN_ERROR =
-  /^401\b|^[\w .-]+ API error \(401\)|incorrect api key|^Subscription (?:refresh|sign-in)|sign in again|(?:OAuth|token) refresh (?:request )?failed|invalid.{0,20}api.?key/i;
+  /^401\b|^[\w .-]+ API error \(401\)|incorrect api key|api key not valid|^Subscription (?:refresh|sign-in)|sign in again|(?:OAuth|token) refresh (?:request )?failed|invalid.{0,20}api.?key/i;
 
 // A spent plan or balance, which waiting a minute does not refill. A bare 429 stays a provider fault,
 // and so does a per-minute quota, which Gemini words like a spent one but says when to retry.
@@ -31,7 +31,7 @@ const LIMIT_ERROR =
   /^402\b|\(402\)|usage limit|spend limit|out of (?:extra usage|credits?)|credit balance|insufficient_quota|exceeded your current quota(?![\s\S]*retry in)|^Server requested \d{4,}s retry delay/i;
 
 const UNAVAILABLE_ERROR =
-  /^The Decision Model could not choose|model is not supported|^Unknown model |model_not_found/i;
+  /^The Decision Model could not choose|model is not supported|^Unknown model |model_not_found|not_found_error.{0,40}"model:/i;
 
 const COMPUTER_ERROR = /computer|Box API|sandbox|takeover/i;
 
