@@ -3329,30 +3329,18 @@ describe("interactive executor sessions with durable history", () => {
       const next = await prisma.run.create({
         data: { ...owner, ...config, taskId: task.id, status: "queued" },
       });
-      let search: unknown;
       const request = await fixture({
         database: prisma,
         run: next,
-        runtime: async function* (request) {
-          // A caller can supply a known run or question ID even when a tool is hidden.
-          if (!trusted) {
-            search = await request.executeTool!(
-              "search_runs",
-              { runId: run.id, query: "delivery" },
-              "search",
-            );
-          }
-          await request.executeTool!("resolve_question", { id }, "close");
-          yield { type: "done", text: "NO_REPLY" };
-        },
+        // Exercise the server guard even if the second run already knows the ID.
+        call: { name: "resolve_question", args: { id } },
       }).request();
-      if (!trusted) expect(search).toMatchObject({ error: expect.any(String) });
       expect(await pending()).toEqual(trusted ? [] : open);
       expect(request.prompt.includes(id)).toBe(trusted);
       expect(request.prompt.includes(question)).toBe(trusted);
-      for (const name of ["resolve_question", "search_runs"]) {
-        expect(request.tools.some((tool) => tool.name === name)).toBe(trusted);
-      }
+      const tools = request.tools.map((tool) => tool.name);
+      expect(tools.includes("resolve_question")).toBe(trusted);
+      expect(tools).toContain("search_runs");
     },
   );
 

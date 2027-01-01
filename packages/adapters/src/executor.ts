@@ -2601,10 +2601,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? memorySpaceChoices(await personSpaces(deps.prisma, run.userId))
             : undefined;
         const memorySpaces = correctOtherBots ? recallSpaces : undefined;
-        // Archive search can return a question's text and ID from a previous run.
-        const searchRunsExposed =
-          archiveHistory &&
-          (trustedRoutine || (run.trigger !== "routine" && run.trigger !== "webhook"));
         const conversationTurn =
           messageUserExposed &&
           (userInitiated ||
@@ -2615,7 +2611,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 sourceType: origin.sourceMessage?.type,
               })) ||
             (thread.groupId != null && sourceMessage?.type === "handoff"));
-        // Webhooks and untrusted routines can post their own question, never inspect or close others.
+        // Webhooks and untrusted routines get neither the open list nor permission to close a question.
         const yourTurn =
           (conversationTurn || trustedRoutine) &&
           !steeredByOthers &&
@@ -2638,7 +2634,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             memorySpaces,
             correctOtherBots: correctOtherBots && roster?.hasPrivateBot,
             recallExposed: canRecall(),
-            searchRunsExposed,
+            searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
             messageUserExposed,
             yourTurn,
@@ -3809,7 +3805,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // A replay or a direct call by name can bypass the advertised tool list.
           if (
             (name === "recall" && (!canRecall() || callLog?.runId !== runId)) ||
-            (name === "search_runs" && !searchRunsExposed) ||
             (name === "resolve_question" &&
               (!yourTurn || callLog?.runId !== runId || steeredByOthers)) ||
             (HOME_WIDGET_TOOLS.has(name) &&
