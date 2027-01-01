@@ -287,7 +287,7 @@ msgstr "{botName}의 컴퓨터"
 msgid "{count} · next {next}"
 msgstr "{count} · 다음 실행 {next}"
 
-#: src/components/ask/QuestionCard.tsx:248
+#: src/components/ask/QuestionCard.tsx:244
 msgid "{count} more"
 msgstr ""
 
@@ -327,7 +327,7 @@ msgstr "{name} 실패"
 msgid "{name} finished"
 msgstr "{name} 완료"
 
-#: src/pages/shell/voice-pill.tsx:97
+#: src/pages/shell/voice-pill.tsx:111
 msgid "{name} is waiting for you"
 msgstr "{name} 응답 대기 중"
 
@@ -648,7 +648,7 @@ msgstr "항상 허용됨"
 msgid "Another app uses {combo}"
 msgstr ""
 
-#: src/components/ask/QuestionCard.tsx:313
+#: src/components/ask/QuestionCard.tsx:309
 msgid "Answer"
 msgstr "답변"
 
@@ -2372,7 +2372,7 @@ msgstr "이메일"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:178
+#: src/pages/shell/voice-pill.tsx:207
 msgid "End voice"
 msgstr "음성 종료"
 
@@ -2827,7 +2827,7 @@ msgstr "지식"
 msgid "Language"
 msgstr "언어"
 
-#: src/components/ask/QuestionCard.tsx:249
+#: src/components/ask/QuestionCard.tsx:245
 msgid "Last one"
 msgstr ""
 
@@ -3188,7 +3188,7 @@ msgstr "공용 기억으로 옮깁니다."
 msgid "Move to"
 msgstr "섹션으로 이동"
 
-#: src/pages/shell/voice-pill.tsx:156
+#: src/pages/shell/voice-pill.tsx:184
 msgid "Mute microphone"
 msgstr "마이크 음소거"
 
@@ -3277,8 +3277,8 @@ msgstr "새 스킬"
 msgid "New space"
 msgstr "새 스페이스"
 
-#: src/components/ask/QuestionCard.tsx:209
-#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:205
+#: src/components/ask/QuestionCard.tsx:306
 msgid "Next"
 msgstr ""
 
@@ -3573,7 +3573,7 @@ msgstr "또는 API 키 붙여넣기"
 msgid "Other"
 msgstr "기타"
 
-#: src/components/ask/QuestionCard.tsx:313
+#: src/components/ask/QuestionCard.tsx:309
 msgid "Other answer"
 msgstr ""
 
@@ -3582,8 +3582,8 @@ msgstr ""
 msgid "Other model…"
 msgstr "다른 모델 직접 입력…"
 
-#: src/components/ask/QuestionCard.tsx:314
-#: src/components/ask/QuestionCard.tsx:326
+#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:322
 msgid "Other…"
 msgstr ""
 
@@ -3751,12 +3751,12 @@ msgstr "읽기 전용"
 msgid "Reasoning effort"
 msgstr "추론 강도"
 
-#: src/components/ask/QuestionCard.tsx:164
+#: src/components/ask/QuestionCard.tsx:160
 #: src/pages/VoicePage.tsx:214
 msgid "Recommended"
 msgstr ""
 
-#: src/components/ask/QuestionCard.tsx:164
+#: src/components/ask/QuestionCard.tsx:160
 msgid "Recommended · {description}"
 msgstr ""
 
@@ -4032,7 +4032,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:147
+#: src/pages/shell/voice-pill.tsx:175
 msgid "Resume"
 msgstr "다시 시작"
 
@@ -4274,8 +4274,8 @@ msgstr "검색 중…"
 msgid "Section"
 msgstr ""
 
-#: src/components/ask/QuestionCard.tsx:209
-#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:205
+#: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:329
 #: src/pages/shell/composer.tsx:527
 msgid "Send"
@@ -4477,14 +4477,14 @@ msgstr "스킬"
 msgid "Skills this bot can use"
 msgstr ""
 
-#: src/components/ask/QuestionCard.tsx:198
+#: src/components/ask/QuestionCard.tsx:194
 #: src/components/integrations/IntegrationSetup.tsx:244
 #: src/pages/shell/side-panel.tsx:504
 msgid "Skip"
 msgstr "건너뛰기"
 
 #: src/components/ask/AskSettled.tsx:20
-#: src/components/ask/QuestionCard.tsx:221
+#: src/components/ask/QuestionCard.tsx:217
 msgid "Skipped"
 msgstr ""
 
@@ -4795,7 +4795,7 @@ msgstr "트리거"
 msgid "Try again"
 msgstr "다시 시도"
 
-#: src/components/ask/QuestionCard.tsx:314
+#: src/components/ask/QuestionCard.tsx:310
 msgid "Type your answer"
 msgstr "답변을 입력하세요"
 
@@ -5101,7 +5101,7 @@ msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:293
+#: src/pages/Shell.tsx:296
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:47
 msgid "You"

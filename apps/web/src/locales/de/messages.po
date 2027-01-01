@@ -287,7 +287,7 @@ msgstr "Computer von {botName}"
 msgid "{count} · next {next}"
 msgstr "{count} · nächste {next}"
 
-#: src/components/ask/QuestionCard.tsx:248
+#: src/components/ask/QuestionCard.tsx:244
 msgid "{count} more"
 msgstr ""
 
@@ -327,7 +327,7 @@ msgstr "{name} ist fehlgeschlagen"
 msgid "{name} finished"
 msgstr "{name} ist fertig"
 
-#: src/pages/shell/voice-pill.tsx:97
+#: src/pages/shell/voice-pill.tsx:111
 msgid "{name} is waiting for you"
 msgstr "{name} wartet auf dich"
 
@@ -648,7 +648,7 @@ msgstr "Immer erlaubt"
 msgid "Another app uses {combo}"
 msgstr ""
 
-#: src/components/ask/QuestionCard.tsx:313
+#: src/components/ask/QuestionCard.tsx:309
 msgid "Answer"
 msgstr "Antwort"
 
@@ -2372,7 +2372,7 @@ msgstr "E-Mail"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:178
+#: src/pages/shell/voice-pill.tsx:207
 msgid "End voice"
 msgstr "Sprachmodus beenden"
 
@@ -2827,7 +2827,7 @@ msgstr "Wissen"
 msgid "Language"
 msgstr "Sprache"
 
-#: src/components/ask/QuestionCard.tsx:249
+#: src/components/ask/QuestionCard.tsx:245
 msgid "Last one"
 msgstr ""
 
@@ -3188,7 +3188,7 @@ msgstr "Verschiebe sie in deine geteilten Erinnerungen."
 msgid "Move to"
 msgstr "Verschieben nach"
 
-#: src/pages/shell/voice-pill.tsx:156
+#: src/pages/shell/voice-pill.tsx:184
 msgid "Mute microphone"
 msgstr "Mikrofon stummschalten"
 
@@ -3277,8 +3277,8 @@ msgstr "Neuer Skill"
 msgid "New space"
 msgstr "Neuer Space"
 
-#: src/components/ask/QuestionCard.tsx:209
-#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:205
+#: src/components/ask/QuestionCard.tsx:306
 msgid "Next"
 msgstr ""
 
@@ -3573,7 +3573,7 @@ msgstr "Oder einen API-Schlüssel einfügen"
 msgid "Other"
 msgstr "Sonstiges"
 
-#: src/components/ask/QuestionCard.tsx:313
+#: src/components/ask/QuestionCard.tsx:309
 msgid "Other answer"
 msgstr ""
 
@@ -3582,8 +3582,8 @@ msgstr ""
 msgid "Other model…"
 msgstr "Anderes Modell…"
 
-#: src/components/ask/QuestionCard.tsx:314
-#: src/components/ask/QuestionCard.tsx:326
+#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:322
 msgid "Other…"
 msgstr ""
 
@@ -3751,12 +3751,12 @@ msgstr "schreibgeschützt"
 msgid "Reasoning effort"
 msgstr "Denkaufwand"
 
-#: src/components/ask/QuestionCard.tsx:164
+#: src/components/ask/QuestionCard.tsx:160
 #: src/pages/VoicePage.tsx:214
 msgid "Recommended"
 msgstr ""
 
-#: src/components/ask/QuestionCard.tsx:164
+#: src/components/ask/QuestionCard.tsx:160
 msgid "Recommended · {description}"
 msgstr ""
 
@@ -4032,7 +4032,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:147
+#: src/pages/shell/voice-pill.tsx:175
 msgid "Resume"
 msgstr "Fortsetzen"
 
@@ -4274,8 +4274,8 @@ msgstr "Suche…"
 msgid "Section"
 msgstr ""
 
-#: src/components/ask/QuestionCard.tsx:209
-#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:205
+#: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:329
 #: src/pages/shell/composer.tsx:527
 msgid "Send"
@@ -4477,14 +4477,14 @@ msgstr "Skills"
 msgid "Skills this bot can use"
 msgstr ""
 
-#: src/components/ask/QuestionCard.tsx:198
+#: src/components/ask/QuestionCard.tsx:194
 #: src/components/integrations/IntegrationSetup.tsx:244
 #: src/pages/shell/side-panel.tsx:504
 msgid "Skip"
 msgstr "Überspringen"
 
 #: src/components/ask/AskSettled.tsx:20
-#: src/components/ask/QuestionCard.tsx:221
+#: src/components/ask/QuestionCard.tsx:217
 msgid "Skipped"
 msgstr ""
 
@@ -4795,7 +4795,7 @@ msgstr "Auslöser"
 msgid "Try again"
 msgstr "Erneut versuchen"
 
-#: src/components/ask/QuestionCard.tsx:314
+#: src/components/ask/QuestionCard.tsx:310
 msgid "Type your answer"
 msgstr "Gib deine Antwort ein"
 
@@ -5101,7 +5101,7 @@ msgid "Yesterday"
 msgstr "Gestern"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:293
+#: src/pages/Shell.tsx:296
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:47
 msgid "You"

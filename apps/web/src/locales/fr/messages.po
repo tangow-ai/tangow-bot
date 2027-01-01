@@ -287,7 +287,7 @@ msgstr "Ordinateur de {botName}"
 msgid "{count} · next {next}"
 msgstr "{count} · prochaine {next}"
 
-#: src/components/ask/QuestionCard.tsx:248
+#: src/components/ask/QuestionCard.tsx:244
 msgid "{count} more"
 msgstr "{count} de plus"
 
@@ -327,7 +327,7 @@ msgstr "{name} a échoué"
 msgid "{name} finished"
 msgstr "{name} a terminé"
 
-#: src/pages/shell/voice-pill.tsx:97
+#: src/pages/shell/voice-pill.tsx:111
 msgid "{name} is waiting for you"
 msgstr "{name} vous attend"
 
@@ -648,7 +648,7 @@ msgstr "Toujours autorisé"
 msgid "Another app uses {combo}"
 msgstr "Une autre app utilise {combo}"
 
-#: src/components/ask/QuestionCard.tsx:313
+#: src/components/ask/QuestionCard.tsx:309
 msgid "Answer"
 msgstr "Répondre"
 
@@ -2372,7 +2372,7 @@ msgstr "E-mail"
 msgid "Emails to invite"
 msgstr "E-mails à inviter"
 
-#: src/pages/shell/voice-pill.tsx:178
+#: src/pages/shell/voice-pill.tsx:207
 msgid "End voice"
 msgstr "Terminer la voix"
 
@@ -2827,7 +2827,7 @@ msgstr "Connaissances"
 msgid "Language"
 msgstr "Langue"
 
-#: src/components/ask/QuestionCard.tsx:249
+#: src/components/ask/QuestionCard.tsx:245
 msgid "Last one"
 msgstr "Dernière"
 
@@ -3188,7 +3188,7 @@ msgstr "Déplacez-les vers votre mémoire partagée."
 msgid "Move to"
 msgstr "Déplacer vers"
 
-#: src/pages/shell/voice-pill.tsx:156
+#: src/pages/shell/voice-pill.tsx:184
 msgid "Mute microphone"
 msgstr "Couper le micro"
 
@@ -3277,8 +3277,8 @@ msgstr "Nouvelle compétence"
 msgid "New space"
 msgstr "Nouvel espace"
 
-#: src/components/ask/QuestionCard.tsx:209
-#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:205
+#: src/components/ask/QuestionCard.tsx:306
 msgid "Next"
 msgstr "Suivant"
 
@@ -3573,7 +3573,7 @@ msgstr "Ou coller une clé API"
 msgid "Other"
 msgstr "Autre"
 
-#: src/components/ask/QuestionCard.tsx:313
+#: src/components/ask/QuestionCard.tsx:309
 msgid "Other answer"
 msgstr "Autre réponse"
 
@@ -3582,8 +3582,8 @@ msgstr "Autre réponse"
 msgid "Other model…"
 msgstr "Autre modèle…"
 
-#: src/components/ask/QuestionCard.tsx:314
-#: src/components/ask/QuestionCard.tsx:326
+#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:322
 msgid "Other…"
 msgstr "Autre…"
 
@@ -3751,12 +3751,12 @@ msgstr "lecture seule"
 msgid "Reasoning effort"
 msgstr "Effort de raisonnement"
 
-#: src/components/ask/QuestionCard.tsx:164
+#: src/components/ask/QuestionCard.tsx:160
 #: src/pages/VoicePage.tsx:214
 msgid "Recommended"
 msgstr "Recommandé"
 
-#: src/components/ask/QuestionCard.tsx:164
+#: src/components/ask/QuestionCard.tsx:160
 msgid "Recommended · {description}"
 msgstr "Recommandé · {description}"
 
@@ -4032,7 +4032,7 @@ msgstr "Restauration de votre espace de travail"
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/shell/voice-pill.tsx:147
+#: src/pages/shell/voice-pill.tsx:175
 msgid "Resume"
 msgstr "Reprendre"
 
@@ -4274,8 +4274,8 @@ msgstr "Recherche…"
 msgid "Section"
 msgstr "Section"
 
-#: src/components/ask/QuestionCard.tsx:209
-#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:205
+#: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:329
 #: src/pages/shell/composer.tsx:527
 msgid "Send"
@@ -4477,14 +4477,14 @@ msgstr "Compétences"
 msgid "Skills this bot can use"
 msgstr "Compétences que ce bot peut utiliser"
 
-#: src/components/ask/QuestionCard.tsx:198
+#: src/components/ask/QuestionCard.tsx:194
 #: src/components/integrations/IntegrationSetup.tsx:244
 #: src/pages/shell/side-panel.tsx:504
 msgid "Skip"
 msgstr "Passer"
 
 #: src/components/ask/AskSettled.tsx:20
-#: src/components/ask/QuestionCard.tsx:221
+#: src/components/ask/QuestionCard.tsx:217
 msgid "Skipped"
 msgstr "Ignoré"
 
@@ -4795,7 +4795,7 @@ msgstr "Déclencheur"
 msgid "Try again"
 msgstr "Réessayer"
 
-#: src/components/ask/QuestionCard.tsx:314
+#: src/components/ask/QuestionCard.tsx:310
 msgid "Type your answer"
 msgstr "Saisissez votre réponse"
 
@@ -5101,7 +5101,7 @@ msgid "Yesterday"
 msgstr "Hier"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:293
+#: src/pages/Shell.tsx:296
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:47
 msgid "You"
