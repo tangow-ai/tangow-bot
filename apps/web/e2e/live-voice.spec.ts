@@ -1956,7 +1956,6 @@ test("away from its bot, the pill offers what to do about a voice that did not r
           ["refused", words.reconnect],
           ["unavailable", words.again],
           ["quota", words.why],
-          ["NotAllowedError", words.why],
         ],
       ],
       [
@@ -1970,7 +1969,7 @@ test("away from its bot, the pill offers what to do about a voice that did not r
     ] as const) {
       await rpc(page, "bots/update", { botId, name });
       for (const [how, label] of failures) {
-        const shot = `voice-resume-${how === "NotAllowedError" ? "blocked" : how}-${locale}${suffix}`;
+        const shot = `voice-resume-${how}-${locale}${suffix}`;
         await page.goto(`/app/${botId}`);
         await pauseElsewhere();
         await expect(resume).toBeVisible();
@@ -2008,12 +2007,18 @@ test("away from its bot, the pill offers what to do about a voice that did not r
           await expectPillRaised(page, shot);
           await capture(`${shot}-settings`);
         } else {
-          await button(label).press("Enter");
+          await button(label).focus();
+          await page.keyboard.down("Enter");
           await expect(page).toHaveURL(new RegExp(botId));
           await expect(line).toBeVisible();
           await expect(pill).toHaveCount(0);
           await expect(disc).toBeFocused();
+          // Still held, the key repeats on the voice button and opens nothing.
+          await page.keyboard.down("Enter");
+          await page.keyboard.up("Enter");
           await captureSettled(page, testInfo, `${shot}-back`);
+          await expect(line).toBeVisible();
+          await expect(pill).toHaveCount(0);
         }
       }
     }

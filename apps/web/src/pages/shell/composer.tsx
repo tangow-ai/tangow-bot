@@ -30,6 +30,7 @@ import {
 import { DraftMirror } from "./composer-mirror";
 import { ComposerNotices } from "./composer-notices";
 import { MentionPicker, SlashPicker, useComposerPickers } from "./composer-pickers";
+import { ignoreHeldKey } from "./ignore-held-key";
 import type { PendingAttachment } from "./layout";
 import type { DraftContent } from "./unsent-draft";
 import { prependDraft, prependMentions } from "./unsent-draft";
@@ -432,6 +433,7 @@ export const Composer = memo(function Composer({
       aria-label={t`Voice`}
       disabled={disabled}
       onClick={onVoice}
+      onKeyDown={ignoreHeldKey}
       className="bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:opacity-85"
     >
       <AudioLines size={16} strokeWidth={2} aria-hidden="true" />

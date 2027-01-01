@@ -59,8 +59,6 @@ export function useVoice({
   const liveBot = mode.kind === "live" ? mode.bot : null;
   const voiceBot = botOf(spaces, liveBot?.id) ?? bots.find((bot) => bot.id === liveBot?.id);
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
-  const detachedRef = useRef(detached);
-  detachedRef.current = detached;
   const failure = line ? failureOf(line.end) : undefined;
   const conversationShown = useRef(false);
   // While rendering, so that the pill never travels to a header it would leave at once.
@@ -142,8 +140,7 @@ export function useVoice({
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
         if (end !== "blocked" && end !== "noMicrophone") void refreshVoiceStatus(true);
         if (end !== "lost") setLine({ botId: bot.id, end, provider });
-        if (failureOf(end) && !detachedRef.current) close();
-        else pause(bot);
+        pause(bot);
       },
     });
     // A refused microphone can end the session before it is returned.

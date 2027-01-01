@@ -5,6 +5,7 @@ import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { useEffect, useRef } from "react";
+import { ignoreHeldKey } from "./ignore-held-key";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
 
@@ -184,6 +185,7 @@ export function VoiceControls({
           aria-hidden={!resumes}
           disabled={!resumes || resumeDisabled}
           onClick={onResume}
+          onKeyDown={ignoreHeldKey}
           className={cn(
             "app-no-drag relative border-0 after:absolute after:inset-x-0 after:-inset-y-1.5",
             resumes ? "animate-arrive" : "invisible",
@@ -197,6 +199,7 @@ export function VoiceControls({
             variant="link"
             size="quickReply"
             onClick={repair.onClick}
+            onKeyDown={ignoreHeldKey}
             className="app-no-drag relative animate-arrive border-0 px-0 text-capsule text-foreground underline decoration-foreground/35 decoration-1 duration-(--duration-hover) ease-quiet after:absolute after:inset-x-0 after:-inset-y-1.5 hover:decoration-foreground"
           >
             {repair.label}
