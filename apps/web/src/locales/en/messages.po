@@ -754,19 +754,19 @@ msgstr "Archived. Chat, memory, and files kept."
 msgid "Archiving…"
 msgstr "Archiving…"
 
-#: src/pages/shell/voice-line.tsx:51
+#: src/pages/shell/use-voice-line.ts:42
 msgid "Argh, {name} is no longer connected"
 msgstr "Argh, {name} is no longer connected"
 
-#: src/pages/shell/voice-line.tsx:40
+#: src/pages/shell/use-voice-line.ts:31
 msgid "Argh, allow the microphone in your browser"
 msgstr "Argh, allow the microphone in your browser"
 
-#: src/pages/shell/voice-line.tsx:43
+#: src/pages/shell/use-voice-line.ts:34
 msgid "Argh, no microphone found"
 msgstr "Argh, no microphone found"
 
-#: src/pages/shell/voice-line.tsx:39
+#: src/pages/shell/use-voice-line.ts:30
 msgid "Argh, the microphone is blocked for Tangow"
 msgstr "Argh, the microphone is blocked for Tangow"
 
@@ -774,11 +774,11 @@ msgstr "Argh, the microphone is blocked for Tangow"
 msgid "Argh, this model has no usage left"
 msgstr "Argh, this model has no usage left"
 
-#: src/pages/shell/voice-line.tsx:60
+#: src/pages/shell/use-voice-line.ts:51
 msgid "Argh, voice couldn't start"
 msgstr "Argh, voice couldn't start"
 
-#: src/pages/shell/voice-line.tsx:56
+#: src/pages/shell/use-voice-line.ts:47
 msgid "Argh, you've hit your {name} voice limit"
 msgstr "Argh, you've hit your {name} voice limit"
 
@@ -1121,7 +1121,7 @@ msgstr "Change password"
 msgid "Change photo"
 msgstr "Change photo"
 
-#: src/pages/shell/voice-line.tsx:57
+#: src/pages/shell/use-voice-line.ts:48
 msgid "Change service"
 msgstr "Change service"
 
@@ -3840,7 +3840,7 @@ msgstr "Recommended · {description}"
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:217
-#: src/pages/shell/voice-line.tsx:52
+#: src/pages/shell/use-voice-line.ts:43
 #: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "Reconnect"
@@ -5071,11 +5071,11 @@ msgstr "Voice and replies"
 msgid "Voice mode"
 msgstr "Voice mode"
 
-#: src/pages/shell/voice-line.tsx:32
+#: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
 msgstr "Voice stopped after 2 minutes without speech."
 
-#: src/pages/shell/voice-line.tsx:34
+#: src/pages/shell/use-voice-line.ts:25
 msgid "Voice stopped after 30 minutes."
 msgstr "Voice stopped after 30 minutes."
 

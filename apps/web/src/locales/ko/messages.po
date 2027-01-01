@@ -754,19 +754,19 @@ msgstr "보관되었습니다. 대화, 기억, 파일은 유지됩니다."
 msgid "Archiving…"
 msgstr ""
 
-#: src/pages/shell/voice-line.tsx:51
+#: src/pages/shell/use-voice-line.ts:42
 msgid "Argh, {name} is no longer connected"
 msgstr ""
 
-#: src/pages/shell/voice-line.tsx:40
+#: src/pages/shell/use-voice-line.ts:31
 msgid "Argh, allow the microphone in your browser"
 msgstr ""
 
-#: src/pages/shell/voice-line.tsx:43
+#: src/pages/shell/use-voice-line.ts:34
 msgid "Argh, no microphone found"
 msgstr ""
 
-#: src/pages/shell/voice-line.tsx:39
+#: src/pages/shell/use-voice-line.ts:30
 msgid "Argh, the microphone is blocked for Tangow"
 msgstr ""
 
@@ -774,11 +774,11 @@ msgstr ""
 msgid "Argh, this model has no usage left"
 msgstr "앗, 모델 사용 한도를 다 썼어요"
 
-#: src/pages/shell/voice-line.tsx:60
+#: src/pages/shell/use-voice-line.ts:51
 msgid "Argh, voice couldn't start"
 msgstr ""
 
-#: src/pages/shell/voice-line.tsx:56
+#: src/pages/shell/use-voice-line.ts:47
 msgid "Argh, you've hit your {name} voice limit"
 msgstr ""
 
@@ -1121,7 +1121,7 @@ msgstr "비밀번호 변경"
 msgid "Change photo"
 msgstr ""
 
-#: src/pages/shell/voice-line.tsx:57
+#: src/pages/shell/use-voice-line.ts:48
 msgid "Change service"
 msgstr ""
 
@@ -3840,7 +3840,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:217
-#: src/pages/shell/voice-line.tsx:52
+#: src/pages/shell/use-voice-line.ts:43
 #: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "다시 연결"
@@ -5071,11 +5071,11 @@ msgstr "음성 및 답장"
 msgid "Voice mode"
 msgstr "음성 모드"
 
-#: src/pages/shell/voice-line.tsx:32
+#: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
 msgstr "2분 동안 말이 없어 음성이 종료되었습니다."
 
-#: src/pages/shell/voice-line.tsx:34
+#: src/pages/shell/use-voice-line.ts:25
 msgid "Voice stopped after 30 minutes."
 msgstr "30분이 지나 음성이 종료되었습니다."
 

@@ -48,7 +48,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
-import { useVoiceLine } from "./shell/voice-line";
+import { useVoiceLine } from "./shell/use-voice-line";
 import { DetachedVoicePill } from "./shell/voice-pill";
 import { VoicePillTravel } from "./shell/voice-pill-travel";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";

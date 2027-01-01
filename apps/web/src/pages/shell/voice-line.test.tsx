@@ -14,7 +14,8 @@ vi.mock("@lingui/react/macro", () => ({
 }));
 
 import type { Voice } from "./use-voice";
-import { useVoiceLine, VoiceLine } from "./voice-line";
+import { useVoiceLine } from "./use-voice-line";
+import { VoiceLine } from "./voice-line";
 
 type Line = NonNullable<Voice["line"]>;
 let container: HTMLElement;
