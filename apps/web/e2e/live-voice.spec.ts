@@ -800,6 +800,9 @@ test("the pill stays above what covers the conversation, and leads back", async 
 
 test("the voice pauses while the bot's computer boots, and on its screen", async ({ page }) => {
   await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const computer = { botId: chief!.id };
+  const state = async () => (await rpc<{ state: string }>(page, "computer/status", computer)).state;
   const pill = page.getByTestId("voice-pill");
   const resume = pill.getByRole("button", { name: "Resume" });
   const connection = async () => (await liveVoice(page)).connection;
@@ -814,6 +817,8 @@ test("the voice pauses while the bot's computer boots, and on its screen", async
   );
   await page.getByTestId("open-voice").click();
   await expect.poll(connection).toBe("connected");
+  await expect.poll(state, "the voice wakes the computer").toBe("running");
+  await rpc(page, "computer/stop", computer);
   await page.getByTestId("open-computer-panel").click();
   await expect(page.getByText(/Booting up/)).toBeVisible();
   await expect.poll(connection).not.toBe("connected");
