@@ -33,6 +33,7 @@ import { startInboxPoll } from "../../lib/inbox-poll";
 import type { InboxSpace } from "../../lib/inbox-spaces";
 import {
   canDeleteInboxSpace,
+  primaryInboxBot,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
@@ -286,6 +287,7 @@ function useInboxState() {
     botSections,
     spaces,
     pending,
+    primaryBot: primaryInboxBot(spaces, me?.primaryBotId),
     me,
     error,
     setError,

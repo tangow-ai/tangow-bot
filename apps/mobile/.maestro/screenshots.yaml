@@ -485,6 +485,13 @@ tags:
     timeout: 20000
     # Off center it can stop under the header, where a long press opens the bot's menu.
     centerElement: true
+# A primary link selects its tab. A copy pushed over Home would have a Back button.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible:
+          id: "BackButton"
 - assertNotVisible: "(.*, )?Reply"
 - assertNotVisible: "(.*, )?Select text"
 - takeScreenshot: "15-thread"

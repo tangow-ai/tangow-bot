@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { selectionHaptic } from "../../lib/haptics";
 import { useI18n } from "../../lib/i18n";
-import { primaryInboxBot } from "../../lib/inbox-spaces";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native";
 import { shadowsForAppearance } from "../../lib/theme";
 import { BottomScrollEdge } from "../ambient-background";
@@ -127,7 +126,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   const styles = useThemedStyles(createTabBarStyles);
   const tokens = useMobileTokens();
   const { t } = useI18n();
-  const { me, spaces, pending, spaceActionRef } = useInbox();
+  const { primaryBot: principal, pending, spaceActionRef } = useInbox();
   const bottom = useTabBarBottom();
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const reduced = useReducedMotion();
@@ -174,7 +173,6 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   }, [index, tabWidth, reduced, x]);
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
 
-  const principal = primaryInboxBot(spaces, me?.primaryBotId);
   const principalRoute = state.routes.find((route) => route.name === "(primary)");
   const principalSelected = principalRoute?.key === state.routes[state.index]?.key;
 

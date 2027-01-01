@@ -13,6 +13,7 @@ import { mobileTokens } from "../lib/appearance";
 import type { CardEdits } from "../lib/draft-edit";
 import { t, useI18n } from "../lib/i18n";
 import { openSpawnBotEdit } from "../lib/spawn-bot-edit";
+import { openChat } from "../lib/tab-navigation";
 import { nativeTextStyle } from "../lib/typography";
 import { AskActions, CapsuleButton } from "./AskActions";
 import { ChannelCardPreview } from "./channel-card-preview";
@@ -161,7 +162,7 @@ export function ApprovalCard({
             // The primary bot's thread runs in the personal space; a channel the card put in
             // another space opens there.
             onPress={() =>
-              router.push({
+              openChat({
                 pathname: "/group-thread",
                 params: {
                   groupId: created.id,

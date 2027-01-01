@@ -41,6 +41,7 @@ import type { LibraryEntry, LibraryItem } from "../../../lib/library";
 import { ALL_SPACES, libraryTarget, libraryVersion, libraryViewer } from "../../../lib/library";
 import { native, useThemedStyles } from "../../../lib/native";
 import { openMobileSpace } from "../../../lib/open-space";
+import { openChat } from "../../../lib/tab-navigation";
 import { nativeTextStyle } from "../../../lib/typography";
 
 const SHELF_GAP = 14;
@@ -233,7 +234,7 @@ export default function LibraryTab() {
   const showInConversation = (entry: LibraryEntry) => {
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
     void openMobileSpace(entry.spaceId, () =>
-      router.push(
+      openChat(
         entry.groupId
           ? {
               pathname: "/group-thread",
