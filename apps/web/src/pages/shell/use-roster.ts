@@ -6,6 +6,7 @@ import type {
   Me,
   Routine,
   Space,
+  SpaceBot,
   ThreadSnapshot,
 } from "@tangow/contracts";
 import { reorderBotTo } from "@tangow/core";
@@ -125,10 +126,19 @@ export function useRoster({
         candidate.id === id ? { ...candidate, unread } : candidate,
       );
     });
+    setSpaces((current) => {
+      const shows = (bot: SpaceBot) => bot.id === id && bot.unread !== unread;
+      if (!current.some((space) => space.bots.some(shows))) return current;
+      return current.map((space) =>
+        space.bots.some(shows)
+          ? { ...space, bots: space.bots.map((bot) => (shows(bot) ? { ...bot, unread } : bot)) }
+          : space,
+      );
+    });
   }, []);
   const markBotRead = useCallback(
-    async (id: string) => {
-      await rpc.threads.markRead({ botId: id });
+    async (id: string, spaceId?: string) => {
+      await rpc.threads.markRead({ botId: id }, { context: { spaceId } });
       manuallyUnread.current.delete(id);
       updateBotUnread(id, false);
     },

@@ -141,7 +141,13 @@ export function ThreadHeader({
                 className={liveVoice ? VOICE_PILL_AVATAR : undefined}
               />
             ) : null}
-            <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
+            <span
+              className={cn(
+                "block text-title text-foreground",
+                liveVoice ? "rk-voice-name" : "min-w-0 truncate",
+              )}
+              dir="auto"
+            >
               {inGroup
                 ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Channel`)
                 : (active?.name ?? null)}

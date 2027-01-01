@@ -117,7 +117,9 @@ passing under it.
   `data-voice-detached`, and what lies there starts lower or stops 16 before it. It stays above
   every dialog, which stands in the room under its lower row. There it is centred on the window,
   always on that row, and takes `rk-glass-list`, since the veil would show through `control`. Over
-  the image viewer, black in both themes, it takes the dark theme.
+  the image viewer, black in both themes, it takes the dark theme. A name too long for the pill
+  takes `rk-voice-name`, here and in the header: no ellipsis, it runs to the end of its room and
+  fades out over the last 16, so one word space follows it. A name that fits is not faded.
 - Composer: `control`, at least 48 high, radius 24, the column's width,
   floating 20 above the window's bottom edge. iPhone: a 48 pill beside a
   separate 48 × 48 attach button, 34 above the bottom. The mic stays in it.

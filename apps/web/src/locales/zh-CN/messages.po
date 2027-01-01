@@ -327,6 +327,10 @@ msgstr "{name} 失败"
 msgid "{name} finished"
 msgstr "{name} 已完成"
 
+#: src/pages/shell/voice-pill.tsx:97
+msgid "{name} is waiting for you"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:87
 msgid "{name} stopped"
@@ -682,7 +686,7 @@ msgstr "API 已恢复，但更新未完成。请查看宿主日志。"
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:304
-#: src/pages/VoicePage.tsx:184
+#: src/pages/VoicePage.tsx:189
 msgid "API key"
 msgstr "API 密钥"
 
@@ -962,8 +966,8 @@ msgstr "Bot 屏幕预览"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:220
-#: src/pages/shell/thread-header.tsx:196
-#: src/pages/shell/thread-header.tsx:197
+#: src/pages/shell/thread-header.tsx:202
+#: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
 msgstr ""
 
@@ -1084,7 +1088,7 @@ msgstr ""
 msgid "Changing…"
 msgstr "正在修改…"
 
-#: src/pages/shell/thread-header.tsx:146
+#: src/pages/shell/thread-header.tsx:152
 msgid "Channel"
 msgstr "频道"
 
@@ -1144,7 +1148,7 @@ msgstr "正在检查…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "工作副本有本地更改。请先清理再更新。"
 
-#: src/pages/VoicePage.tsx:139
+#: src/pages/VoicePage.tsx:144
 msgid "Choose"
 msgstr "选择"
 
@@ -1209,8 +1213,8 @@ msgstr "正在清空…"
 #: src/pages/PeerMessagesOverlay.tsx:157
 #: src/pages/PeerMessagesOverlay.tsx:160
 #: src/pages/shell/session-view.tsx:102
-#: src/pages/shell/thread-header.tsx:214
-#: src/pages/shell/thread-header.tsx:215
+#: src/pages/shell/thread-header.tsx:220
+#: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:195
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1784,7 +1788,7 @@ msgstr "无法运行例行任务"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:90
+#: src/pages/VoicePage.tsx:83
 msgid "Could not save"
 msgstr "无法保存"
 
@@ -2194,7 +2198,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:157
-#: src/pages/VoicePage.tsx:157
+#: src/pages/VoicePage.tsx:164
 msgid "Dictation and read aloud"
 msgstr "听写和朗读"
 
@@ -2364,7 +2368,7 @@ msgstr "邮箱"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:173
+#: src/pages/shell/voice-pill.tsx:178
 msgid "End voice"
 msgstr "结束语音"
 
@@ -3180,7 +3184,7 @@ msgstr "把它们移到共享记忆。"
 msgid "Move to"
 msgstr "移动到"
 
-#: src/pages/shell/voice-pill.tsx:151
+#: src/pages/shell/voice-pill.tsx:156
 msgid "Mute microphone"
 msgstr "将麦克风静音"
 
@@ -3744,7 +3748,7 @@ msgid "Reasoning effort"
 msgstr "推理强度"
 
 #: src/components/ask/QuestionCard.tsx:164
-#: src/pages/VoicePage.tsx:193
+#: src/pages/VoicePage.tsx:200
 msgid "Recommended"
 msgstr ""
 
@@ -3755,6 +3759,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:200
 #: src/pages/ProvidersSettings.tsx:230
+#: src/pages/VoicePage.tsx:130
 msgid "Reconnect"
 msgstr "重新连接"
 
@@ -4023,7 +4028,7 @@ msgstr ""
 msgid "Result"
 msgstr "结果"
 
-#: src/pages/shell/voice-pill.tsx:142
+#: src/pages/shell/voice-pill.tsx:147
 msgid "Resume"
 msgstr "继续"
 
@@ -4215,8 +4220,8 @@ msgstr ""
 msgid "Saving…"
 msgstr "正在保存…"
 
-#: src/pages/shell/thread-header.tsx:177
-#: src/pages/shell/thread-header.tsx:178
+#: src/pages/shell/thread-header.tsx:183
+#: src/pages/shell/thread-header.tsx:184
 msgid "Screen"
 msgstr "屏幕"
 
@@ -4583,7 +4588,7 @@ msgstr ""
 msgid "Submit"
 msgstr "提交"
 
-#: src/pages/VoicePage.tsx:184
+#: src/pages/VoicePage.tsx:189
 msgid "Subscription"
 msgstr "订阅"
 
@@ -4972,7 +4977,7 @@ msgstr "语音与回复"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:156
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:155
 msgid "Voice mode"
 msgstr "语音模式"
 

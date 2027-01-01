@@ -1,4 +1,4 @@
-import type { Space, VoiceStatus } from "@tangow/contracts";
+import type { Space, SpaceBot, VoiceStatus } from "@tangow/contracts";
 import type { ThreadView } from "@tangow/core";
 import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -41,17 +41,26 @@ export function useVoice({
   /** Another page of the shell stands in the conversation's place. */
   away: boolean;
 }) {
-  const { active, activeBotId, bots, inGroup, spaces } = roster;
+  const { active, activeBotId, bots, inGroup, spaces, manuallyUnread, markBotRead } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
   const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
   const [muted, setMuted] = useState(false);
   const liveBot = mode.kind === "live" ? mode.bot : null;
-  const voiceBot = [...spaces.flatMap((space) => space.bots), ...bots].find(
-    (bot) => bot.id === liveBot?.id,
-  );
+  const voiceBot = botOf(spaces, liveBot?.id) ?? bots.find((bot) => bot.id === liveBot?.id);
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
   const detachedRef = useRef(detached);
   detachedRef.current = detached;
+  const waiting = detached && ownThreadCards(spaces, liveBot.id).length > 0;
+  /** Something came while the voice was opening or paused: a resumed voice never says it. */
+  const unheard = useRef(false);
+  function markReadWhileOn(bot: SpaceBot | undefined) {
+    if (!bot?.unread) unheard.current = false;
+    else if (mode.kind !== "live" || mode.phase !== "on") unheard.current = true;
+    else if (detached && !unheard.current && !manuallyUnread.current.has(bot.id))
+      void markBotRead(bot.id, bot.spaceId).catch(() => undefined);
+  }
+  const markReadWhileOnRef = useRef(markReadWhileOn);
+  markReadWhileOnRef.current = markReadWhileOn;
   const voiceThreadShown =
     snapshot !== null && !snapshot.groupId && snapshot.botId === (liveBot ?? active)?.id;
   const threadHeld = voiceThreadShown ? waitsOnSecret(snapshot, view) : null;
@@ -139,6 +148,8 @@ export function useVoice({
     if (threadHeld !== null) setHeldAway(threadHeld);
   }, [threadHeld]);
 
+  useEffect(() => markReadWhileOnRef.current(voiceBot), [voiceBot?.unread, detached, mode]);
+
   // The roster's own poll stops in a hidden tab, where the voice goes on.
   const readAwayId = voiceThreadShown ? undefined : liveBot?.id;
   useEffect(() => {
@@ -148,7 +159,10 @@ export function useVoice({
     const read = async () => {
       const navigation = await rpc.spaces.list().catch(() => null);
       if (stopped) return;
-      if (navigation) setHeldAway(rosterWaitsOnSecret(navigation.spaces, readAwayId));
+      if (navigation) {
+        setHeldAway(rosterWaitsOnSecret(navigation.spaces, readAwayId));
+        markReadWhileOnRef.current(botOf(navigation.spaces, readAwayId));
+      }
       timer = window.setTimeout(read, AWAY_READ_MS);
     };
     void read();
@@ -237,6 +251,7 @@ export function useVoice({
             phase: mode.phase,
             bot: voiceBot,
             detached,
+            waiting,
             resume: () => open(mode.bot),
             microphone: held ? ("held" as const) : muted ? ("muted" as const) : ("open" as const),
             toggleMicrophone: () => {
@@ -277,11 +292,19 @@ const CARD_OR_END: ReadonlySet<string> = new Set([
   "routine.finished",
 ]);
 
-function rosterWaitsOnSecret(spaces: Space[], botId: string) {
-  const cards = spaces
+function botOf(spaces: Space[], botId: string | undefined): SpaceBot | undefined {
+  return spaces.flatMap((space) => space.bots).find((bot) => bot.id === botId);
+}
+
+function ownThreadCards(spaces: Space[], botId: string) {
+  return spaces
     .flatMap((space) => space.pending)
     .filter((item) => item.botId === botId && !item.groupId);
-  const status = spaces.flatMap((space) => space.bots).find((bot) => bot.id === botId)?.status;
+}
+
+function rosterWaitsOnSecret(spaces: Space[], botId: string) {
+  const cards = ownThreadCards(spaces, botId);
+  const status = botOf(spaces, botId)?.status;
   return (
     cards.some((item) => isSecretAskBlock(item.card)) ||
     (status === "waiting_input" && cards.length === 0)
