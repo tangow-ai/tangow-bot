@@ -1,6 +1,7 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import type { Bot } from "@tangow/contracts";
 import {
+  captureScreenshot,
   captureBothThemes as captureThemes,
   completeOnboarding,
   createNamedBot,
@@ -1065,6 +1066,28 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   expect((await liveVoice(page)).connection).toBe("connected");
 });
 
+/** The shared capture waits once, but a colour inherited from a fading row starts to fade after it. */
+async function captureSettled(page: Page, testInfo: TestInfo, name: string) {
+  await page.mouse.move(0, 0);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.evaluate(async (theme) => {
+      const moving = () =>
+        document.documentElement.dataset.theme !== theme ||
+        document
+          .getAnimations()
+          .some(
+            ({ playState, effect }) =>
+              playState === "running" && Number.isFinite(effect?.getComputedTiming().endTime),
+          );
+      for (let still = 0; still < 3; still = moving() ? 0 : still + 1)
+        await new Promise(requestAnimationFrame);
+    }, colorScheme);
+    await captureScreenshot(page, testInfo, `${name}-${colorScheme}`, "allow");
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
 async function expectCaptionOverRows(caption: Locator) {
   const box = await caption.evaluate((heading) => {
     const list = heading.closest("section")!;
@@ -1108,7 +1131,7 @@ test("with no service, the voice button leads through connecting one to that bot
       await expect(caption).toHaveText(words);
       await expectCaptionOverRows(caption);
       const width = size === phone ? "-phone" : "";
-      await captureBothThemes(page, testInfo, `voice-first-time-${name}${width}`);
+      await captureSettled(page, testInfo, `voice-first-time-${name}${width}`);
       await page.keyboard.press("Escape");
       await expect(settings).toHaveCount(0);
     }
@@ -1146,7 +1169,7 @@ test("with no service, the voice button leads through connecting one to that bot
     "Relay fixture",
   );
   await expect(settings.getByRole("button", { name: "Back", exact: true })).toBeFocused();
-  await captureBothThemes(page, testInfo, "voice-connected-from-settings");
+  await captureSettled(page, testInfo, "voice-connected-from-settings");
   await page.keyboard.press("Escape");
   await expect(disc).toBeVisible();
   await expect(pill).toHaveCount(0);
@@ -1162,7 +1185,7 @@ test("with no service, the voice button leads through connecting one to that bot
   await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
   await expect.poll(() => botIsHeard(page)).toBe(true);
   await expect(page).toHaveURL(new RegExp(`/app/${chief!.id}$`));
-  await captureBothThemes(page, testInfo, "voice-first-time-started-phone");
+  await captureSettled(page, testInfo, "voice-first-time-started-phone");
 });
 
 async function expectNoticePlaced(page: Page, notice: Locator, where: string) {
