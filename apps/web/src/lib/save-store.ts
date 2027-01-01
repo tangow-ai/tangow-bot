@@ -5,11 +5,12 @@ const EXPLAINED = new Set(["BAD_REQUEST", "CONFLICT", "FORBIDDEN", "NOT_FOUND"])
 
 /**
  * The API writes its own message for the refusals it explains. Anything else,
- * including oRPC's built-in English text for a code thrown bare, gives no
- * reason, so the field shows the translated "Could not save".
+ * including oRPC's built-in English text for a code thrown bare or an input
+ * its schema refused, gives no reason, so the field shows the translated "Could not save".
  */
 export function saveFailureReason(error: unknown): string {
   if (!(error instanceof ORPCError) || !EXPLAINED.has(error.code)) return "";
+  if (error.data?.issues) return "";
   return error.message === fallbackORPCErrorMessage(error.code, undefined) ? "" : error.message;
 }
 

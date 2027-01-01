@@ -18,4 +18,6 @@ it("falls back to the translated label for oRPC's own English messages", () => {
   expect(saveFailureReason(new ORPCError("FORBIDDEN"))).toBe("");
   expect(saveFailureReason(new ORPCError("NOT_FOUND"))).toBe("");
   expect(saveFailureReason(new TypeError("Failed to fetch"))).toBe("");
+  const invalid = { message: "Input validation failed", data: { issues: [] } };
+  expect(saveFailureReason(new ORPCError("BAD_REQUEST", invalid))).toBe("");
 });

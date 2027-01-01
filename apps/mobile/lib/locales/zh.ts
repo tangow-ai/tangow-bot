@@ -957,6 +957,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Not an email address": "这不是电子邮件地址",
   "A new key is on its way.": "新钥匙正在路上。",
   "Couldn't reach the server.": "无法连接服务器。",
+  "Oh no, can't reach the server": "哎呀，连不上服务器",
+  Details: "详情",
   "Wrong email or password.": "电子邮件或密码错误。",
   "This email already has an account.": "该电子邮件已有账户。",
   "Sign-ups are closed on this server.": "此服务器已关闭注册。",

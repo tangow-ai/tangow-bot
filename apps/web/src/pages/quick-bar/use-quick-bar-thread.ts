@@ -12,6 +12,7 @@ import { useDebugMode } from "../../lib/debug-mode";
 import { desktopBridge } from "../../lib/desktop";
 import { hasRenderableBlock } from "../../lib/message-blocks";
 import { rpc, setWindowSpace } from "../../lib/rpc";
+import { sendFailureText } from "../../lib/send-failure";
 import type { ThreadState } from "../../lib/thread-events";
 import {
   activeThreadRuns,
@@ -21,6 +22,7 @@ import {
   reconcileRefreshedThread,
   reduceThreadState,
 } from "../../lib/thread-events";
+import { sendDeadline, unlessArrived, useSendAttempt } from "../../lib/use-send-attempt";
 import { isWorking } from "../shell/use-thread-view";
 import { reopened, rowsSinceOpened } from "./exchange";
 
@@ -50,6 +52,7 @@ export function useQuickBarThread() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const showSteps = useDebugMode();
+  const { attemptFor, settle } = useSendAttempt(snapshot?.entries);
 
   const commit = useCallback((next: ThreadState | null) => {
     snapshotRef.current = next;
@@ -171,30 +174,33 @@ export function useQuickBarThread() {
     };
   }, [commit]);
 
+  /** False when the message did not leave: the composer takes its text back. */
   const send = useCallback(
-    async (text: string) => {
+    async (text: string): Promise<boolean> => {
       const trimmed = text.trim();
-      if (!botId || !trimmed || sending) return;
+      if (!botId || !trimmed || sending) return false;
       setSending(true);
       setSendError(null);
       try {
-        const { runId, taskId } = await rpc.threads.send({
-          botId,
-          clientNonce: crypto.randomUUID(),
-          text: trimmed,
-        });
+        const attempt = attemptFor({ botId, text: trimmed });
+        const { runId, taskId } = await rpc.threads
+          .send({ botId, clientNonce: attempt.nonce, text: trimmed }, { signal: sendDeadline() })
+          .catch(unlessArrived(attempt));
+        settle(attempt);
         if (runId && taskId) {
           commit(applyThreadSendReceipt(snapshotRef.current, { botId, runId, taskId }));
         }
-        setSending(false);
-        await refresh();
+        // The message is in the log: a failed refresh is not a failed send, the feed catches up.
+        void refresh().catch(() => undefined);
+        return true;
       } catch (error) {
-        setSendError(error instanceof Error ? error.message : t`Failed to send message`);
+        setSendError(sendFailureText(error, t`Argh, your message didn't send`));
+        return false;
       } finally {
         setSending(false);
       }
     },
-    [botId, sending, refresh, commit, t],
+    [botId, sending, attemptFor, settle, refresh, commit, t],
   );
 
   const stop = useCallback(async () => {

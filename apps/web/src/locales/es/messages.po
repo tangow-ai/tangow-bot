@@ -2582,8 +2582,8 @@ msgstr "Falló {when}"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "No se pudo enviar el mensaje"
+msgid "Argh, your message didn't send"
+msgstr "Uy, tu mensaje no se envió"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
@@ -5128,3 +5128,9 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
+#: src/pages/shell/use-thread-send.ts:262
+#: src/pages/shell/use-thread-send.ts:264
+#~ msgid "Failed to send message"
+#~ msgstr "No se pudo enviar el mensaje"
