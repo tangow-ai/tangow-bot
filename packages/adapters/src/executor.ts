@@ -110,6 +110,7 @@ import {
   connectorToolEffect,
   containsSecret,
   DEFAULT_SKILL_LEARNING,
+  delegatedFailureText,
   delegatedTools,
   draftSentResult,
   draftWithState,
@@ -174,6 +175,7 @@ import {
   routineConfirmationBlock,
   routineStateBlock,
   runAnswersPeople,
+  runFailureSentence,
   runStartedByUser,
   sandboxCommandTimeoutMs,
   secretRedactor,
@@ -2395,7 +2397,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               deps,
               sendingRun(),
               { id: bot.id, name: bot.name },
-              `Could not complete the delegated request: ${modelError}`,
+              delegatedFailureText(modelError),
               "status",
             ).catch((error) => getLogger().error("bot message failure return", error));
           }
@@ -2418,7 +2420,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               {
                 kind: "failure",
                 title: `${bot.name} failed`,
-                body: modelError,
+                body: runFailureSentence(modelError),
                 botId: bot.id,
                 threadId: thread.id,
               },
@@ -7836,7 +7838,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               deps,
               sendingRun(),
               { id: bot.id, name: bot.name },
-              `Could not complete the delegated request: ${message}`,
+              delegatedFailureText(message),
               "status",
             ).catch((returnError) => getLogger().error("bot message failure return", returnError));
           }
@@ -7861,7 +7863,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               {
                 kind: "failure",
                 title: `${bot.name} failed`,
-                body: message,
+                body: runFailureSentence(message),
                 botId: bot.id,
                 threadId: thread.id,
               },
