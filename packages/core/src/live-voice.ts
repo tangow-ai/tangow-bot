@@ -42,7 +42,6 @@ export function startLiveVoiceDeadline(disconnect: (cause: "limit" | "noSignal")
 }
 
 const REFUSALS = new Set(["non", "nonmerci", "refuse", "annule", "no", "nothanks", "cancel"]);
-
 const MAX_SPOKEN_CHOICES = 500;
 
 export function bareWords(text: string) {

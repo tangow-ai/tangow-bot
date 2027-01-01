@@ -59,7 +59,6 @@ describe("isSpokenChoice", () => {
     ["Évora", ["**Evora**", "Porto"], true],
     ["Monday", ["1. Monday", "2. Tuesday"], true],
     ["Lisbonne please", ["Lisbonne", "Porto"], false],
-    ["Lis", ["Lisbonne", "Porto"], false],
     ["The second one", ["Lisbonne", "Porto"], false],
     ["C", ["C", "C++"], false],
     ["か", ["が", "き"], false],

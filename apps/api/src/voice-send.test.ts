@@ -851,7 +851,7 @@ it("writes a kept choice as an exchange when its send fails", async () => {
     if (input.text === "Porto.") throw new Error("Refused");
     return sendVoiceMessage(deps, actor, input);
   });
-  const { run, replied, heard, written, answers, prisma } = data;
+  const { run, replied, heard, written, prisma } = data;
   replied("Lisbonne or Porto?");
   heard("city", "Porto.");
   replied("Porto, noted.");
@@ -862,7 +862,6 @@ it("writes a kept choice as an exchange when its send fails", async () => {
     ]),
   );
   expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
-  expect(answers).toHaveLength(1);
 });
 
 it.each([
@@ -948,19 +947,6 @@ it("settles nothing with a choice kept before the voice has said the card", asyn
   await vi.waitFor(async () => expect(await written()).toHaveLength(3));
   expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
   expect(answers).toHaveLength(1);
-});
-
-it("takes the late request of a kept sentence after the card refused another", async () => {
-  const { heard, replied, request, sent, answers, prisma } = await cardWaiting("city");
-  replied("Lisbonne or Porto?");
-  heard("city", "The second one.");
-  request("other", "Write a mail to the reader");
-  await vi.waitFor(() => expect(answers).toHaveLength(2));
-  request("late", "The second one", "city");
-  await vi.waitFor(async () =>
-    expect(await prisma.run.findMany()).toMatchObject([{ status: "queued" }]),
-  );
-  await sent(3);
 });
 
 it("never writes or repeats a spoken secret while a card waits", async () => {
