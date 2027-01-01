@@ -12,7 +12,6 @@ import type { McpServer, PrismaClient } from "@tangow/db";
 import { botConnectors, personSpaces } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { connectorError, connectorResult } from "./connector-errors.js";
-import { sanitizeConnectorError } from "./connector-safety.js";
 import {
   CATALOG_EXECUTE,
   catalogEntries,
@@ -30,6 +29,8 @@ import type { EncryptedSecretStore } from "./secrets.js";
 
 /** How long a run's catalog lookups reuse the list a server last gave this session. */
 const TOOL_LIST_REUSE_MS = 60_000;
+/** How long a server that refused the sign-in or permission is left out of discovery. */
+const AUTH_RETRY_MS = 60_000;
 
 type SessionEntry = {
   session: McpSession;
@@ -89,6 +90,7 @@ function reportAllowlistDrift(
 
 export class McpConnector implements ConnectorProvider {
   private readonly sessions = new Map<string, SessionEntry>();
+  private readonly retryDiscoveryAt = new Map<string, number>();
   private readonly connecting = new Map<string, PendingSession>();
   constructor(
     private readonly prisma: PrismaClient,
@@ -221,8 +223,15 @@ export class McpConnector implements ConnectorProvider {
   ): Promise<ConnectorTool[]> {
     if (!context.botId) return [];
     const assignments = await this.assignments({ ...context, botId: context.botId });
+    const now = Date.now();
+    for (const [key, retryAt] of this.retryDiscoveryAt) {
+      if (retryAt <= now) this.retryDiscoveryAt.delete(key);
+    }
     const groups = await Promise.all(
       assignments.map(async (assignment): Promise<ConnectorTool[]> => {
+        const sessionKey = this.sessionKey(assignment.server, context);
+        const key = `${sessionKey} ${assignment.server.revision}`;
+        if (this.retryDiscoveryAt.has(key)) return [];
         try {
           const entry = await this.sessionFor(assignment.server, context);
           let listed = reuseLists ? entry.listed : undefined;
@@ -265,11 +274,16 @@ export class McpConnector implements ConnectorProvider {
             }));
         } catch (error) {
           // A single unavailable server must not hide tools from other connectors.
-          getLogger().error(
-            `mcp discovery failed for server ${assignment.server.slug}:`,
-            sanitizeConnectorError(error),
-          );
-          await this.evict(this.sessionKey(assignment.server, context));
+          const { kind, message } = connectorError(error);
+          if (
+            error instanceof McpReauthorizationRequiredError ||
+            kind === "auth_required" ||
+            kind === "permission_denied"
+          ) {
+            this.retryDiscoveryAt.set(key, Date.now() + AUTH_RETRY_MS);
+          }
+          getLogger().error(`mcp discovery failed for server ${assignment.server.slug}:`, message);
+          await this.evict(sessionKey);
           return [];
         }
       }),
@@ -360,6 +374,7 @@ export class McpConnector implements ConnectorProvider {
     await Promise.all([...this.sessions.values()].map(({ session }) => session.close()));
     this.sessions.clear();
     this.connecting.clear();
+    this.retryDiscoveryAt.clear();
   }
 
   private sessionKey(server: McpServer, context: AdapterContext): string {
