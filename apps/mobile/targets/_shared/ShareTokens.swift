@@ -4,6 +4,10 @@ import SwiftUI
 enum Tokens {
   static let background = Color(light: 0xF2F2F4, dark: 0x161618)
   static let group = Color(light: 0xFFFFFF, dark: 0x333336)
+  static let card = Color(light: 0xFFFFFF, dark: 0x2C2C2E)
+  static let muted = Color(light: 0xE8E8EA, dark: 0x2A2A2D)
+  static let success = Color(light: 0x228B3B, dark: 0x4ECB71)
+  static let warning = Color(light: 0xB7791F, dark: 0xE9C46A)
   static let foreground = Color(light: 0x1D1D1F, dark: 0xF5F5F7)
   static let mutedForeground = Color(light: 0x6E6E73, dark: 0xAEAEB2)
   static let foregroundSubtle = Color(light: 0x86868B, dark: 0x7C7C81)

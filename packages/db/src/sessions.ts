@@ -286,11 +286,11 @@ export async function appendSessionEntryInTransaction(
       ? Prisma.sql`, ${insertFeedEvent(newFeed, at, Prisma.sql`FROM e`)}`
       : Prisma.empty;
   // A run writes nothing once cancelled, and nothing of its own once it finished in this session.
-  // The skills it learnt are written for it once it ended, however it ended. The checks read a
+  // The lines about its changes are written for it once it ended, however it ended. The checks read a
   // snapshot taken after the session lock, so they see a cancel or a finish that committed while
   // this append waited.
   const runScoped = /^(run|assistant|tool)\./.test(entry.type);
-  const afterTheRun = entry.type === "skill.learnt";
+  const afterTheRun = entry.type === "skill.learnt" || entry.type === "home_widget.deleted";
   const written = await tx.$queryRaw<Array<{ fed: boolean }>>`
     WITH e AS (
       INSERT INTO session_entries (id, "sessionId", seq, "parentId", type, payload, "botId", "runId", "createdAt")

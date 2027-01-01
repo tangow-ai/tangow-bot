@@ -53,13 +53,16 @@ export function buildWidgetDocument({
   html,
   theme,
   preview = false,
+  bare = false,
 }: {
   html: string;
   theme: "light" | "dark";
   preview?: boolean;
+  bare?: boolean;
 }): string {
   const csp = preview ? PREVIEW_CSP : WIDGET_CSP;
-  return `<!doctype html><html data-theme="${theme}"><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>${renderTokensCss()}\n${WIDGET_KIT_CSS}${preview ? PREVIEW_CSS : ""}</style></head><body>${preview ? "" : WIDGET_KIT_SCRIPT + HOST_SCRIPT}${html}</body></html>`;
+  const layout = preview ? PREVIEW_CSS : bare ? "body { padding: 0; }" : "";
+  return `<!doctype html><html data-theme="${theme}"><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>${renderTokensCss()}\n${WIDGET_KIT_CSS}${layout}</style></head><body>${preview ? "" : WIDGET_KIT_SCRIPT + HOST_SCRIPT}${html}</body></html>`;
 }
 
 export function parseWidgetHeightMessage(message: unknown): number | null {

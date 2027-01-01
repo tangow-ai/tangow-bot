@@ -1,0 +1,506 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Consommation électrique de la semaine : 73,5 kWh, moyenne 10,5 kWh par jour, pic à 14,3 kWh.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 8,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "align": "bottom",
+            "children": [
+              {
+                "type": "vstack",
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Électricité · semaine",
+                    "size": 12,
+                    "weight": "semibold",
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "73,5 kWh",
+                    "size": 26,
+                    "weight": "bold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  }
+                ]
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "vstack",
+                "align": "trailing",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "- - moyenne",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "10,5 kWh/j",
+                    "size": 15,
+                    "weight": "semibold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "zstack",
+            "align": "bottom",
+            "width": "fill",
+            "height": 60,
+            "children": [
+              {
+                "type": "hstack",
+                "align": "bottom",
+                "spacing": 8,
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "width": "fill",
+                    "height": 38,
+                    "fill": "#8E8E9366"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "width": "fill",
+                    "height": 35,
+                    "fill": "#8E8E9366"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "width": "fill",
+                    "height": 53,
+                    "fill": "warning",
+                    "accent": true
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "width": "fill",
+                    "height": 43,
+                    "fill": "#8E8E9366"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "width": "fill",
+                    "height": 33,
+                    "fill": "#8E8E9366"
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "width": "fill",
+                    "height": 60,
+                    "fill": "warning",
+                    "accent": true
+                  },
+                  {
+                    "type": "rect",
+                    "radius": 4,
+                    "width": "fill",
+                    "height": 46,
+                    "fill": "warning",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "path",
+                "d": "M0 1 L100 1",
+                "viewBox": [100, 2],
+                "width": "fill",
+                "height": 2,
+                "stroke": "foreground",
+                "strokeWidth": 1,
+                "dash": [4, 4],
+                "offset": [0, -43]
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 8,
+            "width": "fill",
+            "children": [
+              {
+                "type": "text",
+                "value": "9,1",
+                "size": 11,
+                "color": "muted",
+                "width": "fill",
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "8,4",
+                "size": 11,
+                "color": "muted",
+                "width": "fill",
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "12,6",
+                "size": 11,
+                "color": "muted",
+                "width": "fill",
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "10,2",
+                "size": 11,
+                "color": "muted",
+                "width": "fill",
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "7,9",
+                "size": 11,
+                "color": "muted",
+                "width": "fill",
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "14,3",
+                "size": 11,
+                "weight": "bold",
+                "color": "foreground",
+                "width": "fill",
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "11,0",
+                "size": 11,
+                "color": "muted",
+                "width": "fill",
+                "frameAlign": "center"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Consommation électrique de la semaine : 73,5 kWh, moyenne 10,5 kWh par jour, pic à 14,3 kWh.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 8,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "align": "bottom",
+              "children": [
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "semibold",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Électricité · semaine",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 26,
+                      "weight": "bold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "73,5 kWh",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "spacing": 0,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "trailing",
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "- - moyenne",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 15,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "10,5 kWh/j",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "spacing": 0,
+                  "frameAlign": "trailing"
+                }
+              ],
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "zstack",
+              "align": "bottom",
+              "width": "fill",
+              "height": 60,
+              "children": [
+                {
+                  "type": "hstack",
+                  "align": "bottom",
+                  "spacing": 8,
+                  "width": "fill",
+                  "children": [
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "width": "fill",
+                      "height": 38,
+                      "fill": "#8E8E9366",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "width": "fill",
+                      "height": 35,
+                      "fill": "#8E8E9366",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "width": "fill",
+                      "height": 53,
+                      "fill": "warning",
+                      "accent": true,
+                      "frameAlign": "center"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "width": "fill",
+                      "height": 43,
+                      "fill": "#8E8E9366",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "width": "fill",
+                      "height": 33,
+                      "fill": "#8E8E9366",
+                      "frameAlign": "center"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "width": "fill",
+                      "height": 60,
+                      "fill": "warning",
+                      "accent": true,
+                      "frameAlign": "center"
+                    },
+                    {
+                      "type": "rect",
+                      "radius": 4,
+                      "width": "fill",
+                      "height": 46,
+                      "fill": "warning",
+                      "accent": true,
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "path",
+                  "d": "M0 1 L100 1",
+                  "viewBox": [100, 2],
+                  "width": "fill",
+                  "height": 2,
+                  "stroke": "foreground",
+                  "strokeWidth": 1,
+                  "dash": [4, 4],
+                  "offset": [0, -43],
+                  "frameAlign": "center"
+                }
+              ],
+              "frameAlign": "bottom"
+            },
+            {
+              "type": "hstack",
+              "spacing": 8,
+              "width": "fill",
+              "children": [
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "9,1",
+                  "width": "fill",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "8,4",
+                  "width": "fill",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "12,6",
+                  "width": "fill",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "10,2",
+                  "width": "fill",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "7,9",
+                  "width": "fill",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "bold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "14,3",
+                  "width": "fill",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "11,0",
+                  "width": "fill",
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

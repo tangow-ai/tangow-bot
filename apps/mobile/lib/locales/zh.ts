@@ -1,4 +1,29 @@
 export const ZH_MESSAGES: Record<string, string> = {
+  "iOS widgets": "iOS 小组件",
+  "New widget": "新建小组件",
+  Shown: "已显示",
+  "Chosen by {bot}": "由 {bot} 选择",
+  "I’d like a new iOS widget.": "我想要一个新的 iOS 小组件。",
+  "In the widget “{title}”: ": "在“{title}”小组件中：",
+  "On the Home Screen, content chosen by {bot} will replace it.":
+    "主屏幕上会改为显示 {bot} 选择的内容。",
+  "Widget deleted · {title}": "小组件已删除 · {title}",
+  "Nothing to report": "暂无新消息",
+  "Show on Home Screen": "在主屏幕上显示",
+  "On Home Screen": "已在主屏幕上显示",
+  "Show {title}": "显示“{title}”",
+  "Touch and hold an empty area.": "按住空白区域。",
+  "Tap Edit, then Add Widget.": "轻点“编辑”，然后轻点“添加小组件”。",
+  "Choose Tangow.": "选择 Tangow。",
+  "Touch and hold the Tangow widget.": "按住 Tangow 小组件。",
+  "Tap Edit Widget.": "轻点“编辑小组件”。",
+  "Choose {title}.": "选择“{title}”。",
+  "To also keep the content chosen by {bot}, add a second Tangow widget first.":
+    "如果还想保留 {bot} 选择的内容，请先添加第二个 Tangow 小组件。",
+  "Tap Edit, then Add Widget, and choose Tangow.":
+    "轻点“编辑”，然后轻点“添加小组件”，再选择 Tangow。",
+  "Touch and hold this widget, then tap Edit Widget.": "按住这个小组件，然后轻点“编辑小组件”。",
+  "Got it": "知道了",
   "Add this address as a remote MCP server in your app.":
     "在你的应用中将此地址添加为远程 MCP 服务器。",
   "Claude can't reach this server over the internet.": "Claude 无法通过互联网访问此服务器。",

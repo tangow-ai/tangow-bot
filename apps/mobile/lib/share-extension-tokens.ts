@@ -3,12 +3,16 @@ import type { ColorTokens } from "@tangow/ui-tokens";
 import { darkTokens, lightTokens, radii, sizes } from "@tangow/ui-tokens";
 import { PHOTO_JPEG_QUALITY, PHOTO_MAX_SIDE } from "./photo-format.js";
 
-export const SHARE_TOKENS_SWIFT_PATH = "targets/share/ShareTokens.swift";
+export const SHARE_TOKENS_SWIFT_PATH = "targets/_shared/ShareTokens.swift";
 
-/** The token slots the share extension draws with. */
+/** The token slots the extensions draw with. */
 const SLOTS = [
   "background",
   "group",
+  "card",
+  "muted",
+  "success",
+  "warning",
   "foreground",
   "mutedForeground",
   "foregroundSubtle",

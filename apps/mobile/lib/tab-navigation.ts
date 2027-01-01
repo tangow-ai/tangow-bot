@@ -62,17 +62,34 @@ export function clearPendingChat() {
 }
 
 // A second tap on the same result is a new jump, even though its message ID hasn't changed.
-let nextJump = 0;
+let lastJump = 0;
+
+export function nextJump() {
+  return String(++lastJump);
+}
+
+/** A link stacks over another conversation, which keeps its draft. */
+export function chatAction(root: NavState | undefined, to: Chat, via: ChatAction): ChatAction {
+  const top = selectedTabRoutes(root).at(-1);
+  const key = to.pathname === "/thread" ? "botId" : "groupId";
+  const open =
+    top?.name === to.pathname.slice(1) &&
+    (top.params as Chat["params"] | undefined)?.[key] === to.params[key];
+  return via === "navigate" && !open ? "push" : via;
+}
 
 /** Switching tabs targets the existing tabs navigator. Within a list, keep its stack. */
 export function chatRoute(root: NavState | undefined, to: Chat, primaryId?: string) {
   if (primaryId && to.pathname === "/thread" && to.params.botId === primaryId) {
-    const { messageId } = to.params;
+    const { messageId, editWidget } = to.params;
     return {
       screen: "(primary)",
       params: {
         screen: "index",
-        params: messageId ? { messageId, jumpId: String(++nextJump) } : {},
+        params: {
+          ...(messageId && { messageId, jumpId: nextJump() }),
+          ...(editWidget && { editWidget }),
+        },
       },
     };
   }

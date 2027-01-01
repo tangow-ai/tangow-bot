@@ -1,0 +1,1001 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Semaine du 9 au 15 mars : lecture 4 jours (lundi à jeudi), sport 1 jour (mardi), méditation 3 jours (lundi à mercredi).",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "spacing": 6,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "align": "leading",
+        "children": [
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Habitudes",
+                "size": 15,
+                "weight": "bold",
+                "color": "foreground"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "9 – 15 mars",
+                "size": 12,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 0,
+            "children": [
+              {
+                "type": "text",
+                "value": " ",
+                "size": 11,
+                "width": 100
+              },
+              {
+                "type": "text",
+                "value": "L",
+                "size": 11,
+                "color": "muted",
+                "width": 30,
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "M",
+                "size": 11,
+                "color": "muted",
+                "width": 30,
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "M",
+                "size": 11,
+                "color": "muted",
+                "width": 30,
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "J",
+                "size": 11,
+                "weight": "heavy",
+                "color": "foreground",
+                "width": 30,
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "V",
+                "size": 11,
+                "color": "muted",
+                "width": 30,
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "S",
+                "size": 11,
+                "color": "muted",
+                "width": 30,
+                "frameAlign": "center"
+              },
+              {
+                "type": "text",
+                "value": "D",
+                "size": 11,
+                "color": "muted",
+                "width": 30,
+                "frameAlign": "center"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 0,
+            "height": 22,
+            "children": [
+              {
+                "type": "text",
+                "value": "Lecture",
+                "size": 13,
+                "weight": "medium",
+                "color": "foreground",
+                "width": 100,
+                "frameAlign": "leading"
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "fill": "success",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "fill": "success",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "fill": "success",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "fill": "success",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 0,
+            "height": 22,
+            "children": [
+              {
+                "type": "text",
+                "value": "Sport",
+                "size": 13,
+                "weight": "medium",
+                "color": "foreground",
+                "width": 100,
+                "frameAlign": "leading"
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "fill": "success",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "stroke": "muted",
+                    "strokeWidth": 1.5
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 0,
+            "height": 22,
+            "children": [
+              {
+                "type": "text",
+                "value": "Méditation",
+                "size": 13,
+                "weight": "medium",
+                "color": "foreground",
+                "width": 100,
+                "frameAlign": "leading"
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "fill": "success",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "fill": "success",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "fill": "success",
+                    "accent": true
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 18,
+                    "height": 18,
+                    "stroke": "muted",
+                    "strokeWidth": 1.5
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              },
+              {
+                "type": "zstack",
+                "width": 30,
+                "children": [
+                  {
+                    "type": "circle",
+                    "width": 6,
+                    "height": 6,
+                    "fill": "border"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Semaine du 9 au 15 mars : lecture 4 jours (lundi à jeudi), sport 1 jour (mardi), méditation 3 jours (lundi à mercredi).",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "spacing": 6,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "align": "leading",
+          "children": [
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 15,
+                  "weight": "bold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Habitudes",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 12,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "9 – 15 mars",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "children": [
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": " ",
+                  "width": 100,
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "L",
+                  "width": 30,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "M",
+                  "width": 30,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "M",
+                  "width": 30,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "heavy",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "J",
+                  "width": 30,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "V",
+                  "width": 30,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "S",
+                  "width": 30,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 11,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "D",
+                  "width": 30,
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "height": 22,
+              "children": [
+                {
+                  "size": 13,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Lecture",
+                  "width": 100,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "fill": "success",
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "fill": "success",
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "fill": "success",
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "fill": "success",
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "height": 22,
+              "children": [
+                {
+                  "size": 13,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Sport",
+                  "width": 100,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "fill": "success",
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "stroke": "muted",
+                      "strokeWidth": 1.5,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "height": 22,
+              "children": [
+                {
+                  "size": 13,
+                  "weight": "medium",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Méditation",
+                  "width": 100,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "fill": "success",
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "fill": "success",
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "fill": "success",
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 18,
+                      "height": 18,
+                      "stroke": "muted",
+                      "strokeWidth": 1.5,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "zstack",
+                  "width": 30,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "width": 6,
+                      "height": 6,
+                      "fill": "border",
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

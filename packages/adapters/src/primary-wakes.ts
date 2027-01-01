@@ -231,7 +231,7 @@ export const WAKE_NO_DRAFT_REFUSAL =
 
 /**
  * Why a tool call is refused during a wake, if it is: reads run freely and wake_me_at schedules
- * the bot's own checks. One send can open a draft card after message_user supplied its introduction.
+ * the bot's own checks. It can update the home widget and prepare one draft after message_user.
  * Nothing else may write, delegate or send.
  */
 export function wakeToolRefusal(input: {
@@ -243,7 +243,12 @@ export function wakeToolRefusal(input: {
   /** The model supplied a message with message_user in this attempt. */
   messageWritten: boolean;
 }): string | undefined {
-  if (input.name === "wake_me_at") return undefined;
+  if (
+    input.name === "wake_me_at" ||
+    input.name === "set_home_widget" ||
+    input.name === "save_home_widget"
+  )
+    return undefined;
   // Another bot or a helper would act under rules of its own, past what a wake may do.
   if (WAKE_HIDDEN_TOOLS.has(input.name)) return WAKE_DELEGATION_REFUSAL;
   if (input.outbound.kind === "message") {

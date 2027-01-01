@@ -1,0 +1,311 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ pour Milan à 15 h 20, embarquement à 14 h 45, terminal 2, porte F31.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 8,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "plane",
+                "size": 14,
+                "color": "foreground",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "AZ 214 · Milan",
+                "size": 15,
+                "weight": "semibold",
+                "color": "foreground"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "15 h 20",
+                "size": 15,
+                "weight": "semibold",
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "vstack",
+            "align": "leading",
+            "children": [
+              {
+                "type": "text",
+                "value": "Embarquement",
+                "size": 13,
+                "color": "muted"
+              },
+              {
+                "type": "text",
+                "value": "14 h 45",
+                "size": 38,
+                "weight": "bold",
+                "design": "rounded",
+                "color": "foreground",
+                "accent": true
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "facts",
+            "items": [
+              {
+                "label": "Terminal",
+                "value": "2"
+              },
+              {
+                "label": "Porte",
+                "value": "F31"
+              },
+              {
+                "label": "Siège",
+                "value": "14A",
+                "private": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Départ pour Milan à 15 h 20, embarquement à 14 h 45, terminal 2, porte F31.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 8,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 14,
+                  "height": 14,
+                  "viewBox": [24, 24],
+                  "d": "M17.8 19.2L16 11 19.5 7.5C21 6 21.5 4 21 3 20 2.5 18 3 16.5 4.5L13 8 4.8 6.2C4.3 6.1 3.9 6.3 3.7 6.7L3.4 7.2C3.2 7.7 3.3 8.2 3.7 8.5L9 12 7 15H4L3 16 6 18 8 21 9 20V17L12 15 15.5 20.3C15.8 20.7 16.3 20.8 16.8 20.6L17.3 20.4C17.7 20.1 17.9 19.7 17.8 19.2Z",
+                  "stroke": "foreground",
+                  "strokeWidth": 1.1666666666666667,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "AZ 214 · Milan",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "semibold",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "15 h 20",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "vstack",
+              "align": "leading",
+              "children": [
+                {
+                  "size": 13,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Embarquement",
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 38,
+                  "weight": "bold",
+                  "color": "foreground",
+                  "design": "rounded",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "14 h 45",
+                  "accent": true,
+                  "frameAlign": "leading"
+                }
+              ],
+              "spacing": 0,
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "top",
+              "spacing": 24,
+              "children": [
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Terminal",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 17,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "2",
+                      "private": false,
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Porte",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 17,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "F31",
+                      "private": false,
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Siège",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 17,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "14A",
+                      "private": true,
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}
