@@ -997,6 +997,8 @@ export const FR_MESSAGES: Record<string, string> = {
     "Ces personnes peuvent utiliser les clés activées avec ce bot. Leur utilisation avec d’autres bots dépend du réglage de chaque clé dans le coffre.",
   "A new key is on its way.": "Une nouvelle clé est en route.",
   "Couldn't reach the server.": "Impossible de joindre le serveur.",
+  "Oh no, can't reach the server": "Oh non, impossible de joindre le serveur",
+  Details: "Détails",
   "Wrong email or password.": "E-mail ou mot de passe incorrect.",
   "This email already has an account.": "Cet e-mail a déjà un compte.",
   "Sign-ups are closed on this server.": "Les inscriptions sont fermées sur ce serveur.",

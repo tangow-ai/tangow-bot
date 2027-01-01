@@ -168,12 +168,12 @@ msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# версия} few {# версии} many {# версий} other {# версии}}"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:86
+#: src/pages/shell/use-composer-draft.ts:81
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
 msgstr "{0} (макс. {ATTACHMENT_MAX_COUNT} вложений)"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:90
+#: src/pages/shell/use-composer-draft.ts:85
 msgid "{0} (over 10 MiB)"
 msgstr "{0} (более 10 МБ)"
 
@@ -694,7 +694,7 @@ msgstr ""
 msgid "Answer"
 msgstr "Ответ"
 
-#: src/pages/shell/composer.tsx:369
+#: src/pages/shell/composer.tsx:389
 msgid "Answer {answerName}…"
 msgstr ""
 
@@ -814,6 +814,11 @@ msgstr "В архиве. Чат, память и файлы сохраняютс
 #: src/pages/GroupPanel.tsx:517
 msgid "Archiving…"
 msgstr ""
+
+#: src/pages/quick-bar/use-quick-bar-thread.ts:197
+#: src/pages/shell/use-thread-send.ts:294
+msgid "Argh, your message didn't send"
+msgstr "Ну вот, сообщение не отправилось"
 
 #: src/pages/custom-apps/AppEditor.tsx:116
 #: src/pages/custom-apps/AppEditor.tsx:117
@@ -1006,7 +1011,7 @@ msgstr "бот"
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:333
-#: src/pages/shell/use-composer-draft.ts:53
+#: src/pages/shell/use-composer-draft.ts:48
 msgid "Bot"
 msgstr "Бот"
 
@@ -1117,15 +1122,15 @@ msgstr "Не удаётся связаться с сервером."
 msgid "Cancel"
 msgstr "Отмена"
 
-#: src/pages/shell/composer-dictation.tsx:340
+#: src/pages/shell/composer-dictation.tsx:351
 msgid "Cancel dictation"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:137
+#: src/pages/shell/composer-notices.tsx:156
 msgid "Cancel edit"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:118
+#: src/pages/shell/composer-notices.tsx:137
 msgid "Cancel reply"
 msgstr "Отменить ответ"
 
@@ -1992,7 +1997,7 @@ msgstr "Не удалось обновить компьютер"
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:113
+#: src/pages/shell/use-thread-send.ts:114
 msgid "Could not update reaction"
 msgstr "Не удалось обновить реакцию"
 
@@ -2334,11 +2339,11 @@ msgstr "Настольное приложение"
 msgid "Desktop update"
 msgstr "Обновление настольного приложения"
 
-#: src/pages/shell/composer-dictation.tsx:324
+#: src/pages/shell/composer-dictation.tsx:335
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:502
+#: src/pages/shell/composer.tsx:531
 msgid "Dictating"
 msgstr ""
 
@@ -2385,7 +2390,7 @@ msgstr "Отключение…"
 msgid "Dismiss"
 msgstr "Закрыть"
 
-#: src/pages/shell/composer-notices.tsx:101
+#: src/pages/shell/composer-notices.tsx:120
 msgid "Dismiss error"
 msgstr "Закрыть ошибку"
 
@@ -2502,7 +2507,7 @@ msgid "Editing"
 msgstr ""
 
 #. placeholder {0}: rewindRemovedCount ?? 0
-#: src/pages/shell/composer-notices.tsx:133
+#: src/pages/shell/composer-notices.tsx:152
 msgid "Editing message from {rewindTime} · {0} messages after it will be removed"
 msgstr ""
 
@@ -2701,13 +2706,13 @@ msgstr "Ошибка {when}"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:192
 #: src/pages/shell/use-thread-send.ts:271
 #: src/pages/shell/use-thread-send.ts:273
-msgid "Failed to send message"
-msgstr "Не удалось отправить сообщение"
+#~ msgid "Failed to send message"
+#~ msgstr "Не удалось отправить сообщение"
 
 #: src/pages/bot-page/BotActivity.tsx:462
-#: src/pages/quick-bar/use-quick-bar-thread.ts:206
-#: src/pages/shell/use-thread-send.ts:309
-#: src/pages/shell/use-thread-send.ts:328
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
+#: src/pages/shell/use-thread-send.ts:332
+#: src/pages/shell/use-thread-send.ts:351
 msgid "Failed to stop"
 msgstr "Не удалось остановить"
 
@@ -2999,7 +3004,7 @@ msgstr "Входные данные"
 msgid "Inputs"
 msgstr "Входы"
 
-#: src/pages/shell/composer-dictation.tsx:361
+#: src/pages/shell/composer-dictation.tsx:372
 msgid "Insert dictation"
 msgstr ""
 
@@ -3342,7 +3347,7 @@ msgid "Mentions only"
 msgstr "Только упоминания"
 
 #: src/pages/bot-page/BotActivity.tsx:410
-#: src/pages/shell/composer.tsx:372
+#: src/pages/shell/composer.tsx:392
 #: src/pages/shell/message-view.tsx:92
 #: src/pages/shell/message-view.tsx:306
 msgid "Message"
@@ -3353,7 +3358,7 @@ msgstr "Сообщение"
 msgid "Message"
 msgstr "Сообщение"
 
-#: src/pages/shell/composer.tsx:371
+#: src/pages/shell/composer.tsx:391
 msgid "Message {activeName}"
 msgstr "Сообщение {activeName}"
 
@@ -3361,7 +3366,7 @@ msgstr "Сообщение {activeName}"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:390
+#: src/pages/shell/composer.tsx:437
 msgid "Message composer"
 msgstr "Поле сообщения"
 
@@ -3378,7 +3383,7 @@ msgstr "Событие сообщения"
 msgid "Message from {peer}"
 msgstr "Сообщение от {peer}"
 
-#: src/pages/shell/composer.tsx:579
+#: src/pages/shell/composer.tsx:609
 msgid "Message…"
 msgstr "Сообщение…"
 
@@ -4348,7 +4353,7 @@ msgstr "Ответить"
 msgid "Reply in several short messages"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:115
+#: src/pages/shell/composer-notices.tsx:134
 msgid "Replying to {replyName}"
 msgstr "Ответ на {replyName}"
 
@@ -4693,7 +4698,7 @@ msgstr ""
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:472
+#: src/pages/shell/composer.tsx:501
 msgid "Send"
 msgstr "Отправить"
 
@@ -4938,7 +4943,7 @@ msgid "Skipped"
 msgstr ""
 
 #. placeholder {0}: skipped.join(", ")
-#: src/pages/shell/use-composer-draft.ts:106
+#: src/pages/shell/use-composer-draft.ts:101
 msgid "Skipped {0}"
 msgstr "Пропущен {0}"
 
@@ -5014,7 +5019,7 @@ msgid "Steps"
 msgstr "Шаги"
 
 #: src/pages/bot-page/BotActivity.tsx:472
-#: src/pages/shell/composer.tsx:378
+#: src/pages/shell/composer.tsx:398
 #: src/pages/shell/side-panel.tsx:362
 #: src/pages/shell/side-panel.tsx:367
 msgid "Stop"
@@ -5310,7 +5315,7 @@ msgid "Unpin"
 msgstr "Открепить"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:182
+#: src/pages/shell/use-thread-send.ts:198
 msgid "Unsupported file type: {0}"
 msgstr "Неподдерживаемый тип файла: {0}."
 
@@ -5608,7 +5613,7 @@ msgstr ""
 #: src/components/DraftCard.tsx:53
 #: src/pages/Shell.tsx:274
 #: src/pages/shell/message-view.tsx:482
-#: src/pages/shell/use-composer-draft.ts:52
+#: src/pages/shell/use-composer-draft.ts:47
 msgid "You"
 msgstr "Вы"
 

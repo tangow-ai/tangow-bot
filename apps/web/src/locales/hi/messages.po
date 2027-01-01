@@ -168,12 +168,12 @@ msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# संस्करण} other {# संस्करण}}"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:86
+#: src/pages/shell/use-composer-draft.ts:81
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
 msgstr "{0} (अधिकतम {ATTACHMENT_MAX_COUNT} अटैचमेंट)"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:90
+#: src/pages/shell/use-composer-draft.ts:85
 msgid "{0} (over 10 MiB)"
 msgstr "{0} (10 MiB से अधिक)"
 
@@ -694,7 +694,7 @@ msgstr ""
 msgid "Answer"
 msgstr "उत्तर"
 
-#: src/pages/shell/composer.tsx:369
+#: src/pages/shell/composer.tsx:389
 msgid "Answer {answerName}…"
 msgstr ""
 
@@ -814,6 +814,11 @@ msgstr "आर्काइव किया गया। चैट, मेमो�
 #: src/pages/GroupPanel.tsx:517
 msgid "Archiving…"
 msgstr ""
+
+#: src/pages/quick-bar/use-quick-bar-thread.ts:197
+#: src/pages/shell/use-thread-send.ts:294
+msgid "Argh, your message didn't send"
+msgstr "अरे, आपका मैसेज नहीं गया"
 
 #: src/pages/custom-apps/AppEditor.tsx:116
 #: src/pages/custom-apps/AppEditor.tsx:117
@@ -1006,7 +1011,7 @@ msgstr "बॉट"
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:333
-#: src/pages/shell/use-composer-draft.ts:53
+#: src/pages/shell/use-composer-draft.ts:48
 msgid "Bot"
 msgstr "बॉट"
 
@@ -1117,15 +1122,15 @@ msgstr "सर्वर तक नहीं पहुंचा जा सका�
 msgid "Cancel"
 msgstr "रद्द करें"
 
-#: src/pages/shell/composer-dictation.tsx:340
+#: src/pages/shell/composer-dictation.tsx:351
 msgid "Cancel dictation"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:137
+#: src/pages/shell/composer-notices.tsx:156
 msgid "Cancel edit"
 msgstr "संपादन रद्द करें"
 
-#: src/pages/shell/composer-notices.tsx:118
+#: src/pages/shell/composer-notices.tsx:137
 msgid "Cancel reply"
 msgstr "उत्तर रद्द करें"
 
@@ -1992,7 +1997,7 @@ msgstr "कंप्यूटर अपडेट नहीं हो सका"
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:113
+#: src/pages/shell/use-thread-send.ts:114
 msgid "Could not update reaction"
 msgstr "रिएक्शन अपडेट नहीं हो सका"
 
@@ -2334,11 +2339,11 @@ msgstr ""
 msgid "Desktop update"
 msgstr ""
 
-#: src/pages/shell/composer-dictation.tsx:324
+#: src/pages/shell/composer-dictation.tsx:335
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:502
+#: src/pages/shell/composer.tsx:531
 msgid "Dictating"
 msgstr ""
 
@@ -2385,7 +2390,7 @@ msgstr "डिस्कनेक्ट हो रहा है…"
 msgid "Dismiss"
 msgstr "बंद करें"
 
-#: src/pages/shell/composer-notices.tsx:101
+#: src/pages/shell/composer-notices.tsx:120
 msgid "Dismiss error"
 msgstr "त्रुटि बंद करें"
 
@@ -2502,7 +2507,7 @@ msgid "Editing"
 msgstr ""
 
 #. placeholder {0}: rewindRemovedCount ?? 0
-#: src/pages/shell/composer-notices.tsx:133
+#: src/pages/shell/composer-notices.tsx:152
 msgid "Editing message from {rewindTime} · {0} messages after it will be removed"
 msgstr "{rewindTime} का संदेश संपादित किया जा रहा है · उसके बाद के {0} संदेश हटा दिए जाएँगे"
 
@@ -2701,13 +2706,13 @@ msgstr "{when} विफल"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:192
 #: src/pages/shell/use-thread-send.ts:271
 #: src/pages/shell/use-thread-send.ts:273
-msgid "Failed to send message"
-msgstr "संदेश भेजने में विफल"
+#~ msgid "Failed to send message"
+#~ msgstr "संदेश भेजने में विफल"
 
 #: src/pages/bot-page/BotActivity.tsx:462
-#: src/pages/quick-bar/use-quick-bar-thread.ts:206
-#: src/pages/shell/use-thread-send.ts:309
-#: src/pages/shell/use-thread-send.ts:328
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
+#: src/pages/shell/use-thread-send.ts:332
+#: src/pages/shell/use-thread-send.ts:351
 msgid "Failed to stop"
 msgstr "रोकने में विफल"
 
@@ -2999,7 +3004,7 @@ msgstr "इनपुट"
 msgid "Inputs"
 msgstr "इनपुट"
 
-#: src/pages/shell/composer-dictation.tsx:361
+#: src/pages/shell/composer-dictation.tsx:372
 msgid "Insert dictation"
 msgstr ""
 
@@ -3342,7 +3347,7 @@ msgid "Mentions only"
 msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:410
-#: src/pages/shell/composer.tsx:372
+#: src/pages/shell/composer.tsx:392
 #: src/pages/shell/message-view.tsx:92
 #: src/pages/shell/message-view.tsx:306
 msgid "Message"
@@ -3353,7 +3358,7 @@ msgstr "संदेश"
 msgid "Message"
 msgstr "संदेश"
 
-#: src/pages/shell/composer.tsx:371
+#: src/pages/shell/composer.tsx:391
 msgid "Message {activeName}"
 msgstr "{activeName} को संदेश भेजें"
 
@@ -3361,7 +3366,7 @@ msgstr "{activeName} को संदेश भेजें"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:390
+#: src/pages/shell/composer.tsx:437
 msgid "Message composer"
 msgstr "संदेश रचयिता"
 
@@ -3378,7 +3383,7 @@ msgstr ""
 msgid "Message from {peer}"
 msgstr "{peer} का संदेश"
 
-#: src/pages/shell/composer.tsx:579
+#: src/pages/shell/composer.tsx:609
 msgid "Message…"
 msgstr "संदेश…"
 
@@ -4348,7 +4353,7 @@ msgstr "उत्तर दें"
 msgid "Reply in several short messages"
 msgstr "कई छोटे संदेशों में उत्तर दें"
 
-#: src/pages/shell/composer-notices.tsx:115
+#: src/pages/shell/composer-notices.tsx:134
 msgid "Replying to {replyName}"
 msgstr "{replyName} को उत्तर दे रहे हैं"
 
@@ -4693,7 +4698,7 @@ msgstr ""
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:472
+#: src/pages/shell/composer.tsx:501
 msgid "Send"
 msgstr "भेजें"
 
@@ -4938,7 +4943,7 @@ msgid "Skipped"
 msgstr ""
 
 #. placeholder {0}: skipped.join(", ")
-#: src/pages/shell/use-composer-draft.ts:106
+#: src/pages/shell/use-composer-draft.ts:101
 msgid "Skipped {0}"
 msgstr "{0} को छोड़ा गया"
 
@@ -5014,7 +5019,7 @@ msgid "Steps"
 msgstr "चरण"
 
 #: src/pages/bot-page/BotActivity.tsx:472
-#: src/pages/shell/composer.tsx:378
+#: src/pages/shell/composer.tsx:398
 #: src/pages/shell/side-panel.tsx:362
 #: src/pages/shell/side-panel.tsx:367
 msgid "Stop"
@@ -5310,7 +5315,7 @@ msgid "Unpin"
 msgstr "पिन हटाएं"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:182
+#: src/pages/shell/use-thread-send.ts:198
 msgid "Unsupported file type: {0}"
 msgstr "असमर्थित फ़ाइल प्रकार: {0}"
 
@@ -5608,7 +5613,7 @@ msgstr "कल"
 #: src/components/DraftCard.tsx:53
 #: src/pages/Shell.tsx:274
 #: src/pages/shell/message-view.tsx:482
-#: src/pages/shell/use-composer-draft.ts:52
+#: src/pages/shell/use-composer-draft.ts:47
 msgid "You"
 msgstr "आप"
 

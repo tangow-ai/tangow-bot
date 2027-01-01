@@ -168,12 +168,12 @@ msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, other {버전 #개}}"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:86
+#: src/pages/shell/use-composer-draft.ts:81
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
 msgstr "{0} (첨부 파일 최대 {ATTACHMENT_MAX_COUNT}개)"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:90
+#: src/pages/shell/use-composer-draft.ts:85
 msgid "{0} (over 10 MiB)"
 msgstr "{0} (10 MiB 초과)"
 
@@ -694,7 +694,7 @@ msgstr ""
 msgid "Answer"
 msgstr "답변"
 
-#: src/pages/shell/composer.tsx:369
+#: src/pages/shell/composer.tsx:389
 msgid "Answer {answerName}…"
 msgstr ""
 
@@ -814,6 +814,11 @@ msgstr "보관되었습니다. 대화, 기억, 파일은 유지됩니다."
 #: src/pages/GroupPanel.tsx:517
 msgid "Archiving…"
 msgstr ""
+
+#: src/pages/quick-bar/use-quick-bar-thread.ts:197
+#: src/pages/shell/use-thread-send.ts:294
+msgid "Argh, your message didn't send"
+msgstr "앗, 메시지가 안 갔어요"
 
 #: src/pages/custom-apps/AppEditor.tsx:116
 #: src/pages/custom-apps/AppEditor.tsx:117
@@ -1006,7 +1011,7 @@ msgstr "Bot"
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:333
-#: src/pages/shell/use-composer-draft.ts:53
+#: src/pages/shell/use-composer-draft.ts:48
 msgid "Bot"
 msgstr "봇"
 
@@ -1117,15 +1122,15 @@ msgstr "서버에 연결할 수 없습니다."
 msgid "Cancel"
 msgstr "취소"
 
-#: src/pages/shell/composer-dictation.tsx:340
+#: src/pages/shell/composer-dictation.tsx:351
 msgid "Cancel dictation"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:137
+#: src/pages/shell/composer-notices.tsx:156
 msgid "Cancel edit"
 msgstr "편집 취소"
 
-#: src/pages/shell/composer-notices.tsx:118
+#: src/pages/shell/composer-notices.tsx:137
 msgid "Cancel reply"
 msgstr "답장 취소"
 
@@ -1992,7 +1997,7 @@ msgstr "컴퓨터를 업데이트할 수 없습니다"
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:113
+#: src/pages/shell/use-thread-send.ts:114
 msgid "Could not update reaction"
 msgstr "반응을 업데이트할 수 없습니다"
 
@@ -2334,11 +2339,11 @@ msgstr ""
 msgid "Desktop update"
 msgstr ""
 
-#: src/pages/shell/composer-dictation.tsx:324
+#: src/pages/shell/composer-dictation.tsx:335
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:502
+#: src/pages/shell/composer.tsx:531
 msgid "Dictating"
 msgstr ""
 
@@ -2385,7 +2390,7 @@ msgstr "연결 해제 중…"
 msgid "Dismiss"
 msgstr "닫기"
 
-#: src/pages/shell/composer-notices.tsx:101
+#: src/pages/shell/composer-notices.tsx:120
 msgid "Dismiss error"
 msgstr "오류 닫기"
 
@@ -2502,7 +2507,7 @@ msgid "Editing"
 msgstr ""
 
 #. placeholder {0}: rewindRemovedCount ?? 0
-#: src/pages/shell/composer-notices.tsx:133
+#: src/pages/shell/composer-notices.tsx:152
 msgid "Editing message from {rewindTime} · {0} messages after it will be removed"
 msgstr "{rewindTime}의 메시지를 편집 중 · 이후 메시지 {0}개가 삭제됩니다"
 
@@ -2701,13 +2706,13 @@ msgstr "{when} 실패"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:192
 #: src/pages/shell/use-thread-send.ts:271
 #: src/pages/shell/use-thread-send.ts:273
-msgid "Failed to send message"
-msgstr "메시지를 보내지 못했습니다."
+#~ msgid "Failed to send message"
+#~ msgstr "메시지를 보내지 못했습니다."
 
 #: src/pages/bot-page/BotActivity.tsx:462
-#: src/pages/quick-bar/use-quick-bar-thread.ts:206
-#: src/pages/shell/use-thread-send.ts:309
-#: src/pages/shell/use-thread-send.ts:328
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
+#: src/pages/shell/use-thread-send.ts:332
+#: src/pages/shell/use-thread-send.ts:351
 msgid "Failed to stop"
 msgstr "작업을 중지하지 못했습니다."
 
@@ -2999,7 +3004,7 @@ msgstr "입력"
 msgid "Inputs"
 msgstr "입력값"
 
-#: src/pages/shell/composer-dictation.tsx:361
+#: src/pages/shell/composer-dictation.tsx:372
 msgid "Insert dictation"
 msgstr ""
 
@@ -3342,7 +3347,7 @@ msgid "Mentions only"
 msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:410
-#: src/pages/shell/composer.tsx:372
+#: src/pages/shell/composer.tsx:392
 #: src/pages/shell/message-view.tsx:92
 #: src/pages/shell/message-view.tsx:306
 msgid "Message"
@@ -3353,7 +3358,7 @@ msgstr "메시지"
 msgid "Message"
 msgstr "메시지"
 
-#: src/pages/shell/composer.tsx:371
+#: src/pages/shell/composer.tsx:391
 msgid "Message {activeName}"
 msgstr "{activeName}에게 메시지 보내기"
 
@@ -3361,7 +3366,7 @@ msgstr "{activeName}에게 메시지 보내기"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:390
+#: src/pages/shell/composer.tsx:437
 msgid "Message composer"
 msgstr "메시지 작성기"
 
@@ -3378,7 +3383,7 @@ msgstr ""
 msgid "Message from {peer}"
 msgstr "{peer}의 메시지"
 
-#: src/pages/shell/composer.tsx:579
+#: src/pages/shell/composer.tsx:609
 msgid "Message…"
 msgstr "메시지를 입력하세요"
 
@@ -4348,7 +4353,7 @@ msgstr "답장"
 msgid "Reply in several short messages"
 msgstr "여러 개의 짧은 메시지로 답장"
 
-#: src/pages/shell/composer-notices.tsx:115
+#: src/pages/shell/composer-notices.tsx:134
 msgid "Replying to {replyName}"
 msgstr "{replyName}에게 답장"
 
@@ -4693,7 +4698,7 @@ msgstr ""
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:472
+#: src/pages/shell/composer.tsx:501
 msgid "Send"
 msgstr "보내기"
 
@@ -4938,7 +4943,7 @@ msgid "Skipped"
 msgstr ""
 
 #. placeholder {0}: skipped.join(", ")
-#: src/pages/shell/use-composer-draft.ts:106
+#: src/pages/shell/use-composer-draft.ts:101
 msgid "Skipped {0}"
 msgstr "{0} 건너뜀"
 
@@ -5014,7 +5019,7 @@ msgid "Steps"
 msgstr "실행 단계"
 
 #: src/pages/bot-page/BotActivity.tsx:472
-#: src/pages/shell/composer.tsx:378
+#: src/pages/shell/composer.tsx:398
 #: src/pages/shell/side-panel.tsx:362
 #: src/pages/shell/side-panel.tsx:367
 msgid "Stop"
@@ -5310,7 +5315,7 @@ msgid "Unpin"
 msgstr "고정 해제"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:182
+#: src/pages/shell/use-thread-send.ts:198
 msgid "Unsupported file type: {0}"
 msgstr "지원하지 않는 파일 형식: {0}"
 
@@ -5608,7 +5613,7 @@ msgstr "어제"
 #: src/components/DraftCard.tsx:53
 #: src/pages/Shell.tsx:274
 #: src/pages/shell/message-view.tsx:482
-#: src/pages/shell/use-composer-draft.ts:52
+#: src/pages/shell/use-composer-draft.ts:47
 msgid "You"
 msgstr "나"
 
