@@ -118,12 +118,15 @@ passing under it.
   header's row, and takes the row under it where that one is too narrow. The document is marked
   `data-voice-detached`, and what lies there starts lower or stops 16 before it. It stays above
   every dialog, which stands in the room under its lower row. There it is centred on the window,
-  always on that row, and takes `rk-glass-list`, since the veil would show through `control`. Over
+  always on that row, and eases to `rk-glass-list`, since the veil would show through `control`. Over
   the image viewer, black in both themes, it takes the dark theme. A name too long for the pill
   takes `rk-voice-name`, here and in the header: no ellipsis, it runs to the end of its room and
   fades out over the last 16, so one word space follows it. A name that fits is not faded.
   The pill travels from one place to the next, and a change midway starts from where it is
-  drawn (`VoicePillTravel`). Pausing moves neither its edges nor its cross: the bars and the
+  drawn (`VoicePillTravel`). Between two pages it flies on the `list` fill, as the title or the
+  thread it crosses is already in place. When the voice ends, an inert copy of it, on that
+  same fill, closes on the face, behind the title in the header. What it covers takes no press
+  until it is gone, and no hover until the pointer moves. Pausing moves neither its edges nor its cross: the bars and the
   microphone share the width of "Resume".
 - Composer: `control`, at least 48 high, radius 24, the column's width,
   floating 20 above the window's bottom edge. iPhone: a 48 pill beside a

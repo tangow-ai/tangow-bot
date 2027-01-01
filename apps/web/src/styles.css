@@ -167,6 +167,10 @@ html[data-surface="quick-bar"] #root {
     --thread-fade-top-end: revert-layer;
     padding-top: revert-layer;
   }
+  /* Its pane stops clipping while the pill flies in (`unclipPane`), and keeps its corners. */
+  .rk-voice-beside .rk-scroll-edge {
+    border-radius: var(--radius-pane) var(--radius-pane) 0 0;
+  }
 }
 @container voice-room (width >= 66rem) {
   .rk-voice-room > * {

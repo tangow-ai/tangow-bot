@@ -975,7 +975,59 @@ function expectTravel(frames: Frame[], where: string) {
   expect(Math.max(...gone), `${where}: past its place`).toBeLessThan(1.02);
 }
 
-test("the pill travels between its places, only jumps with reduced motion, and a pause moves nothing", async ({
+async function endVoice(page: Page) {
+  await restingPill(page);
+  return page.getByTestId("voice-pill").evaluate(async (pill) => {
+    const from = pill.getBoundingClientRect();
+    const cross = pill.querySelector<HTMLElement>('[aria-label="End voice"]')!;
+    const face = pill.querySelector("button > *")!.getBoundingClientRect();
+    const at = cross.getBoundingClientRect();
+    const widths: number[] = [];
+    let inReach = false;
+    const room = () =>
+      [...document.querySelectorAll('[role="dialog"], .rk-thread-mask, .rk-voice-row')]
+        .map((element) => {
+          const { y, height } = element.getBoundingClientRect();
+          if (element.matches(".rk-thread-mask")) return getComputedStyle(element).paddingTop;
+          return element.matches(".rk-voice-row") ? height : Math.round(y);
+        })
+        .join(" ");
+    const kept = room();
+    let narrowestWithRoom = from.width;
+    const { liveVoice } = window as unknown as { liveVoice: { app: RTCPeerConnection } };
+    const microphone = liveVoice.app.getSenders()[0]!.track!;
+    cross.click();
+    await new Promise(requestAnimationFrame);
+    const listens = microphone.readyState === "live";
+    for (;;) {
+      await new Promise(requestAnimationFrame);
+      const copy = document.querySelector("[data-voice-closing]");
+      if (!copy) break;
+      const box = copy.getBoundingClientRect();
+      const [, right = 0, , left = 0] = (getComputedStyle(copy).clipPath.match(/-?[\d.]+px/g) ?? [])
+        .slice(0, 4)
+        .map(Number.parseFloat);
+      const width = box.width - Math.max(0, right) - Math.max(0, left);
+      widths.push(width);
+      if (room() === kept) narrowestWithRoom = Math.min(narrowestWithRoom, width);
+      for (const button of copy.querySelectorAll("button")) button.focus();
+      const under = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+      inReach ||= copy.contains(document.activeElement) || Boolean(under?.closest("button, a"));
+    }
+    const roomLeft = room() !== kept;
+    return {
+      from: from.width,
+      face: face.width,
+      widths,
+      inReach,
+      listens,
+      narrowestWithRoom,
+      roomLeft,
+    };
+  });
+}
+
+test("the pill travels between its places, closes as the voice ends, only jumps with reduced motion, and a pause moves nothing", async ({
   page,
 }) => {
   await signUpWithVoice(page);
@@ -1016,6 +1068,46 @@ test("the pill travels between its places, only jumps with reduced motion, and a
     }
   }
 
+  const start = async () => {
+    await page.getByTestId("open-voice").click();
+    await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+  };
+  const ends = [
+    ["in the header", async () => {}],
+    ["detached", leave],
+    ["over a dialog", () => leave().then(open)],
+  ] as const;
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const [place, go] of ends) {
+      await go();
+      const where = `ending ${place}, ${width} wide`;
+      const ending = await endVoice(page);
+      const { from, face, widths, inReach, listens } = ending;
+      expect(listens, where).toBe(false);
+      expect(widths[0], where).toBeCloseTo(from, 0);
+      expect(
+        widths.filter((seen) => seen < from - 10 && seen > face + 10).length,
+        where,
+      ).toBeGreaterThan(3);
+      expect(Math.min(...widths), where).toBeLessThan(face + 8);
+      expect(inReach, where).toBe(false);
+      expect(ending.narrowestWithRoom, `${where}: the page waits`).toBeLessThan(face + 8);
+      expect(ending.roomLeft, where).toBe(place !== "in the header");
+      await expect(pill).toHaveCount(0);
+      if (place === "over a dialog") await close();
+      await page.goto(`/app/${chief!.id}`);
+      await start();
+    }
+  }
+  const closing = page.locator("[data-voice-closing]");
+  await end.click();
+  await expect(closing).toHaveCount(1);
+  await page.getByTestId("open-voice").click();
+  // Read once: a retry would outlast the closing and pass without the restart stopping it.
+  expect(await closing.count()).toBe(0);
+  await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+
   await page.setViewportSize({ width: 1440, height: 844 });
   await leave();
   await restingPill(page);
@@ -1032,6 +1124,9 @@ test("the pill travels between its places, only jumps with reduced motion, and a
     const places = new Set((await pillFrames(page, go)).map(({ x, y }) => `${x} ${y}`));
     expect(places.size, `${move}, reduced motion`).toBe(2);
   }
+
+  expect((await endVoice(page)).widths, "ending with reduced motion").toEqual([]);
+  await start();
 
   await leave();
   await expect(page.locator("[data-voice-detached]")).toBeVisible();
