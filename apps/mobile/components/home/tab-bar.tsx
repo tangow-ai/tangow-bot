@@ -1,3 +1,4 @@
+import { primaryInboxBot } from "@tangow/core";
 import { motion, sizes } from "@tangow/ui-tokens";
 import type { Tabs } from "expo-router";
 import type { ComponentProps } from "react";
@@ -15,7 +16,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { selectionHaptic } from "../../lib/haptics";
 import { useI18n } from "../../lib/i18n";
-import { primaryInboxBot } from "../../lib/inbox-spaces";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native";
 import { shadowsForAppearance } from "../../lib/theme";
 import { BottomScrollEdge } from "../ambient-background";

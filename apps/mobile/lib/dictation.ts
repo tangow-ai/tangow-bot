@@ -118,7 +118,7 @@ const USUAL_REGION: Record<string, string> = {
 };
 
 /** The spoken language in the device's region (`fr` on an `en-FR` phone gives `fr-FR`). */
-function requestedLocale(spokenLanguage: string | undefined): string {
+export function requestedLocale(spokenLanguage: string | undefined): string {
   const device = deviceLocale();
   if (!spokenLanguage) return device;
   const [language, region] = device.replace(/_/g, "-").split("-");

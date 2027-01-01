@@ -276,7 +276,8 @@ function inlinePreviewHost(item: ThreadItem, messageId: EntryId | undefined) {
   return inline ? messageId : undefined;
 }
 
-function onChain(entries: readonly ThreadEntry[]): ThreadEntry[] {
+/** The entries a page still shows once its rewinds and clears cut the rest. */
+export function onChain(entries: readonly ThreadEntry[]): ThreadEntry[] {
   let kept: ThreadEntry[] = [];
   for (const entry of byId(entries)) {
     if (entry.type === "rewind") {

@@ -1,5 +1,6 @@
 import type { BotSection, Space } from "@tangow/contracts";
 import { BOTS_SECTION_ICON, SECTION_ICONS, sectionIconOrDefault } from "@tangow/contracts";
+import { spaceInboxItems } from "@tangow/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -28,7 +29,6 @@ import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import type { InboxSpaceItem } from "../lib/inbox-spaces";
-import { spaceInboxItems } from "../lib/inbox-spaces";
 import { native, useMobileTokens, useThemedStyles } from "../lib/native";
 import type { OrganizeResult } from "../lib/sections";
 import { applyDrop } from "../lib/sections";

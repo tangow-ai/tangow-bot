@@ -1,3 +1,4 @@
+import { applyCollapsedSections, inboxBlocks, spaceHasUnread, spaceInboxItems } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LayoutAnimationConfig } from "react-native";
 import { LayoutAnimation } from "react-native";
@@ -5,12 +6,6 @@ import { useReducedMotion } from "react-native-reanimated";
 import { ALL_SPACES_VIEW_KEY, spaceFold } from "../../lib/all-spaces";
 import { useI18n } from "../../lib/i18n";
 import type { InboxBlock, InboxSpace } from "../../lib/inbox-spaces";
-import {
-  applyCollapsedSections,
-  inboxBlocks,
-  spaceHasUnread,
-  spaceInboxItems,
-} from "../../lib/inbox-spaces";
 import { loadCollapsedSections, saveCollapsedSections } from "../../lib/section-collapse";
 import { useInbox } from "./inbox-provider";
 

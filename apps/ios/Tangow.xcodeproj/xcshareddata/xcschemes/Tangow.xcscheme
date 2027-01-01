@@ -1,0 +1,10 @@
+<Scheme version="1.7">
+<BuildAction buildImplicitDependencies="YES"><BuildActionEntries>
+<BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="00000000000000000000000A" BuildableName="Tangow.app" BlueprintName="Tangow" ReferencedContainer="container:Tangow.xcodeproj"/></BuildActionEntry>
+</BuildActionEntries></BuildAction>
+<TestAction buildConfiguration="Debug"><Testables>
+<TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="000000000000000000000014" BuildableName="TangowTests.xctest" BlueprintName="TangowTests" ReferencedContainer="container:Tangow.xcodeproj"/></TestableReference>
+<TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="00000000000000000000001E" BuildableName="TangowUITests.xctest" BlueprintName="TangowUITests" ReferencedContainer="container:Tangow.xcodeproj"/></TestableReference>
+</Testables></TestAction>
+<LaunchAction buildConfiguration="Debug"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="00000000000000000000000A" BuildableName="Tangow.app" BlueprintName="Tangow" ReferencedContainer="container:Tangow.xcodeproj"/></BuildableProductRunnable></LaunchAction>
+</Scheme>
