@@ -1158,6 +1158,7 @@ test("the pill travels between its places, closes as the voice ends, only jumps 
   const start = async () => {
     await page.getByTestId("open-voice").click();
     await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+    await expect(pill.getByTestId("voice-bars"), "the pill is open").toBeVisible();
   };
   const ends = [
     ["in the header", async () => {}],
