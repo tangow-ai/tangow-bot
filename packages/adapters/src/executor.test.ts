@@ -4,7 +4,12 @@ import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import type { MessageBlock } from "@tangow/contracts";
 import { CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
-import { BOT_DELEGATION_GUIDANCE, BOT_OFFER_DEDICATED_BOT, ONCE_ROUTINE_CRON } from "@tangow/core";
+import {
+  BOT_CREATION_GUIDANCE,
+  BOT_DELEGATION_GUIDANCE,
+  BOT_OFFER_DEDICATED_BOT,
+  ONCE_ROUTINE_CRON,
+} from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -1859,8 +1864,6 @@ describe("buildSystemInstructions", () => {
   });
 
   describe("spawn_bot guidance", () => {
-    const always =
-      "spawn_bot creates a lasting regular bot (own chat, computer, memory) that appears in the user's bot list. If the user asked to create a bot, call spawn_bot once and stop. Do not run_subagent to demo it. Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow. It always pauses for the user's approval; never claim the bot exists before the tool succeeds.";
     const bare = {
       botInstructions: parts.botInstructions,
       hasHistoricalContext: false,
@@ -1869,11 +1872,15 @@ describe("buildSystemInstructions", () => {
       workspaceInstruction: parts.workspaceInstruction,
     };
 
-    it("always says never to create a bot unprompted, and drops the old sentence", () => {
-      for (const variant of [parts, bare, { ...bare, userTurn: true }]) {
-        const instructions = buildSystemInstructions(variant);
-        expect(instructions).toContain(always);
-        expect(instructions.split("Do not run_subagent to demo it.")).toHaveLength(2);
+    it("gives both harnesses the creation guide except in external chat", () => {
+      for (const build of [buildSystemInstructions, buildHarnessAddendum]) {
+        const direct = build(bare);
+        const external = build({ ...bare, externalAgent: true });
+        expect(direct).toContain(BOT_CREATION_GUIDANCE);
+        expect(direct).toContain("schedule_list");
+        expect(external).not.toContain(BOT_CREATION_GUIDANCE);
+        expect(external).not.toContain("spawn_bot");
+        expect(external).not.toContain("schedule_list");
       }
     });
 

@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import type { McpGrantResult, McpGrants } from "@tangow/auth";
+import { BOT_CREATION_GUIDANCE } from "@tangow/core";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_RPC_REQUEST_BYTES } from "../request-body-limit.js";
@@ -59,7 +59,6 @@ async function mounted(lookup: (token: string) => Promise<McpGrantResult> = asyn
 
 describe("MCP skills", () => {
   const uri = "skill://create-bot/SKILL.md";
-  const guide = new URL("./skills/create-bot/SKILL.md", import.meta.url);
   const modern = "2026-07-28";
 
   async function client(version: string) {
@@ -88,12 +87,6 @@ describe("MCP skills", () => {
     return { rpc, resolveMcpGrant };
   }
 
-  it("loads the create-bot catalog in strict mode", async () => {
-    const files = memorySkillFiles({ "create-bot/SKILL.md": await readFile(guide, "utf8") });
-    const catalog = await SkillsExtension.load(files, { strict: true });
-    expect(catalog.entries).toMatchObject([{ uri }]);
-  });
-
   it.each([INITIALIZE.params.protocolVersion, modern])(
     "only serves create-bot with configuration access on %s",
     async (version) => {
@@ -101,9 +94,17 @@ describe("MCP skills", () => {
       const skill = { uri, frontmatter: { name: "create-bot" } };
       expect(await rpc("skills/list")).toMatchObject({ result: { skills: [skill] } });
       expect(await rpc("skills/get", { uri })).toMatchObject({ result: { skill } });
-      expect(await rpc("resources/read", { uri }, uri)).toMatchObject({
-        result: { contents: [{ uri, text: await readFile(guide, "utf8") }] },
+      const resource = await rpc("resources/read", { uri }, uri);
+      expect(resource).toMatchObject({ result: { contents: [{ uri, text: expect.any(String) }] } });
+      const guide = resource.result.contents[0].text;
+      expect(guide).toContain(BOT_CREATION_GUIDANCE);
+      const name = "get_team_design_guide";
+      expect(await rpc("tools/call", { name }, name)).toMatchObject({
+        result: { content: [{ type: "text", text: guide }] },
       });
+      const files = memorySkillFiles({ "create-bot/SKILL.md": guide });
+      const catalog = await SkillsExtension.load(files, { strict: true });
+      expect(catalog.entries).toMatchObject([{ uri }]);
 
       resolveMcpGrant.mockResolvedValue({ ...OK, scopes: ["tangow:memory"] });
       const unavailable = { error: { code: -32601 } };
@@ -113,14 +114,10 @@ describe("MCP skills", () => {
     },
   );
 
-  it("advertises skills and serves tools without opening subscriptions on 2026-07-28", async () => {
+  it("advertises skills without opening subscriptions on 2026-07-28", async () => {
     const { rpc } = await client(modern);
     expect(await rpc("server/discover")).toMatchObject({
       result: { capabilities: { extensions: { "io.modelcontextprotocol/skills": {} } } },
-    });
-    const name = "get_team_design_guide";
-    expect(await rpc("tools/call", { name }, name)).toMatchObject({
-      result: { content: [{ text: await readFile(guide, "utf8") }] },
     });
     expect(
       await rpc("subscriptions/listen", { notifications: { resourcesListChanged: true } }),

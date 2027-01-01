@@ -9,6 +9,7 @@ import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/
 import type { McpGrants } from "@tangow/auth";
 import { MCP_ACCESS_SCOPES, MCP_CHAT_SCOPE, MCP_CONFIGURE_SCOPE } from "@tangow/auth";
 import { ActorSchema } from "@tangow/contracts";
+import { BOT_CREATION_GUIDANCE } from "@tangow/core";
 import { getLogger } from "@tangow/logging";
 import type { Context, Hono } from "hono";
 import { cors } from "hono/cors";
@@ -32,7 +33,8 @@ export interface McpDeps {
 export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
   const { grants, router, trusted } = deps;
   const file = "create-bot/SKILL.md";
-  const guide = await readFile(new URL(`./skills/${file}`, import.meta.url), "utf8");
+  const skill = await readFile(new URL(`./skills/${file}`, import.meta.url), "utf8");
+  const guide = `${skill}\n## Design each bot\n\n${BOT_CREATION_GUIDANCE}\n`;
   const skills = await SkillsExtension.load(memorySkillFiles({ [file]: guide }));
   const { version } = JSON.parse(
     await readFile(new URL("../../package.json", import.meta.url), "utf8"),

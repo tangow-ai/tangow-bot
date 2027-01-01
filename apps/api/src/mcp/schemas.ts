@@ -96,13 +96,13 @@ export const TOOLS = {
   },
   list_bots: {
     description:
-      "List the bots of this space, with their id and full instructions. Call it before creating a bot, to avoid a duplicate, and before update_bot.",
+      "List the bots of this space, with their id and, for bots the person owns, full instructions. Call it before creating a bot, to avoid a duplicate, and before update_bot.",
     annotations: read,
     input: z.strictObject({}),
   },
   create_bot: {
     description:
-      "Create a bot in this space. It starts nothing: the bot works when someone writes to it or when one of its routines runs. To change a bot that exists, use update_bot.",
+      "Read get_team_design_guide first unless the create-bot skill is loaded. Create a bot in this space. It starts nothing: the bot works when someone writes to it or when one of its routines runs. To change a bot that exists, use update_bot.",
     annotations: create,
     input: z.strictObject({
       name: botName.describe("Name shown in the app, at most 80 characters."),
@@ -114,10 +114,10 @@ export const TOOLS = {
       description: botDescription
         .optional()
         .describe(
-          "One or two sentences on what it does, for people and for the other bots. The bot itself does not follow it: put its orders in instructions.",
+          "One or two sentences on what it does, for people and for the other bots. If instructions are empty, the bot falls back to its name, title and description.",
         ),
       instructions: botInstructions.describe(
-        "What the bot follows in every conversation: its job, method, tone, limits, and when to ask the person. Write to the bot, as You.",
+        "Durable rules specific to this bot, as described in the create-bot guide. Omit personal background.",
       ),
       spawnKey: z
         .string()
@@ -141,7 +141,7 @@ export const TOOLS = {
       description: botDescription
         .optional()
         .describe(
-          "New text on what it does, for people and other bots. The bot does not follow it.",
+          "New text on what it does, for people and other bots. It contributes to the bot's role only when instructions are empty.",
         ),
       instructions: botInstructions
         .optional()
@@ -198,7 +198,7 @@ export const TOOLS = {
   },
   list_routines: {
     description:
-      "List the routines of this space, or of one bot: scheduled or event-triggered work, with id, full prompt, schedules, timezone, whether active, and next and last run. Call it before update_routine.",
+      "List the routines of this space, or of one bot: scheduled or event-triggered work, with id, full prompt, schedules, timezone, whether active, and next and last run. If a routine already covers the request, leave it unchanged. notify=false inherits bot settings and does not tell you whether notifications are off. Call it before update_routine.",
     annotations: read,
     input: z.strictObject({
       botId: z.string().min(1).optional().describe("Only this bot's routines. Omit for all."),
@@ -271,7 +271,9 @@ export const TOOLS = {
       notify: z
         .boolean()
         .optional()
-        .describe("Notify the person at each run that has something to say."),
+        .describe(
+          "Override the bot's notification settings for runs with something to report. Only change when explicitly requested.",
+        ),
       webhookEnabled: z.boolean().optional().describe("Run on a webhook call."),
       githubEnabled: z.boolean().optional().describe("Run on GitHub events."),
     }),
@@ -338,7 +340,7 @@ export const TOOLS = {
   },
   get_team_design_guide: {
     description:
-      "Read how to turn what the person wants into a good bot or team: what to create, when to propose first, how to write the instructions. Call it before you create a bot or a team, or when they describe a need without saying what to create. Skip it if the create-bot skill is already loaded or they already spelled out the change.",
+      "Read how to turn what the person wants into a good bot or team: what to create, when to propose first, how to write the instructions. Call it before you create a bot or a team, or when they describe a need without saying what to create. Skip it if the create-bot skill is already loaded.",
     annotations: read,
     input: z.strictObject({}),
   },
