@@ -101,6 +101,8 @@ If the card was already answered on the screen, nothing is refused and the "no" 
 - **A first sentence that makes no request and whose turn ends late.** The server cannot see it, so the next sentence counts as the first.
 - **A message of another run between the card and the next sentence.** The card stays announced, so a "no" meant for the message refuses the card. This needs two runs followed at once.
 - **A message and a card said in one turn.** That turn is taken as the message's, so the card does not count as said yet. The next answer or "no" is refused, and the voice says the card again.
+- **A waiting phrase that ends after a message is handed over.** Its turn is taken as the message's. If a draft arrives while the voice says the message, the draft then counts as said, and a "no" to the message refuses it.
+- **Two messages said in one turn, or a message the person spoke over.** The next card does not count as said after its own turn. The first answer or "no" is refused, and the voice says the card again.
 - **Options that the voice leaves out.** Its instructions say not to read out lists, and it rewords what the server gives it. Whether it says every option is unknown. Measure it in the microphone trial.
 - **A question that takes several options.** The voice joins them with "or" and does not say that several can be chosen.
 

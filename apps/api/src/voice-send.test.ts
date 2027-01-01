@@ -270,7 +270,7 @@ async function conversation(
     );
   }
   /** Logs a tool call as the executor does, outside the thread's session. */
-  async function callTool(runId: string, name: string) {
+  async function callTool(runId: string, name: string, answer = "tool.result") {
     const run = await prisma.run.findUniqueOrThrow({
       where: { id: runId },
       include: { thread: true },
@@ -292,11 +292,28 @@ async function conversation(
       prisma.$transaction((tx) => appendSessionEntryInTransaction(tx, draft));
     await append({ ...entry, type: "tool.call", payload: { callId, name, input: "{}" } });
     return () =>
-      append({
-        ...entry,
-        type: "tool.result",
-        payload: { callId, output: "", isError: false, artifactIds: [] },
-      });
+      append(
+        answer === "subagent"
+          ? {
+              ...entry,
+              type: "subagent",
+              payload: {
+                callId,
+                sessionId,
+                name: "Scout",
+                model: { provider: "emulator", id: "emulator-1" },
+                task: "Look",
+                status: "completed",
+                result: "",
+                usage: { inputTokens: 1, outputTokens: 1 },
+              },
+            }
+          : {
+              ...entry,
+              type: "tool.result",
+              payload: { callId, output: "", isError: false, artifactIds: [] },
+            },
+      );
   }
   async function look(runId: string) {
     const answered = await callTool(runId, "search_runs");
@@ -1661,6 +1678,19 @@ it.each(["a new lookup", "a card answered on the screen", "another request"])(
     expect(told).toEqual([true, false, true, false]);
   },
 );
+
+it("takes a helper's answer for a lookup that is over", async () => {
+  const { request, sent, callTool, messageUser, answers, told } = await conversation();
+  request("weather");
+  const run = await sent();
+  await (await callTool(run.id, "run_subagent", "subagent"))();
+  await messageUser(run.id, "It is sunny.");
+  await vi.waitFor(() => expect(answers).toEqual([sunny]));
+  await vi.waitFor(() => expect(told).toEqual([true, false]));
+  // The loop looks for new work twice a second.
+  await delay(700);
+  expect(told).toEqual([true, false]);
+});
 
 it("gives its answer at the end to a request that joined after the run's last message", async () => {
   const { run, request, taken, finish, answers } = await answeredEarly();

@@ -115,7 +115,7 @@ function listener(requests: Request[]) {
 /**
  * The messages a run sent once it had read a lookup. One turn can both say "I am checking" and look
  * up, in any order, so the lookup's result must come before the call that sent the message. Finding
- * a tool looks nothing up.
+ * a tool looks nothing up. A helper's answer is logged as `subagent`.
  */
 async function informedMessages(prisma: RouterDeps["prisma"], runId: string) {
   const rows = await prisma.$queryRaw<Array<{ id: string }>>`
@@ -128,7 +128,7 @@ async function informedMessages(prisma: RouterDeps["prisma"], runId: string) {
       WHERE type = 'tool.call' AND name = 'message_user' AND at <= message.at
     ) > (
       SELECT min(result.at) FROM entries result JOIN entries lookup USING (call)
-      WHERE result.type = 'tool.result' AND lookup.type = 'tool.call'
+      WHERE result.type IN ('tool.result', 'subagent') AND lookup.type = 'tool.call'
         AND lookup.name NOT IN ('message_user', 'tool_search'))`;
   return new Set(rows.map((row) => row.id));
 }
@@ -136,16 +136,15 @@ async function informedMessages(prisma: RouterDeps["prisma"], runId: string) {
 /** Whether a run has looked up anything that it had not read when it sent this message. */
 async function worksAfter(prisma: RouterDeps["prisma"], runId: string, messageId: string) {
   const [row] = await prisma.$queryRaw<[{ works: boolean }]>`
+    WITH entries AS MATERIALIZED (
+      SELECT id, type, "createdAt" AS at, payload ->> 'name' AS name, payload ->> 'callId' AS call
+      FROM session_entries WHERE "runId" = ${runId})
     SELECT EXISTS (
-      SELECT 1 FROM session_entries lookup
-      WHERE lookup."runId" = ${runId} AND lookup.type = 'tool.call'
-        AND lookup.payload ->> 'name' <> 'message_user'
-        AND NOT EXISTS (
-          SELECT 1 FROM session_entries result
-          WHERE result."runId" = ${runId} AND result.type = 'tool.result'
-            AND result.payload ->> 'callId' = lookup.payload ->> 'callId'
-            AND result."createdAt" <= (
-              SELECT "createdAt" FROM session_entries WHERE id = ${messageId}))) AS works`;
+      SELECT 1 FROM entries lookup
+      WHERE lookup.type = 'tool.call' AND lookup.name <> 'message_user' AND NOT EXISTS (
+        SELECT 1 FROM entries result
+        WHERE result.type IN ('tool.result', 'subagent') AND result.call = lookup.call
+          AND result.at <= (SELECT at FROM entries WHERE id = ${messageId}))) AS works`;
   return row.works;
 }
 
