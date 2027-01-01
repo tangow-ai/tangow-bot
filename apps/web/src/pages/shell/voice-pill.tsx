@@ -7,6 +7,7 @@ import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLayoutEffect, useRef } from "react";
+import { SOUND_FLOOR } from "../../lib/live-voice-turn";
 import { ignoreHeldKey } from "./ignore-held-key";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
@@ -21,8 +22,6 @@ const WAVE_MS_PER_BAR = 200;
 const WAVE_LENGTH = 8;
 const WAVE_RISE_MS = 50;
 const WAVE_FALL_MS = 170;
-/** Over the faint noise of a silent line. */
-const SOUND_FLOOR = 0.2;
 /** Long enough to learn whether an answer is coming: the bars wait for it at the wave's height. */
 const HOLD_MS = 700;
 const HOLD_FADE_MS = 500;

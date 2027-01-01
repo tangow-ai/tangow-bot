@@ -114,8 +114,9 @@ stops, not the words. Late words never stop the wave. The person talking again d
 they talk, even while the bot works. Nor do late words bring it back once the voice answers. In a
 room that has not been quiet for 5 s, the wave shows a second after the last word instead.
 
-The bars never fall to dots between a sentence and its answer. After any sound they stay at 6 px for
-700 ms, then sink over 500 ms, unless the wave takes over. The wave lifts all five to 6 px of their
+The bars do not fall to dots between a sentence and its answer. After any sound they stay at 6 px for
+700 ms, then sink over 500 ms, unless the wave takes over. After a single short word they may sink
+part of the way first, because the word is understood about a second later. The wave lifts all five to 6 px of their
 20, and its crest reaches 12 px as it passes, every 1.6 s. It rises in about 50 ms and falls in about
 170 ms, and each bar shows the higher of the wave and the sound, so the voice lifts the bars from the
 wave. The colour of the whole row fades over `arrive`. All of it shows over a closed microphone, never

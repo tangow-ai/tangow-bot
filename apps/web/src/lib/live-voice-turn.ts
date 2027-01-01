@@ -1,6 +1,6 @@
 const SAMPLE_MS = 50;
 /** Over the faint noise of a silent line, under quiet speech. */
-const SOUND_FLOOR = 0.2;
+export const SOUND_FLOOR = 0.2;
 const WORD_GAP_MS = 600;
 const QUIET_MS = 300;
 /** Longer than a click on the desk. */
@@ -54,7 +54,7 @@ export function followVoiceTurn({
     const quiet = now - loudAt >= QUIET_MS;
     if (quiet) quietAt = now;
     const wordsEnded = now - quietAt >= NOISY_ROOM_MS && now - wordAt >= WORDS_END_MS;
-    if (loudSamples === TALKING_SAMPLES) talking = true;
+    if (loudSamples >= TALKING_SAMPLES) talking = true;
     if (quiet || wordsEnded) talking = false;
     const speaking = now - voiceAt < WORD_GAP_MS;
     const awaited = now - awaitedAt < AWAITED_MS;

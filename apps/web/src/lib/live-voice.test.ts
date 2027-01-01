@@ -553,6 +553,14 @@ describe("whose turn it is", () => {
     expect(shown[0]?.[0]).toBeCloseTo(7_900, -2);
   });
 
+  it("waits for the last words of a sentence begun in a room that is already noisy", async () => {
+    const { shown, pass, words } = await openTurn();
+    loud.microphone = 200;
+    words(11_280, 12_080, 12_880, 13_680, 14_500);
+    await pass(16_000);
+    expect(shown).toEqual([[expect.closeTo(15_500, -2), THINKING]]);
+  });
+
   it("holds the voice between its words, then rests", async () => {
     const { shown, pass, tell } = await openTurn();
     await tell({ type: "heard" });

@@ -1429,6 +1429,7 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   expect(await lowestInASecond()).toBeGreaterThanOrEqual(6);
   expect(await pill.boundingBox()).toEqual(resting);
   await captureBothThemes(page, testInfo, "voice-thinking");
+  await providerSends(page, [{ type: "speech" }]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(tallestBar).toBe(12);
   await captureBothThemes(page, testInfo, "voice-thinking-reduced-motion");
@@ -1471,7 +1472,7 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   await expect
     .poll(() => providerReceived(page), { timeout: 30_000 })
     .toEqual([{ id: "call", text: expect.stringMatching(/done/i) }]);
-  expect(await barColor(), "the answer is written, not yet spoken").not.toBe(ink);
+  await expect.poll(barColor, "the answer is written, not yet spoken").not.toBe(ink);
   await expect.poll(tallestBar).toBeGreaterThanOrEqual(6);
   await botSpeaks(page, true);
   await expect.poll(tallestBar).toBeGreaterThan(HIGHEST_WAVE);
