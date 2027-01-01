@@ -3,7 +3,7 @@ import {
   GROUP_MEMBER_MAX,
   GROUP_MEMBER_MIN,
 } from "@tangow/contracts";
-import { Stack, useNavigation, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot-member-picker";
@@ -17,9 +17,7 @@ import { openChat } from "../lib/tab-navigation";
 export default function NewGroup() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
-  const router = useRouter();
   const cancel = useSheetCancel();
-  const navigation = useNavigation();
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -52,7 +50,7 @@ export default function NewGroup() {
         botIds: selected,
         ...(userIds.length ? { userIds } : {}),
       });
-      openChat(router, navigation.getState(), {
+      openChat({
         pathname: "/group-thread",
         params: { groupId: group.id, name: group.name },
       });

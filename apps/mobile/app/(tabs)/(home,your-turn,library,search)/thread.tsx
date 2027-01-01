@@ -268,6 +268,7 @@ import { rosterMuted, sharedWithMe, threadBotActions } from "../../../lib/shared
 import { closeSheet, openSheet } from "../../../lib/sheet";
 import { syncSpawnBotEdit } from "../../../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../../../lib/stop-contour-math";
+import { openChat } from "../../../lib/tab-navigation";
 import { shadowsForAppearance } from "../../../lib/theme";
 import type { ThreadScrollAction, ThreadScrollState } from "../../../lib/thread-scroll";
 import { ThreadScrollBehavior } from "../../../lib/thread-scroll";
@@ -1704,11 +1705,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
 
   const openBot = useCallback(
     (id: string, botName: string) =>
-      router.push({
+      openChat({
         pathname: "/thread",
         params: { botId: id, name: botName },
       }),
-    [router],
+    [],
   );
   const openComputerFromCard = useCallback(
     (id: string) =>
@@ -4205,7 +4206,7 @@ const ItemRow = memo(function ItemRow({
           >
             {card.before}
             {peerThread ? (
-              <Text accessibilityRole="link" onPress={() => router.push(peerThread)}>
+              <Text accessibilityRole="link" onPress={() => openChat(peerThread)}>
                 {card.peer}
               </Text>
             ) : (

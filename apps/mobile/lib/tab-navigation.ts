@@ -1,4 +1,5 @@
-import type { Href, useRouter } from "expo-router";
+import type { useRouter } from "expo-router";
+import { useSyncExternalStore } from "react";
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -16,7 +17,7 @@ export function coversTabs(root: NavState | undefined): boolean {
   return root.routes[root.index ?? root.routes.length - 1]?.name !== TABS;
 }
 
-function selectedTab(root: NavState | undefined) {
+export function selectedTab(root: NavState | undefined) {
   const tabs = root?.routes.findLast((route) => route.name === TABS)?.state;
   return tabs?.routes[tabs.index ?? 0];
 }
@@ -26,29 +27,57 @@ export function selectedTabRoutes(root: NavState | undefined): NavState["routes"
   return selectedTab(root)?.state?.routes ?? [];
 }
 
-/**
- * A chat's href inside the selected tab. A bare `/thread` resolves against the screen on top, so
- * from a sheet that is closing it would land in the first tab, Home.
- */
-export function inSelectedTab<T extends { pathname: string }>(
-  root: NavState | undefined,
-  to: T,
-): T {
-  const tab = selectedTab(root)?.name;
-  return tab ? { ...to, pathname: `/${TABS}/${tab}${to.pathname}` } : to;
+type Chat = {
+  pathname: "/thread" | "/group-thread";
+  params: Record<string, string | undefined>;
+};
+
+/** The inbox owns the identity of the primary bot. Keep the latest link until it can route it. */
+let pending: { to: Chat; via: "push" | "dismissTo" } | null = null;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
-/**
- * Opens a chat in the selected tab. Screens covering the tabs close first: pushed from one of them,
- * the chat would land on a second set of tabs, with no way back to the list.
- */
-export function openChat(
-  router: Router,
-  root: NavState | undefined,
-  to: { pathname: string; params?: Record<string, string> },
-) {
-  if (coversTabs(root)) router.dismissAll();
-  router.push(inSelectedTab(root, to) as Href);
+export function pendingChat() {
+  return pending;
+}
+
+export function usePendingChat() {
+  return useSyncExternalStore(subscribe, pendingChat);
+}
+
+export function openChat(to: Chat, via: "push" | "dismissTo" = "push") {
+  pending = { to, via };
+  for (const listener of listeners) listener();
+}
+
+export function clearPendingChat() {
+  pending = null;
+  for (const listener of listeners) listener();
+}
+
+/** Switching tabs targets the existing tabs navigator. Within a list, keep its stack. */
+export function chatRoute(root: NavState | undefined, to: Chat, primaryId?: string) {
+  if (primaryId && to.pathname === "/thread" && to.params.botId === primaryId) {
+    return {
+      screen: "(primary)",
+      params: { screen: "index", params: { messageId: to.params.messageId } },
+    };
+  }
+  const tab = selectedTab(root)?.name;
+  if (!tab || tab === "(primary)") {
+    return {
+      screen: "(home)",
+      params: {
+        state: { routes: [{ name: "index" }, { name: to.pathname.slice(1), params: to.params }] },
+      },
+    };
+  }
+  // An unqualified path from a sheet that is closing would land in Home.
+  return { ...to, pathname: `/${TABS}/${tab}${to.pathname}` };
 }
 
 /** Back to the selected tab's list, once its open chat is gone (an archived bot, a group left). */
