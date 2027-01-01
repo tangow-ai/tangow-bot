@@ -146,7 +146,7 @@ msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# modèle} other {# modèles}}"
 
 #. placeholder {0}: routines.length
-#: src/pages/bot-page/routine-copy.ts:63
+#: src/pages/bot-page/routine-copy.ts:66
 msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# routine} other {# routines}}"
 
@@ -168,12 +168,12 @@ msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# version} other {# versions}}"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:81
+#: src/pages/shell/use-composer-draft.ts:71
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
 msgstr "{0} (max. {ATTACHMENT_MAX_COUNT} pièces jointes)"
 
 #. placeholder {0}: file.name
-#: src/pages/shell/use-composer-draft.ts:85
+#: src/pages/shell/use-composer-draft.ts:75
 msgid "{0} (over 10 MiB)"
 msgstr "{0} (plus de 10 Mio)"
 
@@ -283,7 +283,7 @@ msgstr "{bot} ne peut pas répondre tant que vous n'avez pas reconnecté le comp
 msgid "{botName}’s computer"
 msgstr "Ordinateur de {botName}"
 
-#: src/pages/bot-page/routine-copy.ts:71
+#: src/pages/bot-page/routine-copy.ts:74
 msgid "{count} · next {next}"
 msgstr "{count} · prochaine {next}"
 
@@ -299,12 +299,12 @@ msgstr "{days, plural, one {Expire dans # jour} other {Expire dans # jours}}"
 msgid "{enabled} of {total}"
 msgstr "{enabled} sur {total}"
 
-#: src/pages/shell/routine-run-line.tsx:25
+#: src/pages/shell/routine-run-line.tsx:31
 msgid "{failures, plural, one {# failure since {since}} other {# failures since {since}}}"
 msgstr "{failures, plural, one {# échec depuis {since}} other {# échecs depuis {since}}}"
 
 #: src/pages/shell/message-view.tsx:417
-#: src/pages/shell/thread-row.tsx:374
+#: src/pages/shell/thread-row.tsx:433
 msgid "{from} handed the thread to {to}"
 msgstr "{from} a passé le fil à {to}"
 
@@ -327,7 +327,7 @@ msgstr "{name} a échoué"
 msgid "{name} finished"
 msgstr "{name} a terminé"
 
-#: src/pages/shell/voice-pill.tsx:111
+#: src/pages/shell/voice-pill.tsx:104
 msgid "{name} is waiting for you"
 msgstr "{name} vous attend"
 
@@ -353,7 +353,7 @@ msgstr "Raccourci {primaryBotName}"
 msgid "{remaining} left · bot is watching, not acting"
 msgstr "{remaining} restant · le bot observe sans agir"
 
-#: src/pages/bot-page/routine-copy.ts:58
+#: src/pages/bot-page/routine-copy.ts:61
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · prochaine {next}"
 
@@ -370,12 +370,12 @@ msgstr "{stepCount, plural, one {# étape} other {# étapes}}"
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {# outil} other {# outils}}"
 
-#: src/pages/bot-page/routine-copy.ts:43
+#: src/pages/bot-page/routine-copy.ts:46
 msgid "{what} · paused"
 msgstr "{what} · en pause"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:252
-#: src/pages/shell/transcript.tsx:473
+#: src/pages/quick-bar/QuickBarPage.tsx:249
+#: src/pages/shell/transcript.tsx:487
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} travaille"
 
@@ -463,7 +463,7 @@ msgstr "Confirmations d'actions"
 #. placeholder {0}: bot.name
 #. placeholder {0}: menuSection?.name ?? t`Direct messages`
 #. placeholder {0}: server.name
-#: src/pages/bot-page/BotPage.tsx:354
+#: src/pages/bot-page/BotPage.tsx:361
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
 #: src/pages/shell/shell-overlays.tsx:471
@@ -483,12 +483,12 @@ msgstr "Active"
 msgid "Active: {0}"
 msgstr "Active : {0}"
 
-#: src/pages/bot-page/BotPage.tsx:101
+#: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/bot-page/RoutineDetail.tsx:193
 msgid "Activity"
 msgstr "Activité"
 
-#: src/pages/bot-page/BotPage.tsx:276
+#: src/pages/bot-page/BotPage.tsx:283
 msgid "Activity, last run failed"
 msgstr "Activité, dernière exécution échouée"
 
@@ -509,11 +509,11 @@ msgstr "Ajouter"
 msgid "Add a model in Settings to use this."
 msgstr "Ajoutez un modèle dans les réglages pour utiliser cette option."
 
-#: src/pages/bot-page/routine-copy.ts:87
+#: src/pages/bot-page/routine-copy.ts:90
 msgid "Add a run time for this one-shot."
 msgstr "Ajoutez une heure d'exécution pour cette routine ponctuelle."
 
-#: src/pages/bot-page/routine-copy.ts:85
+#: src/pages/bot-page/routine-copy.ts:88
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr "Ajoutez un déclencheur : planification, webhook, GitHub ou message"
 
@@ -652,7 +652,7 @@ msgstr "Une autre app utilise {combo}"
 msgid "Answer"
 msgstr "Répondre"
 
-#: src/pages/shell/composer.tsx:400
+#: src/pages/shell/composer.tsx:394
 msgid "Answer {answerName}…"
 msgstr "Répondre à {answerName}…"
 
@@ -733,7 +733,7 @@ msgstr "Apps consultées la nuit"
 msgid "Apps this bot can use"
 msgstr "Apps utilisables par ce bot"
 
-#: src/pages/bot-page/BotPage.tsx:390
+#: src/pages/bot-page/BotPage.tsx:397
 #: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "Archiver"
@@ -754,10 +754,18 @@ msgstr "Archivé. Discussion, mémoire et fichiers conservés."
 msgid "Archiving…"
 msgstr "Archivage…"
 
+#: src/pages/shell/run-failure-line.tsx:20
+msgid "Argh, this model has no usage left"
+msgstr "Aïe, votre modèle a atteint sa limite"
+
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
 #: src/pages/shell/use-thread-send.ts:294
 msgid "Argh, your message didn't send"
 msgstr "Mince, votre message n'est pas parti"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "Mince, la connexion au modèle a expiré"
 
 #: src/pages/custom-apps/AppEditor.tsx:116
 #: src/pages/custom-apps/AppEditor.tsx:117
@@ -926,14 +934,14 @@ msgid "Booting live desktop…"
 msgstr "Démarrage du bureau en direct…"
 
 #. placeholder {0}: bot?.name
-#: src/pages/shell/side-panel.tsx:307
+#: src/pages/shell/side-panel.tsx:308
 msgid "Booting up {0}’s computer"
 msgstr "Démarrage de l'ordinateur de {0}"
 
 #: src/pages/shell/message-view.tsx:405
 #: src/pages/shell/message-view.tsx:406
-#: src/pages/shell/thread-row.tsx:365
-#: src/pages/shell/thread-row.tsx:366
+#: src/pages/shell/thread-row.tsx:424
+#: src/pages/shell/thread-row.tsx:425
 msgid "bot"
 msgstr "bot"
 
@@ -942,8 +950,9 @@ msgstr "bot"
 #: src/pages/shell/library.tsx:201
 #: src/pages/shell/message-view.tsx:290
 #: src/pages/shell/message-view.tsx:509
-#: src/pages/shell/thread-row.tsx:333
-#: src/pages/shell/use-composer-draft.ts:48
+#: src/pages/shell/thread-row.tsx:326
+#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/use-composer-draft.ts:38
 msgid "Bot"
 msgstr "Bot"
 
@@ -956,7 +965,7 @@ msgstr "Bot"
 msgid "Bot name"
 msgstr "Nom du bot"
 
-#: src/pages/shell/side-panel.tsx:431
+#: src/pages/shell/side-panel.tsx:432
 msgid "Bot screen"
 msgstr "Écran du bot"
 
@@ -986,7 +995,7 @@ msgstr "Bots"
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Par défaut, les bots agissent sans demander. Ajoutez une exception seulement si vous voulez valider un type d'action au préalable."
 
-#: src/pages/shell/transcript.tsx:474
+#: src/pages/shell/transcript.tsx:488
 msgid "Bots are working"
 msgstr "Les bots travaillent"
 
@@ -1045,11 +1054,11 @@ msgstr "Annuler"
 msgid "Cancel dictation"
 msgstr "Annuler la dictée"
 
-#: src/pages/shell/composer-notices.tsx:156
+#: src/pages/shell/composer-notices.tsx:105
 msgid "Cancel edit"
 msgstr "Annuler la modification"
 
-#: src/pages/shell/composer-notices.tsx:137
+#: src/pages/shell/composer-notices.tsx:86
 msgid "Cancel reply"
 msgstr "Annuler la réponse"
 
@@ -1075,6 +1084,10 @@ msgstr "Cc"
 #: src/pages/shell/shell-overlays.tsx:500
 msgid "Change icon"
 msgstr "Changer l'objet"
+
+#: src/pages/shell/run-failure-line.tsx:35
+msgid "Change model"
+msgstr "Changer de modèle"
 
 #: src/pages/AccountProfileSettings.tsx:223
 msgid "Change password"
@@ -1105,7 +1118,8 @@ msgstr "Réglages du canal"
 msgid "Channels"
 msgstr "Canaux"
 
-#: src/pages/bot-page/BotPage.tsx:169
+#: src/pages/bot-page/BotPage.tsx:172
+#: src/pages/bot-page/BotPage.tsx:176
 msgid "Chat"
 msgstr "Discussion"
 
@@ -1191,7 +1205,7 @@ msgstr "Effacer"
 msgid "Clear {0}’s conversation?"
 msgstr "Effacer la conversation de {0} ?"
 
-#: src/pages/bot-page/BotPage.tsx:385
+#: src/pages/bot-page/BotPage.tsx:392
 #: src/pages/BotContextMenu.tsx:224
 #: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
@@ -1216,7 +1230,7 @@ msgstr "Effacement…"
 #: src/pages/MessagingSettingsOverlay.tsx:379
 #: src/pages/PeerMessagesOverlay.tsx:157
 #: src/pages/PeerMessagesOverlay.tsx:160
-#: src/pages/shell/session-view.tsx:102
+#: src/pages/shell/session-view.tsx:104
 #: src/pages/shell/thread-header.tsx:220
 #: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:195
@@ -1224,7 +1238,7 @@ msgstr "Effacement…"
 msgid "Close"
 msgstr "Fermer"
 
-#: src/pages/shell/side-panel.tsx:408
+#: src/pages/shell/side-panel.tsx:409
 msgid "Close computer"
 msgstr "Fermer l'ordinateur"
 
@@ -1252,8 +1266,8 @@ msgstr "Fermer les réglages de messagerie"
 msgid "Close model settings"
 msgstr "Fermer les réglages de modèle"
 
-#: src/pages/bot-page/BotPage.tsx:182
-#: src/pages/shell/side-panel.tsx:167
+#: src/pages/bot-page/BotPage.tsx:189
+#: src/pages/shell/side-panel.tsx:168
 msgid "Close panel"
 msgstr "Fermer le panneau"
 
@@ -1317,7 +1331,7 @@ msgstr "Ordinateur"
 msgid "Computer failed to boot"
 msgstr "L'ordinateur n'a pas pu démarrer"
 
-#: src/pages/shell/side-panel.tsx:458
+#: src/pages/shell/side-panel.tsx:459
 msgid "Computer is asleep"
 msgstr "L'ordinateur est en veille"
 
@@ -1333,7 +1347,7 @@ msgstr "L'ordinateur est arrêté"
 msgid "Computer recovered"
 msgstr "Ordinateur rétabli"
 
-#: src/pages/bot-page/routine-copy.ts:28
+#: src/pages/bot-page/routine-copy.ts:31
 msgid "Computer unavailable"
 msgstr "Ordinateur indisponible"
 
@@ -1369,6 +1383,10 @@ msgstr "Connecter"
 #: src/pages/onboarding-integrations.tsx:138
 msgid "Connect {name}"
 msgstr "Connecter {name}"
+
+#: src/pages/shell/run-failure-line.tsx:33
+msgid "Connect a model"
+msgstr "Connecter un modèle"
 
 #: src/pages/bot-page/SettingDetails.tsx:100
 msgid "Connect account"
@@ -1458,11 +1476,12 @@ msgstr "Continuer"
 msgid "Continue in Background"
 msgstr "Continuer en arrière-plan"
 
-#: src/pages/shell/thread-row.tsx:451
+#: src/pages/shell/thread-row.tsx:510
 msgid "Conversation cleared"
 msgstr "Conversation effacée"
 
 #: src/pages/ExternalAgentsSettings.tsx:255
+#: src/pages/shell/run-failure-line.tsx:152
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "Copié"
@@ -1472,6 +1491,7 @@ msgstr "Copié"
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
 #: src/pages/shell/message-hover-actions.tsx:170
+#: src/pages/shell/run-failure-line.tsx:152
 msgid "Copy"
 msgstr "Copier"
 
@@ -1479,7 +1499,7 @@ msgstr "Copier"
 msgid "Copy {label}"
 msgstr "Copier {label}"
 
-#: src/pages/shell/session-view.tsx:202
+#: src/pages/shell/session-view.tsx:204
 msgid "Copy diagnostic"
 msgstr "Copier le diagnostic"
 
@@ -1712,7 +1732,7 @@ msgid "Could not load the Library."
 msgstr "Impossible de charger la Bibliothèque."
 
 #: src/pages/PeerMessagesOverlay.tsx:172
-#: src/pages/shell/session-view.tsx:116
+#: src/pages/shell/session-view.tsx:118
 msgid "Could not load this chat."
 msgstr "Impossible de charger cette discussion."
 
@@ -2093,7 +2113,7 @@ msgstr "Par défaut ({0})"
 
 #: src/pages/AccountMemory.tsx:309
 #: src/pages/AccountMemory.tsx:361
-#: src/pages/bot-page/BotPage.tsx:398
+#: src/pages/bot-page/BotPage.tsx:405
 #: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:718
@@ -2192,11 +2212,15 @@ msgstr "App de bureau"
 msgid "Desktop update"
 msgstr "Mise à jour de l'app de bureau"
 
+#: src/pages/shell/run-failure-line.tsx:144
+msgid "Details"
+msgstr "Détails"
+
 #: src/pages/shell/composer-dictation.tsx:335
 msgid "Dictate"
 msgstr "Dicter"
 
-#: src/pages/shell/composer.tsx:558
+#: src/pages/shell/composer.tsx:549
 msgid "Dictating"
 msgstr "Dictée en cours"
 
@@ -2249,7 +2273,7 @@ msgstr "Déconnexion…"
 msgid "Dismiss"
 msgstr "Ignorer"
 
-#: src/pages/shell/composer-notices.tsx:120
+#: src/pages/shell/composer-notices.tsx:69
 msgid "Dismiss error"
 msgstr "Ignorer l'erreur"
 
@@ -2306,11 +2330,11 @@ msgstr "Téléchargement…"
 msgid "Draft skill"
 msgstr "Brouillon de compétence"
 
-#: src/pages/shell/shell-main.tsx:196
+#: src/pages/shell/shell-main.tsx:208
 msgid "Drop files to attach"
 msgstr "Déposez des fichiers pour les joindre"
 
-#: src/pages/bot-page/BotPage.tsx:376
+#: src/pages/bot-page/BotPage.tsx:383
 #: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "Dupliquer"
@@ -2323,7 +2347,7 @@ msgstr "Celui de chaque bot"
 msgid "Earlier message"
 msgstr "Message précédent"
 
-#: src/pages/shell/thread-row.tsx:448
+#: src/pages/shell/thread-row.tsx:507
 msgid "Earlier messages summarized"
 msgstr "Messages précédents résumés"
 
@@ -2354,7 +2378,7 @@ msgid "Editing"
 msgstr "Modification"
 
 #. placeholder {0}: rewindRemovedCount ?? 0
-#: src/pages/shell/composer-notices.tsx:152
+#: src/pages/shell/composer-notices.tsx:101
 msgid "Editing message from {rewindTime} · {0} messages after it will be removed"
 msgstr "Modification du message de {rewindTime} · {0} messages suivants seront supprimés"
 
@@ -2372,7 +2396,7 @@ msgstr "E-mail"
 msgid "Emails to invite"
 msgstr "E-mails à inviter"
 
-#: src/pages/shell/voice-pill.tsx:207
+#: src/pages/shell/voice-pill.tsx:200
 msgid "End voice"
 msgstr "Terminer la voix"
 
@@ -2452,7 +2476,7 @@ msgstr "Toute personne qui utilise ce bot peut voir ses fichiers et ses connexio
 msgid "Expand {0}"
 msgstr "Développer {0}"
 
-#: src/pages/bot-page/BotPage.tsx:380
+#: src/pages/bot-page/BotPage.tsx:387
 msgid "Export"
 msgstr "Exporter"
 
@@ -2477,13 +2501,13 @@ msgid "Extra high"
 msgstr "Très élevé"
 
 #: src/pages/bot-page/BotActivity.tsx:399
-#: src/pages/bot-page/routine-copy.ts:47
+#: src/pages/bot-page/routine-copy.ts:50
 #: src/pages/run-status-label.ts:19
-#: src/pages/shell/routine-run-line.tsx:48
+#: src/pages/shell/routine-run-line.tsx:55
 msgid "Failed"
 msgstr "Échec"
 
-#: src/pages/bot-page/routine-copy.ts:47
+#: src/pages/bot-page/routine-copy.ts:50
 msgid "Failed {when}"
 msgstr "Échec {when}"
 
@@ -2573,7 +2597,7 @@ msgstr "De"
 msgid "Fullscreen"
 msgstr "Plein écran"
 
-#: src/pages/shell/thread-row.tsx:400
+#: src/pages/shell/thread-row.tsx:459
 msgid "FYI"
 msgstr "Pour info"
 
@@ -2699,7 +2723,23 @@ msgstr "Comment ce bot doit se comporter"
 msgid "How to check"
 msgstr "Comment vérifier"
 
-#: src/pages/shell/side-panel.tsx:507
+#: src/pages/shell/run-failure-line.tsx:26
+msgid "Huh, the model isn't responding"
+msgstr "Mince, le modèle ne répond pas"
+
+#: src/pages/shell/run-failure-line.tsx:22
+msgid "Huh, this model isn't available"
+msgstr "Aïe, ce modèle n'est pas disponible"
+
+#: src/pages/shell/run-failure-line.tsx:28
+msgid "Huh, your bot stopped partway through"
+msgstr "Mince, le bot s'est arrêté en route"
+
+#: src/pages/shell/run-failure-line.tsx:24
+msgid "Huh, your bot's computer isn't responding"
+msgstr "Mince, l'ordinateur du bot ne répond pas"
+
+#: src/pages/shell/side-panel.tsx:508
 msgid "I’m done"
 msgstr "J'ai terminé"
 
@@ -2724,7 +2764,7 @@ msgstr "Image {n} sur {total}, de {sender}"
 msgid "Image, from {sender}"
 msgstr "Image, de {sender}"
 
-#: src/pages/shell/shell-main.tsx:199
+#: src/pages/shell/shell-main.tsx:211
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr "Images, PDF, texte, CSV ou JSON, jusqu'à {ATTACHMENT_MAX_MB} Mo chacun"
 
@@ -2817,7 +2857,7 @@ msgstr "Conserver les mémoires"
 msgid "key"
 msgstr "clé"
 
-#: src/pages/bot-page/BotPage.tsx:103
+#: src/pages/bot-page/BotPage.tsx:106
 msgid "Knowledge"
 msgstr "Connaissances"
 
@@ -2916,7 +2956,7 @@ msgstr "Écouter"
 msgid "Listening"
 msgstr "Écoute"
 
-#: src/pages/shell/transcript.tsx:519
+#: src/pages/shell/transcript.tsx:533
 msgid "Load earlier messages"
 msgstr "Charger les messages précédents"
 
@@ -2944,8 +2984,8 @@ msgstr "Chargement des outils…"
 #: src/App.tsx:89
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
-#: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:519
+#: src/pages/shell/session-view.tsx:125
+#: src/pages/shell/transcript.tsx:533
 msgid "Loading…"
 msgstr "Chargement…"
 
@@ -3048,7 +3088,7 @@ msgid "Mentions only"
 msgstr "Mentions uniquement"
 
 #: src/pages/bot-page/BotActivity.tsx:410
-#: src/pages/shell/composer.tsx:403
+#: src/pages/shell/composer.tsx:397
 #: src/pages/shell/message-view.tsx:93
 #: src/pages/shell/message-view.tsx:327
 msgid "Message"
@@ -3059,7 +3099,7 @@ msgstr "Message"
 msgid "Message"
 msgstr "Message"
 
-#: src/pages/shell/composer.tsx:402
+#: src/pages/shell/composer.tsx:396
 msgid "Message {activeName}"
 msgstr "Écrire à {activeName}"
 
@@ -3067,11 +3107,11 @@ msgstr "Écrire à {activeName}"
 msgid "Message actions"
 msgstr "Actions du message"
 
-#: src/pages/shell/composer.tsx:463
+#: src/pages/shell/composer.tsx:454
 msgid "Message composer"
 msgstr "Zone de saisie du message"
 
-#: src/pages/shell/thread-row.tsx:450
+#: src/pages/shell/thread-row.tsx:509
 msgid "Message edited"
 msgstr "Message modifié"
 
@@ -3079,17 +3119,17 @@ msgstr "Message modifié"
 msgid "Message event"
 msgstr "Événement de message"
 
-#: src/pages/shell/thread-row.tsx:402
-#: src/pages/shell/thread-row.tsx:441
+#: src/pages/shell/thread-row.tsx:461
+#: src/pages/shell/thread-row.tsx:500
 msgid "Message from {peer}"
 msgstr "Message de {peer}"
 
-#: src/pages/shell/composer.tsx:636
+#: src/pages/shell/composer.tsx:627
 msgid "Message…"
 msgstr "Message…"
 
-#: src/pages/shell/thread-row.tsx:402
-#: src/pages/shell/thread-row.tsx:441
+#: src/pages/shell/thread-row.tsx:461
+#: src/pages/shell/thread-row.tsx:500
 msgid "Messaged {peer}"
 msgstr "Message envoyé à {peer}"
 
@@ -3132,7 +3172,7 @@ msgstr "minutes"
 msgid "Model"
 msgstr "Modèle"
 
-#: src/pages/bot-page/routine-copy.ts:29
+#: src/pages/bot-page/routine-copy.ts:32
 msgid "Model error"
 msgstr "Erreur de modèle"
 
@@ -3147,6 +3187,10 @@ msgstr "Options du modèle"
 #: src/pages/usage-settings.tsx:217
 msgid "Model spend uses your provider keys."
 msgstr "Les dépenses de modèle utilisent vos clés de fournisseur."
+
+#: src/pages/bot-page/routine-copy.ts:30
+msgid "Model unavailable"
+msgstr "Modèle indisponible"
 
 #: src/pages/model-settings/use-model-settings.ts:236
 msgid "Model updated."
@@ -3188,7 +3232,7 @@ msgstr "Déplacez-les vers votre mémoire partagée."
 msgid "Move to"
 msgstr "Déplacer vers"
 
-#: src/pages/shell/voice-pill.tsx:184
+#: src/pages/shell/voice-pill.tsx:177
 msgid "Mute microphone"
 msgstr "Couper le micro"
 
@@ -3228,7 +3272,7 @@ msgstr "Navigation"
 msgid "Needs takeover"
 msgstr "Intervention requise"
 
-#: src/pages/shell/side-panel.tsx:350
+#: src/pages/shell/side-panel.tsx:351
 msgid "Needs you"
 msgstr "À traiter"
 
@@ -3357,6 +3401,7 @@ msgid "No model catalog is available."
 msgstr "Aucun catalogue de modèles n'est disponible."
 
 #: src/pages/bot-page/routine-copy.ts:27
+#: src/pages/shell/run-failure-line.tsx:16
 msgid "No model connected"
 msgstr "Aucun modèle connecté"
 
@@ -3384,7 +3429,7 @@ msgstr "Aucune conversation d'équipe pour l'instant."
 msgid "No tools available."
 msgstr "Aucun outil disponible."
 
-#: src/pages/bot-page/routine-copy.ts:37
+#: src/pages/bot-page/routine-copy.ts:40
 msgid "No trigger"
 msgstr "Aucun déclencheur"
 
@@ -3392,7 +3437,11 @@ msgstr "Aucun déclencheur"
 msgid "No usage in this period."
 msgstr "Aucune utilisation sur cette période."
 
-#: src/pages/shell/shell-main.tsx:221
+#: src/pages/bot-page/routine-copy.ts:29
+msgid "No usage left"
+msgstr "Limite atteinte"
+
+#: src/pages/shell/shell-main.tsx:233
 msgid "Nobody works here. Yet."
 msgstr "Personne ne bosse ici. Pour l'instant."
 
@@ -3464,7 +3513,7 @@ msgstr "L'autorisation OAuth a été annulée."
 msgid "OAuth connection failed"
 msgstr "Échec de la connexion OAuth"
 
-#: src/pages/bot-page/routine-copy.ts:77
+#: src/pages/bot-page/routine-copy.ts:80
 #: src/pages/bot-page/RoutineTriggers.tsx:104
 #: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
@@ -3520,7 +3569,7 @@ msgstr "Ouvrir en plein écran"
 msgid "Open in full window"
 msgstr "Ouvrir en pleine fenêtre"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:268
+#: src/pages/quick-bar/QuickBarPage.tsx:265
 msgid "Open in Tangow"
 msgstr "Ouvrir dans Tangow"
 
@@ -3707,7 +3756,7 @@ msgstr "Photo de profil"
 msgid "Provider"
 msgstr "Fournisseur"
 
-#: src/pages/shell/thread-row.tsx:398
+#: src/pages/shell/thread-row.tsx:457
 msgid "Question"
 msgstr "Question"
 
@@ -3847,7 +3896,7 @@ msgstr "Actualiser la vue"
 msgid "Refreshing…"
 msgstr "Actualisation…"
 
-#: src/pages/shell/side-panel.tsx:497
+#: src/pages/shell/side-panel.tsx:498
 msgid "Release"
 msgstr "Rendre la main"
 
@@ -3956,11 +4005,11 @@ msgstr "Répondre"
 msgid "Reply in several short messages"
 msgstr "Répondre en plusieurs messages courts"
 
-#: src/pages/shell/composer-notices.tsx:134
+#: src/pages/shell/composer-notices.tsx:83
 msgid "Replying to {replyName}"
 msgstr "Réponse à {replyName}"
 
-#: src/pages/shell/thread-row.tsx:396
+#: src/pages/shell/thread-row.tsx:455
 msgid "Request"
 msgstr "Demande"
 
@@ -3998,7 +4047,7 @@ msgstr "Réinitialisation…"
 msgid "Restart to update"
 msgstr "Redémarrer pour mettre à jour"
 
-#: src/pages/bot-page/BotPage.tsx:364
+#: src/pages/bot-page/BotPage.tsx:371
 #: src/pages/MemoryLines.tsx:143
 #: src/pages/shell/sidebar-footer.tsx:82
 #: src/pages/shell/sidebar-footer.tsx:113
@@ -4028,11 +4077,11 @@ msgstr "Restaurer le texte non enregistré"
 msgid "Restoring your workspace"
 msgstr "Restauration de votre espace de travail"
 
-#: src/pages/shell/thread-row.tsx:397
+#: src/pages/shell/thread-row.tsx:456
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/shell/voice-pill.tsx:175
+#: src/pages/shell/voice-pill.tsx:168
 msgid "Resume"
 msgstr "Reprendre"
 
@@ -4056,7 +4105,7 @@ msgstr "Réessayer"
 
 #: src/App.tsx:224
 #: src/pages/PeerMessagesOverlay.tsx:178
-#: src/pages/shell/session-view.tsx:118
+#: src/pages/shell/session-view.tsx:120
 msgid "Retry now"
 msgstr "Réessayer maintenant"
 
@@ -4129,7 +4178,7 @@ msgstr "Routine créée par {by}"
 msgid "Routine updated"
 msgstr "Routine mise à jour"
 
-#: src/pages/bot-page/BotPage.tsx:102
+#: src/pages/bot-page/BotPage.tsx:105
 #: src/pages/shell/command-palette.tsx:171
 msgid "Routines"
 msgstr "Routines"
@@ -4146,7 +4195,7 @@ msgstr "Exécution"
 msgid "Run at"
 msgstr "Exécuter à"
 
-#: src/pages/bot-page/routine-copy.ts:89
+#: src/pages/bot-page/routine-copy.ts:92
 msgid "Run time must be in the future."
 msgstr "L'heure d'exécution doit être dans le futur."
 
@@ -4193,7 +4242,7 @@ msgstr "Garder en mémoire"
 msgid "Saved"
 msgstr "Enregistré"
 
-#: src/pages/shell/thread-row.tsx:507
+#: src/pages/shell/thread-row.tsx:566
 msgid "Saved for the team"
 msgstr "Enregistré pour l'équipe"
 
@@ -4277,7 +4326,7 @@ msgstr "Section"
 #: src/components/ask/QuestionCard.tsx:205
 #: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:527
+#: src/pages/shell/composer.tsx:518
 msgid "Send"
 msgstr "Envoyer"
 
@@ -4342,7 +4391,7 @@ msgstr "Définir comme bot principal"
 msgid "Set up"
 msgstr "Configurer"
 
-#: src/pages/bot-page/BotPage.tsx:104
+#: src/pages/bot-page/BotPage.tsx:107
 #: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:379
 #: src/pages/SettingsOverlay.tsx:184
@@ -4368,7 +4417,7 @@ msgstr "Réglages : Utilisation"
 msgid "Setup help"
 msgstr "Aide à la configuration"
 
-#: src/pages/bot-page/BotPage.tsx:371
+#: src/pages/bot-page/BotPage.tsx:378
 #: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr "Partager"
@@ -4433,10 +4482,18 @@ msgstr "Afficher le mot de passe"
 msgid "Sign in"
 msgstr "Se connecter"
 
+#: src/pages/shell/run-failure-line.tsx:34
+msgid "Sign in again"
+msgstr "Se reconnecter"
+
 #: src/pages/Auth.tsx:213
 #: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "Créer un compte"
+
+#: src/pages/bot-page/routine-copy.ts:28
+msgid "Sign-in expired"
+msgstr "Connexion expirée"
 
 #: src/pages/BotContextMenu.tsx:168
 msgid "Silence notifications"
@@ -4479,7 +4536,7 @@ msgstr "Compétences que ce bot peut utiliser"
 
 #: src/components/ask/QuestionCard.tsx:194
 #: src/components/integrations/IntegrationSetup.tsx:244
-#: src/pages/shell/side-panel.tsx:504
+#: src/pages/shell/side-panel.tsx:505
 msgid "Skip"
 msgstr "Passer"
 
@@ -4489,7 +4546,7 @@ msgid "Skipped"
 msgstr "Ignoré"
 
 #. placeholder {0}: skipped.join(", ")
-#: src/pages/shell/use-composer-draft.ts:101
+#: src/pages/shell/use-composer-draft.ts:91
 msgid "Skipped {0}"
 msgstr "Ignorés : {0}"
 
@@ -4537,7 +4594,7 @@ msgstr "Démarrage"
 msgid "Starting…"
 msgstr "Démarrage…"
 
-#: src/pages/shell/thread-row.tsx:399
+#: src/pages/shell/thread-row.tsx:458
 msgid "Status"
 msgstr "Statut"
 
@@ -4550,9 +4607,9 @@ msgid "Steps"
 msgstr "Étapes"
 
 #: src/pages/bot-page/BotActivity.tsx:472
-#: src/pages/shell/composer.tsx:409
-#: src/pages/shell/side-panel.tsx:366
-#: src/pages/shell/side-panel.tsx:371
+#: src/pages/shell/composer.tsx:403
+#: src/pages/shell/side-panel.tsx:367
+#: src/pages/shell/side-panel.tsx:372
 msgid "Stop"
 msgstr "Arrêter"
 
@@ -4621,7 +4678,7 @@ msgstr "Changement…"
 msgid "System"
 msgstr "Système"
 
-#: src/pages/shell/side-panel.tsx:482
+#: src/pages/shell/side-panel.tsx:483
 msgid "Take control"
 msgstr "Prendre la main"
 
@@ -4631,7 +4688,7 @@ msgstr "Prendre la main"
 msgid "Teach a task"
 msgstr "Apprendre une tâche"
 
-#: src/pages/shell/shell-main.tsx:315
+#: src/pages/shell/shell-main.tsx:328
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Apprentissage en cours. Arrêtez l'apprentissage avant d'envoyer un nouveau message."
 
@@ -4759,7 +4816,7 @@ msgstr "À :"
 #: src/pages/PeerMessagesOverlay.tsx:207
 #: src/pages/shell/image-viewer.tsx:265
 #: src/pages/shell/library.tsx:148
-#: src/pages/shell/thread-row.tsx:127
+#: src/pages/shell/thread-row.tsx:136
 msgid "Today"
 msgstr "Aujourd'hui"
 
@@ -4967,7 +5024,7 @@ msgstr "Voir, créer et modifier vos bots, channels, routines et compétences da
 #: src/pages/ProvidersSettings.tsx:251
 #: src/pages/ProvidersSettings.tsx:253
 #: src/pages/settings-sections.ts:43
-#: src/pages/shell/composer.tsx:424
+#: src/pages/shell/composer.tsx:418
 #: src/pages/shell/message-view.tsx:380
 #: src/pages/SpeechServices.tsx:99
 #: src/pages/SpeechServices.tsx:111
@@ -5096,14 +5153,14 @@ msgstr "Chaque année le {date} à {time}"
 #: src/pages/PeerMessagesOverlay.tsx:208
 #: src/pages/shell/image-viewer.tsx:266
 #: src/pages/shell/library.tsx:149
-#: src/pages/shell/thread-row.tsx:128
+#: src/pages/shell/thread-row.tsx:137
 msgid "Yesterday"
 msgstr "Hier"
 
 #: src/components/DraftCard.tsx:53
 #: src/pages/Shell.tsx:296
 #: src/pages/shell/message-view.tsx:509
-#: src/pages/shell/use-composer-draft.ts:47
+#: src/pages/shell/use-composer-draft.ts:37
 msgid "You"
 msgstr "Vous"
 
@@ -5120,7 +5177,7 @@ msgid "You don't have access to a space."
 msgstr "Vous n’avez accès à aucun espace."
 
 #: src/pages/ComputerSettingsPanel.tsx:122
-#: src/pages/shell/side-panel.tsx:354
+#: src/pages/shell/side-panel.tsx:355
 msgid "You have control"
 msgstr "Vous avez le contrôle"
 
@@ -5150,6 +5207,6 @@ msgstr "À toi"
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
 
-#: src/pages/shell/shell-main.tsx:286
+#: src/pages/shell/shell-main.tsx:299
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Votre voix et les réponses de {name} passent par {company}."

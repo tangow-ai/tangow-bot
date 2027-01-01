@@ -1,13 +1,14 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { EntityMentions } from "@tangow/chat-ui/web";
 import { EntityMentionsProvider } from "@tangow/chat-ui/web";
-import type { AgentSkillCatalogEntry, Bot } from "@tangow/contracts";
+import type { AgentSkillCatalogEntry, Bot, RunFailureKind } from "@tangow/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import type { ComposerMention, SkillSourceBlock } from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
 import { Paperclip } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
+import { failureRepair } from "../../lib/failure-repair";
 import { rpc } from "../../lib/rpc";
 import { useUnchanged } from "../../lib/use-unchanged";
 import { Composer } from "./composer";
@@ -88,10 +89,10 @@ export function ShellMain({
   /** Switches to a space, then opens a path in it. */
   onOpenSpaceChat: (spaceId: string, path: string) => void;
 }) {
-  const { active, activeGroup, groupId, inGroup, initialBotsLoaded, refreshBots } = roster;
+  const { bots, active, activeGroup, groupId, inGroup, initialBotsLoaded, refreshBots } = roster;
   // A group of several people keeps its history: no one edits it alone.
   const sharedHistory = inGroup && (activeGroup?.people.length ?? 0) > 1;
-  const { panel, setPanel, pickedBotId, showBotPage, panelOpen, panelSize } = panels;
+  const { panel, setPanel, pickedBotId, showBotPage, showBotModel, panelOpen, panelSize } = panels;
   const { panelCoversColumn } = panels;
   const { voiceStatus } = voice;
   const voiceOn = voice.live !== null;
@@ -139,6 +140,16 @@ export function ShellMain({
   );
   const openActivity = useCallback(() => showBotPage(botPageFor("header")), [showBotPage]);
   const openIntegrations = useCallback(() => openCustomize("integrations"), [openCustomize]);
+  const ownBotIds = useUnchanged(bots.filter((bot) => bot.isOwner).map((bot) => bot.id));
+  const failureFix = useCallback(
+    (botId: string, failure: RunFailureKind) => {
+      const repair = failureRepair(botId, failure, ownBotIds);
+      if (repair === "connections") return () => openSettings("providers");
+      if (repair === "model") return () => showBotModel(botId);
+      return undefined;
+    },
+    [ownBotIds, openSettings, showBotModel],
+  );
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {
       showBotPage(await skillPageView(skill, () => rpc.agentSkills.list().catch(() => [])));
@@ -278,6 +289,7 @@ export function ShellMain({
                     inGroup || active?.isOwner === false ? undefined : openActivity
                   }
                   onOpenIntegrations={openIntegrations}
+                  failureFix={failureFix}
                   onOpenSpaceChat={onOpenSpaceChat}
                   voiceReady={Boolean(voiceStatus?.ready) && !voiceOn}
                   speakingMessageId={voice.speakingMessageId}
@@ -329,10 +341,7 @@ export function ShellMain({
                 pendingAttachments={draft.activePendingAttachments}
                 attachmentNotice={draft.attachmentNotice}
                 sendError={draft.sendError}
-                runError={draft.displayedRunError}
-                runErrorId={draft.displayedRunErrorId}
-                onRunErrorPresented={draft.handleRunErrorPresented}
-                onDismissError={draft.dismissComposerError}
+                onDismissError={() => draft.setSendError(null)}
                 sending={send.sending}
                 fileInputRef={draft.fileInputRef}
                 onAttachmentPick={draft.onAttachmentPick}
