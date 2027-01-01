@@ -108,17 +108,16 @@ export function openLiveVoice({
     const sdpOffer = peer.localDescription?.sdp;
     if (!sdpOffer) return;
     const events = await rpc.voice.live({ botId, sdpOffer }, { signal, context: { spaceId } });
-    end(
-      await followLiveVoice({
-        events,
-        connected: () => connected,
-        relay,
-        heartbeat: deadline.heartbeat,
-        heard: () => turn?.heard(),
-        working: (working) => turn?.setWorking(working),
-        answer: (sdp) => peer.setRemoteDescription({ type: "answer", sdp }),
-      }),
-    );
+    await followLiveVoice({
+      events,
+      connected: () => connected,
+      relay,
+      heartbeat: deadline.heartbeat,
+      heard: () => turn?.heard(),
+      working: (working) => turn?.setWorking(working),
+      answer: (sdp) => peer.setRemoteDescription({ type: "answer", sdp }),
+      end,
+    });
   }
 
   peer.addEventListener("track", ({ track }) => {

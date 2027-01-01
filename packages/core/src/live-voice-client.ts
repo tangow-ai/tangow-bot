@@ -61,7 +61,10 @@ function takeBatch(waiting: string[]) {
   return waiting.splice(0, end < 0 ? waiting.length : end);
 }
 
-/** Reads the server's stream of one voice until it is over, and tells why. */
+/**
+ * Reads the server's stream of one voice, and tells why it is over. `end` runs before the stream
+ * closes: closing can wait or fail, and the microphone must not stay open meanwhile.
+ */
 export async function followLiveVoice({
   events,
   connected,
@@ -70,6 +73,7 @@ export async function followLiveVoice({
   heard,
   working,
   answer,
+  end,
 }: {
   events: AsyncIterable<LiveVoiceStreamEvent>;
   /** Whether the voice is open by now: a failure then cuts it, with no cause to tell. */
@@ -79,13 +83,14 @@ export async function followLiveVoice({
   heard: () => void;
   working: (working: boolean) => void;
   answer: (sdpAnswer: string) => Promise<void>;
-}): Promise<LiveVoiceEnd> {
+  end: (why: LiveVoiceEnd) => void;
+}) {
   const failed = (cause: LiveVoiceCause = "unavailable") => (connected() ? "lost" : cause);
   for await (const event of events) {
     if (event.type === "ended") {
       const { reason, cause } = event;
-      if (reason === "replaced") return "lost";
-      return reason === "failure" ? failed(cause) : reason;
+      if (reason === "replaced") return end("lost");
+      return end(reason === "failure" ? failed(cause) : reason);
     }
     heartbeat();
     if (event.type === "relay") relay?.send(event.message);
@@ -96,5 +101,5 @@ export async function followLiveVoice({
     if (event.relayId) relay?.start(event.relayId);
     await answer(event.sdpAnswer);
   }
-  return failed();
+  end(failed());
 }
