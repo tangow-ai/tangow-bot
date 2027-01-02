@@ -1,7 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { VoiceCatalogEntry, VoiceCredential, VoiceStatus } from "@tangow/contracts";
+import type { SaveKey } from "@tangow/core";
 import { liveVoiceChoice, liveVoiceServices, liveVoiceSummary } from "@tangow/core";
-import { Badge, SettingRow } from "@tangow/ui-web";
+import { Badge, SettingRow, useFieldSave } from "@tangow/ui-web";
 import { useEffect, useRef, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { VoiceSelectRow } from "../components/VoiceSelectRow";
@@ -66,32 +67,56 @@ export function VoicePage({
     void load();
   }, [use]);
 
+  async function commit(request: () => Promise<VoiceStatus>) {
+    setError(null);
+    const status = await request();
+    latestRead.current++;
+    const { provider, voiceId } = status;
+    setSetup(
+      (current) =>
+        current && {
+          ...current,
+          status,
+          keys: current.keys.map((key) => (key.provider === provider ? { ...key, voiceId } : key)),
+        },
+    );
+  }
+
+  async function failedSave(err: unknown) {
+    setError(failureText(err, t`Could not save`));
+    await load();
+  }
+
+  const choice = setup && liveVoiceChoice(setup.catalog, setup.status);
+  const voice = useFieldSave({
+    key: "liveVoice" as SaveKey,
+    serverValue: { provider: choice?.provider ?? "", voiceId: choice?.selected.id ?? "" },
+    commit: async (pick) => {
+      try {
+        await commit(() => rpc.voice.setLive(pick));
+      } catch (err) {
+        await failedSave(err);
+        throw err;
+      }
+    },
+  });
+
   async function save(request: () => Promise<VoiceStatus>) {
-    if (saving.current) return;
+    if (saving.current || voice.state.kind === "saving") return;
     saving.current = true;
     onBusyChange?.(true);
-    setError(null);
-    try {
-      const status = await request();
-      latestRead.current++;
-      const { provider, voiceId } = status;
-      setSetup(
-        (current) =>
-          current && {
-            ...current,
-            status,
-            keys: current.keys.map((key) =>
-              key.provider === provider ? { ...key, voiceId } : key,
-            ),
-          },
-      );
-    } catch (err) {
-      setError(failureText(err, t`Could not save`));
-      await load();
-    } finally {
-      saving.current = false;
-      onBusyChange?.(false);
-    }
+    await commit(request).catch(failedSave);
+    saving.current = false;
+    onBusyChange?.(false);
+  }
+
+  async function pick(voiceId: string) {
+    if (!choice || saving.current) return;
+    const saved = voice.save({ provider: choice.provider, voiceId });
+    if (voice.state.kind === "saving") return;
+    onBusyChange?.(true);
+    await saved;
+    onBusyChange?.(false);
   }
 
   return (
@@ -114,10 +139,15 @@ export function VoicePage({
             onChoose={(provider) => void save(() => rpc.voice.setLive({ provider }))}
             onOpenConnection={onOpenConnection}
           />
-          <LiveVoiceChoice
-            setup={setup}
-            onChoose={(choice) => void save(() => rpc.voice.setLive(choice))}
-          />
+          {choice ? (
+            <SettingsGroup phoneRows>
+              <VoiceSelectRow
+                voices={choice.voices}
+                voiceId={voice.state.kind === "saving" ? voice.value.voiceId : choice.selected.id}
+                onChoose={(voiceId) => void pick(voiceId)}
+              />
+            </SettingsGroup>
+          ) : null}
         </>
       ) : use === "voice-speech" ? (
         <SpeechServices
@@ -225,27 +255,6 @@ function LiveServices({
           />
         );
       })}
-    </SettingsGroup>
-  );
-}
-
-function LiveVoiceChoice({
-  setup: { catalog, status },
-  onChoose,
-}: {
-  setup: VoiceSetup;
-  onChoose: (choice: { provider: string; voiceId: string }) => void;
-}) {
-  const choice = liveVoiceChoice(catalog, status);
-  if (!choice) return null;
-  const { provider, voices, selected } = choice;
-  return (
-    <SettingsGroup phoneRows>
-      <VoiceSelectRow
-        voices={voices}
-        voiceId={selected.id}
-        onChoose={(voiceId) => onChoose({ provider, voiceId })}
-      />
     </SettingsGroup>
   );
 }
