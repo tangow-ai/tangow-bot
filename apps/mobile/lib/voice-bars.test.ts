@@ -56,7 +56,7 @@ describe("drawBars", () => {
   });
 
   it("falls to dots when nothing may be heard", () => {
-    const muted = last(play(spoken(), 600, { level: 1, thinking: true, silent: true }));
+    const muted = last(play(spoken(), 600, { level: 1, silent: true }));
     expect(Math.max(...muted.heights)).toBeLessThan(0.05);
   });
 });

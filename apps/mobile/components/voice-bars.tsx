@@ -6,6 +6,7 @@ import type { SharedValue } from "react-native-reanimated";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
+  useDerivedValue,
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
@@ -89,10 +90,13 @@ function Bar({
   still: number | null;
   tint: ReturnType<typeof useAnimatedStyle>;
 }) {
-  const slide = useAnimatedStyle(() => {
-    const height = Math.max(BAR, (still ?? drawn.get().heights[index] ?? 0) * TALLEST);
-    return { transform: [{ translateY: (TALLEST - height) / 2 }] };
-  });
+  // A number, so that a bar at rest updates no view.
+  const height = useDerivedValue(() =>
+    Math.max(BAR, (still ?? drawn.get().heights[index] ?? 0) * TALLEST),
+  );
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateY: (TALLEST - height.get()) / 2 }],
+  }));
   return (
     <View>
       <View style={styles.half}>
