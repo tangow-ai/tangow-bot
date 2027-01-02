@@ -50,6 +50,12 @@ describe("lightAt", () => {
 });
 
 describe("pillFillAt", () => {
+  it("is full only once nothing shines above the pill any more", () => {
+    const full = every(GATHER_MS).find((gathered) => pillFillAt(gathered) > 0.99)!;
+    const { crown, halo } = lightAt(1500, full);
+    expect(Math.max(crown, halo)).toBeLessThan(0.01);
+  });
+
   it("fills the pill as the light arrives, then empties it", () => {
     expect(pillFillAt(0)).toBe(0);
     expect(pillFillAt(motion.gather)).toBe(1);

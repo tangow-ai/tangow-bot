@@ -65,12 +65,12 @@ export function lightAt(ms: number, gathered: number) {
     sweeps: sweeps.map((sweep) => ({ ...sweep, strength: voiceLight.sweep * sweep.strength })),
     top: edge(0),
     bottom: edge(1),
-    crown: CROWN * soft((share - 0.3) / 0.4) * (1 - soft((share - 0.7) / 0.3)),
+    crown: CROWN * soft((share - 0.3) / 0.4) * (1 - soft((share - 0.65) / 0.26)),
     /** Around the island: lit by each sweep that leaves it, then by all of the light as it goes in. */
     halo: Math.max(
       frame / 2,
       voiceLight.sweep * passing * fading,
-      HALO * soft((share - 0.32) / 0.4) * (1 - soft((share - 0.72) / 0.5)),
+      HALO * soft((share - 0.17) / 0.36) * (1 - soft((share - 0.53) / 0.38)),
     ),
     crownWidth: mix(3, 1, soft((share - 0.35) / 0.65)),
   };
