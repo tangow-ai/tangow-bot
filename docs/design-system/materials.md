@@ -215,9 +215,10 @@ passing under it.
   lines show whole; a longer text shows five and an ellipsis, then "Open the conversation with"
   the bot, a 44 px row in medium ink with a 35% underline. It grows in `pivot`, when a pointer
   presses nothing in it, and at once under reduced motion. The page makes room for it
-  (`--voice-card`). It leaves once read (`readingTime`), or as soon as the person speaks, and the
-  conversation stays unread. A reply written in the open conversation does not come back in a
-  card. A question stays until it is answered, under the name alone.
+  (`--voice-card`). It leaves once read (`readingTime`) and the keyboard is off its link, or as
+  soon as the person speaks, and the conversation stays unread. A reply written in the open
+  conversation does not come back in a card. A question stays until it is answered, under the name
+  alone.
 - Composer: `control`, at least 48 high, radius 24, the column's width,
   floating 20 above the window's bottom edge. iPhone: a 48 pill beside a
   separate 48 × 48 attach button, 34 above the bottom. The mic stays in it.

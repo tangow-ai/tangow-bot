@@ -161,8 +161,8 @@ describe("VoicePill", () => {
   it("opens a card upwards at the bottom of the display, then goes back where it was dropped", () => {
     const { pill, drag, win } = openPill();
     drag(100, 880);
-    pill.resize(472, 228);
-    expect(win.getBounds()).toMatchObject({ x: 100, y: 717, height: 228 });
+    pill.resize(472, 232);
+    expect(win.getBounds()).toMatchObject({ x: 100, y: 713, height: 232 });
     pill.resize(472, 56);
     expect(win.getBounds()).toMatchObject({ x: 100, y: 880, height: 56 });
   });

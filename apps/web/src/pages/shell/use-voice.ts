@@ -143,8 +143,9 @@ export function useVoice({
     snapshot !== null && !snapshot.groupId && snapshot.botId === (liveBot ?? active)?.id;
   const threadHeld = voiceThreadShown ? waitsOnSecret(snapshot, view) : null;
   const voiceReply = voiceThreadShown ? lastVoiceReply(snapshot.entries) : undefined;
-  const voiceReplyRef = useRef(voiceReply);
-  voiceReplyRef.current = voiceReply;
+  const threadEnd = voiceThreadShown ? (snapshot.entries.at(-1)?.seq ?? -1) : undefined;
+  const threadEndRef = useRef(threadEnd);
+  threadEndRef.current = threadEnd;
   // While the thread is out of reach, what it last said stands until a read says otherwise.
   const [heldAway, setHeldAway] = useState(false);
   const held = threadHeld ?? heldAway;
@@ -205,7 +206,7 @@ export function useVoice({
       onReady: () => setMode({ kind: "live", phase: "on", bot }),
       onTurn: setTurn,
       onSaying: (text, repeats) =>
-        setWords((said) => followVoiceWords(said, { text, repeats }, voiceReplyRef.current)),
+        setWords((said) => followVoiceWords(said, { text, repeats }, threadEndRef.current)),
       onEnd: (end) => {
         ended = true;
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
@@ -232,13 +233,23 @@ export function useVoice({
     setRead(written);
     if (!said || written) return;
     const view = afloat ?? window;
-    const timer = view.setTimeout(() => setRead(true), readingTime(said));
-    return () => view.clearTimeout(timer);
+    const left = new AbortController();
+    const timer = view.setTimeout(() => {
+      const { document } = view;
+      const focused = document.hasFocus() && document.activeElement?.closest("[data-voice-text]");
+      if (!focused) return setRead(true);
+      focused.addEventListener("focusout", () => setRead(true), { signal: left.signal });
+    }, readingTime(said));
+    return () => {
+      view.clearTimeout(timer);
+      left.abort();
+    };
   }, [said]);
 
   const noticed = useRef<string>(undefined);
   useEffect(() => {
-    if (!detached || !silent) noticed.current = said;
+    // Withdrawn words are forgotten: the next reply may be the same.
+    if (!said || !detached || !silent) noticed.current = said;
     if (!liveBot || !said || said === noticed.current || words?.repeats) return;
     const { id, spaceId } = liveBot;
     const timer = window.setTimeout(() => markBotUnreadIfAway(id, spaceId), WORDS_SETTLE_MS);

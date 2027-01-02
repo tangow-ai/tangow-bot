@@ -1412,7 +1412,7 @@ test("on the Mac, a silent bot's reply opens its card over the other apps alone"
   const opening = page.waitForEvent("popup");
   await page.getByTestId("open-voice").click();
   const floating = await opening;
-  await floating.setViewportSize({ width: 472, height: 228 });
+  await floating.setViewportSize({ width: 472, height: 232 });
   await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
   await page.locator("aside").first().getByRole("button", { name: "Ana" }).first().click();
   await hear(page, "silence");
@@ -1426,8 +1426,8 @@ test("on the Mac, a silent bot's reply opens its card over the other apps alone"
 
   const sentence = "Marc can start on Tuesday and needs your go-ahead before Friday evening. ";
   for (const [length, times, height] of [
-    ["line", 1, 128],
-    ["long", 9, 228],
+    ["line", 1, 132],
+    ["long", 9, 232],
   ] as const) {
     await providerSends(page, [
       { type: "speech" },

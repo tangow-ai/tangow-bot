@@ -7,7 +7,7 @@ export const VOICE_PILL_MAX_WIDTH = 472;
 const MIN_WIDTH = 96;
 const MIN_HEIGHT = 56;
 /** The tallest card of a silent bot, and the same room around it as the pill. */
-export const VOICE_PILL_MAX_HEIGHT = 228;
+export const VOICE_PILL_MAX_HEIGHT = 232;
 /** How long macOS has to put the pill on the screen once Tangow is hidden. */
 const ON_SCREEN_MS = 2_000;
 /** A voice ends by itself after 30 minutes, so an honest page never reaches this. */

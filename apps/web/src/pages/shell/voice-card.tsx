@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 const LINE = 22;
 const MOST_LINES = 6;
 /** What the card adds to the pill around its text: the first line sits lower in it. */
-const ROW_DROP = 10;
+const ROW_DROP = 14;
 
 /** The voice's pill, drawn in `view`, as the card that shows `text`, and as it closes on it. */
 export function useVoiceCard(text: string | undefined, view: Window) {

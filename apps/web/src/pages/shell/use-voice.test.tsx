@@ -947,6 +947,17 @@ describe("voice mode", () => {
       expect(voice.live).toMatchObject({ writes: "Yes,", speaking: false, thinking: false });
     });
 
+    it("keeps writing when an older page brings a voice reply of its own", async () => {
+      const recent = read([entry(5, "user.message", { blocks: [], source: "app" })]);
+      await show({ thread: recent });
+      const { opened } = await start();
+      await act(async () => opened.onReady());
+      await act(async () => voice.live?.toggleSilent());
+      await act(async () => opened.onSaying("Yes,", false));
+      await show({ thread: { ...recent, entries: [said(0, "Hello."), ...recent.entries] } });
+      expect(voice.live?.writes).toBe("Yes,");
+    });
+
     it.each([
       [
         "the saved reply is in the thread",
@@ -968,13 +979,14 @@ describe("voice mode", () => {
       try {
         const say = await startSilent();
         const settle = () => act(async () => vi.advanceTimersByTime(1_000));
-        await say("Seen in the conversation.");
+        await say("Yes.");
         await show({ active: { ...OWN, id: "B" } });
         expect(voice.live?.reads).toBeUndefined();
         await settle();
         await say("The bot will write this.", true);
         await settle();
         expect(markBotUnreadIfAway).not.toHaveBeenCalled();
+        await say("");
         await say("Yes.");
         await settle();
         expect(markBotUnreadIfAway).toHaveBeenCalledExactlyOnceWith("A", "space");
@@ -992,6 +1004,26 @@ describe("voice mode", () => {
       expect(voice.live).toMatchObject({ reads: "Yes. On Tuesday.", writes: "Yes. On Tuesday." });
       await show({ afloat: null });
       expect(voice.live?.reads).toBeUndefined();
+    });
+
+    it("keeps its words on screen past that time while the keyboard is on their link", async () => {
+      vi.useFakeTimers();
+      const card = document.body.appendChild(document.createElement("div"));
+      try {
+        card.dataset.voiceText = "";
+        const link = card.appendChild(document.createElement("button"));
+        const say = await startSilent();
+        await show({ active: { ...OWN, id: "B" } });
+        await say("Yes.");
+        link.focus();
+        await act(async () => vi.advanceTimersByTime(20_000));
+        expect(voice.live?.reads).toBe("Yes.");
+        await act(async () => link.blur());
+        expect(voice.live?.reads).toBeUndefined();
+      } finally {
+        card.remove();
+        vi.useRealTimers();
+      }
     });
 
     it("shows its words away from it for the time to read them, then what it asks", async () => {
