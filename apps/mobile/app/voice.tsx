@@ -209,7 +209,7 @@ function VoiceModeRow() {
           label={t("Voice mode")}
           subline={reconnect ? name : null}
           value={reconnect ? t("Reconnect") : (name ?? t("Choose"))}
-          valueLines={3}
+          valueLines={0}
           chevron
           onPress={() => router.push("/voice-live")}
         />

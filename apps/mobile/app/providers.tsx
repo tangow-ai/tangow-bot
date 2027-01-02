@@ -107,6 +107,13 @@ export default function Providers() {
   // Opened for one provider, its form sits under the list: follow it until the person scrolls.
   const scroller = useRef<ScrollView>(null);
   const followNeeded = useRef(Boolean(needed) && !claudeFirst);
+  const formTop = useRef<number | null>(null);
+  // Again on each growth: the scroll stops short while the page is still filling.
+  function showNeededForm() {
+    if (followNeeded.current && formTop.current !== null) {
+      scroller.current?.scrollTo({ y: formTop.current, animated: false });
+    }
+  }
 
   const voiceProviders = (
     <VoiceProviders
@@ -134,6 +141,7 @@ export default function Providers() {
         ref={scroller}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        onContentSizeChange={showNeededForm}
         onScrollBeginDrag={() => {
           followNeeded.current = false;
         }}
@@ -167,9 +175,9 @@ export default function Providers() {
           <View
             style={styles.modelForm}
             onLayout={({ nativeEvent }) => {
-              if (followNeeded.current && provider === needed) {
-                scroller.current?.scrollTo({ y: nativeEvent.layout.y, animated: false });
-              }
+              if (provider !== needed) return;
+              formTop.current = nativeEvent.layout.y;
+              showNeededForm();
             }}
           >
             {!isOpenAiCompatible ? (
