@@ -34,3 +34,9 @@ export function insertHaptic(): void {
 export function successHaptic(): void {
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 }
+
+/** The voice's microphone: a dry tap as it closes, a soft one as it opens. */
+export function microphoneHaptic(closes: boolean): void {
+  const { Rigid, Soft } = Haptics.ImpactFeedbackStyle;
+  void Haptics.impactAsync(closes ? Rigid : Soft).catch(() => undefined);
+}
