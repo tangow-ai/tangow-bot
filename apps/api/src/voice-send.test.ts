@@ -2324,7 +2324,9 @@ it("gives the app no word while a secret is waited for, nor the reply to one sai
   expect(shown).toHaveLength(2);
   request("aloud", "private input");
   await vi.waitFor(() => expect(answers).toHaveLength(2));
-  await speaks("It was not sent, because it may contain a secret.");
+  push({ type: "saying", text: "I did not send private input." });
+  await delay(600);
+  expect(shown).toHaveLength(2);
 });
 
 it("gives the app no reply to a request refused for a secret, even once its card closed", async () => {
@@ -2370,4 +2372,87 @@ it("bounds what one reply sends, and stops with the session", async () => {
   controller.abort();
   await delay(600);
   expect(shown).toHaveLength(1);
+});
+
+const password = { kind: "ask", input: "secret", purpose: "password", text: "Password" } as const;
+
+it("hides what Gemini says of a call withheld for a secret, once its card closed", async () => {
+  const { owner, bot, ask, prisma, says, calls, shown, answers, taken } =
+    await geminiConversation();
+  const run = await owner.seedRun(bot, { status: "running" });
+  await ask(run.id, password);
+  says("user", "a", "private input");
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual(expect.objectContaining({ type: "turn", turnId: "a" })),
+  );
+  calls("call");
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+  says("model", "b", "I did not send private input.");
+  await delay(600);
+  expect(shown).toEqual([]);
+});
+
+it("keeps the reply to a secret hidden when a result lands before the voice speaks", async () => {
+  const { request, heard, sent, ask, finish, shown, answers, push, prisma, taken } =
+    await conversation();
+  request("list");
+  const run = await sent();
+  await ask(run.id, password);
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  heard("aloud", "private input");
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual(expect.objectContaining({ type: "turn", turnId: "aloud" })),
+  );
+  await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+  await finish(run.id, [{ kind: "text", text: "Signed in." }]);
+  await vi.waitFor(() => expect(answers).toHaveLength(2));
+  push({ type: "saying", text: "With private input I signed in." });
+  await delay(600);
+  expect(shown).toEqual([]);
+});
+
+it("keeps a reply hidden when the person asks for something else while it is said", async () => {
+  const { heard, sent, ask, shown, push, prisma, taken, owner, bot } = await conversation();
+  const run = await owner.seedRun(bot, { status: "running" });
+  await ask(run.id, password);
+  heard("aloud", "private input");
+  push({ type: "saying", text: "You said private" });
+  await vi.waitFor(() => expect(taken.at(-1)).toMatchObject({ type: "saying" }));
+  await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+  push({ type: "speech" });
+  push({ type: "request", id: "milk", turnId: "milk", text: "Buy milk" });
+  await sent();
+  push({ type: "speech" });
+  push({ type: "saying", text: "You said private input" });
+  await delay(600);
+  expect(shown).toEqual([]);
+});
+
+it("keeps the mark of a waiting phrase when the person's sentence ends late", async () => {
+  const { heard, sent, shown, push, speaks } = await conversation();
+  push({ type: "speech" });
+  await speaks("Looking");
+  push({ type: "request", id: "list", turnId: "list", text: "Check my list" });
+  await sent();
+  await vi.waitFor(() => expect(shown.at(-1)).toEqual(["Looking", "repeats"]));
+  push({ type: "speech" });
+  push({ type: "saying", text: "Looking into it." });
+  heard("list", "Check my list please.");
+  await vi.waitFor(() => expect(shown.at(-1)).toEqual(["Looking into it.", "repeats"]));
+});
+
+it("leaves unmarked a notice that a result overtakes before the voice says it", async () => {
+  const send = vi
+    .fn(sendVoiceMessage)
+    .mockImplementationOnce(sendVoiceMessage)
+    .mockRejectedValueOnce(new Error("refused"));
+  const { request, sent, finish, speaks, answers } = await conversation(undefined, send);
+  request("list");
+  const run = await sent();
+  request("milk", "Buy milk");
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  await finish(run.id, [{ kind: "text", text: "Three items." }]);
+  await vi.waitFor(() => expect(answers).toHaveLength(2));
+  await speaks("The message was not sent.");
 });

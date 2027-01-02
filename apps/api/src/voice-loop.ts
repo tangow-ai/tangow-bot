@@ -112,8 +112,11 @@ type Request = Replies & {
 /** `answeredBy` is the message told last, until the run has more to do than end. */
 type Tracked = { working: boolean; requests: Request[]; answeredBy?: string };
 
-/** `repeats` is also in the thread, in the bot's own words. `secret` may hold one: it is never shown. */
-type Mark = "alone" | "repeats" | "secret";
+/**
+ * `repeats` is also in the thread, in the bot's own words. Only the voice says a `notice`.
+ * `secret` may hold one: it is never shown.
+ */
+type Mark = "alone" | "notice" | "repeats" | "secret";
 /** After `over` words, the next ones start another turn. */
 type Spoken = { text: string; mark: Mark; over?: true };
 
@@ -209,7 +212,8 @@ export function voiceLoop(
     );
 
     function show() {
-      if (spoken || shown.text) showing ??= setTimeout(() => void showNow(), SAYING_MS);
+      if (!signal.aborted && (spoken || shown.text))
+        showing ??= setTimeout(() => void showNow(), SAYING_MS);
     }
 
     async function showNow() {
@@ -228,12 +232,21 @@ export function voiceLoop(
       if (!text) spoken = undefined;
       else if (spoken && text.startsWith(spoken.text) && (!spoken.over || spoken.mark === "secret"))
         spoken.text = text;
-      else spoken = { text, mark: nextMark };
+      else {
+        spoken = { text, mark: nextMark };
+        if (nextMark === "notice") nextMark = "alone";
+      }
       show();
     }
 
-    function markSpoken(mark: Mark) {
+    /** A result must not reveal a secret just said aloud, nor hide a notice not yet spoken. */
+    function markNext(mark: Mark) {
+      if (nextMark === "secret" || (nextMark === "notice" && mark === "repeats")) return;
       nextMark = mark;
+    }
+
+    function markSpoken(mark: Mark) {
+      markNext(mark);
       if (spoken && spoken.mark !== "secret") spoken.mark = mark;
       show();
     }
@@ -517,7 +530,7 @@ export function voiceLoop(
       if (event.type === "saying") return say(event.text);
       if (event.type === "speech") {
         nextMark = "alone";
-        if (spoken?.over) say("");
+        if (spoken?.over && spoken.mark !== "secret") say("");
       }
       if (event.type === "turn") {
         if (event.role === "voice") {
@@ -530,7 +543,8 @@ export function voiceLoop(
           // Nothing was written if a card waits for a secret by now.
           show();
         } else {
-          nextMark = saved.get(event.turnId) ?? nextMark;
+          const mark = saved.get(event.turnId);
+          if (mark) markSpoken(mark);
           if (announced?.said && !requested.has(event.turnId)) announced.heard ??= event.turnId;
           if (!saved.has(event.turnId)) await hold(event.turnId, event.text);
         }
@@ -548,7 +562,7 @@ export function voiceLoop(
       requested.add(event.turnId);
       if (spoken) spoken.over = true;
       if (event.turnId === dropped) {
-        nextMark = "alone";
+        nextMark = "secret";
         return session.answer(event.id, withheld);
       }
       // A relayed provider may stop calling until answered. Others would needlessly speak this.
@@ -556,7 +570,7 @@ export function voiceLoop(
       if (session.relay) awaitingFinal.add(arrival);
       const answer = async (text: string, about?: Card, mark: Mark = "repeats") => {
         if (signal.aborted) return;
-        nextMark = mark;
+        markNext(mark);
         unanswered = false;
         awaitingFinal.delete(arrival);
         announced = about && { ...about, via: { answer, acknowledge, tell } };
@@ -567,7 +581,7 @@ export function voiceLoop(
         : async (text: string) => {
             if (signal.aborted) return;
             unsaid++;
-            nextMark = "repeats";
+            markNext("repeats");
             await session.answer(event.id, text);
           };
       const acknowledge = async () => {
@@ -593,7 +607,7 @@ export function voiceLoop(
         getLogger().error("live voice send", error);
         const kept = !card && previous?.said ? previous : undefined;
         if (kept) kept.heard ??= event.turnId;
-        return answer("The message was not sent.", kept, "alone");
+        return answer("The message was not sent.", kept, "notice");
       } finally {
         sending = false;
         if (sent && !("waiting" in sent)) saved.set(event.turnId, "repeats");
@@ -625,7 +639,7 @@ export function voiceLoop(
         await answer(
           `${notPassedOn} ${referral(waits?.block)}`,
           waits && { ...known, ...waits, runId: sent.runId, beforePause },
-          sent.waiting === "secret" ? "secret" : "alone",
+          sent.waiting === "secret" ? "secret" : "notice",
         );
       } else if (runId) {
         const { seq: messageSeq, tookCard } = sent;
