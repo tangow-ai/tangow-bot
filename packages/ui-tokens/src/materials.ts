@@ -113,9 +113,9 @@ export const narrowMaxWidth = 767;
  */
 export const voiceLight = {
   tint: {
-    ball: { light: "rgba(245, 202, 183, 0.88)", dark: "rgba(164, 115, 93, 0.53)" },
+    ball: { light: "rgba(252, 192, 165, 0.88)", dark: "rgba(192, 112, 83, 0.53)" },
     capsule: { light: "rgba(186, 195, 255, 0.88)", dark: "rgba(121, 127, 214, 0.53)" },
-    block: { light: "rgba(146, 221, 174, 0.88)", dark: "rgba(53, 160, 103, 0.53)" },
+    block: { light: "rgba(186, 240, 206, 0.88)", dark: "rgba(40, 126, 82, 0.53)" },
   },
   blend: { light: "multiply", dark: "screen" },
   /** How far it reaches inwards, in px, and at phone width. */
