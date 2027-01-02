@@ -94,6 +94,10 @@ fades over about 130 px from the edge, 83 at phone width. Under reduced motion i
 is the frame alone, still, at 58%. Under Reduce Transparency it stays, like the
 ambient light: it is light, not a surface that something shows through.
 
+iPhone draws the same light with gradients that only slide and fade (`lightAt` in
+`apps/mobile/lib/voice-light.ts`), inside a frame as round as the screen's own corners, and
+around the island.
+
 Values: `voiceLight` in `packages/ui-tokens/src/materials.ts`; classes:
 `rk-voice-light*`; component: `VoiceLight`. Don't: use a red, mix two hues, or let
 it reach the messages.
