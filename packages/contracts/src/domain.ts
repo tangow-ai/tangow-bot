@@ -1405,6 +1405,13 @@ export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("heard") }),
   /** The bot starts or stops working on what the voice passed on. */
   z.object({ type: z.literal("working"), working: z.boolean() }),
+  /**
+   * All that the voice has said so far in its turn, never stored. Keep it until the thread shows
+   * the saved message or the next `saying` comes: a notice that only the voice gives is never
+   * saved. An empty text withdraws it. `repeats` means that the thread holds the same thing in the
+   * bot's own words, or will.
+   */
+  z.object({ type: z.literal("saying"), text: z.string(), repeats: z.boolean().optional() }),
   z.object({
     type: z.literal("ended"),
     reason: z.enum(["idle", "limit", "replaced", "failure"]),
