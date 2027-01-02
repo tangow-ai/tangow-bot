@@ -1,9 +1,14 @@
 import type { LiveVoiceEnd, VoiceTurn } from "@tangow/core";
 import { followLiveVoice, followVoiceTurn, startLiveVoiceDeadline } from "@tangow/core";
+import { desktopBridge } from "./desktop";
 import { relayLiveVoice } from "./live-voice-relay";
 import { rpc } from "./rpc";
 
 const ICE_GATHERING_LIMIT_MS = 1_000;
+const SILENCE_SAMPLE_MS = 50;
+const SILENT_SAMPLES = 40;
+/** How Chromium ends the name of a real Mac microphone: with its connection, or its USB ids. */
+const REAL_MICROPHONE = /\((Built-in|Bluetooth|Bluetooth LE|[0-9a-f]{4}:[0-9a-f]{4})\)$/;
 const BAR_BINS = [4, 2, 1, 3, 5];
 /** Two soft rising notes, 0.3 s in all. */
 const CUE_NOTES = [
@@ -43,6 +48,7 @@ export function openLiveVoice({
   let connected = false;
   let meter: ReturnType<typeof listen> | undefined;
   let voice: ReturnType<typeof measure> | undefined;
+  let stopSilenceWatch: (() => void) | undefined;
   let turn: ReturnType<typeof followVoiceTurn> | undefined;
   let deadline: ReturnType<typeof startLiveVoiceDeadline> | undefined;
 
@@ -51,6 +57,7 @@ export function openLiveVoice({
     abort.abort();
     deadline?.cancel();
     turn?.stop();
+    stopSilenceWatch?.();
     if (microphone) stopTracks(microphone);
     void meter?.context.close();
     peer.close();
@@ -94,9 +101,11 @@ export function openLiveVoice({
     try {
       meter = listen(stream);
     } catch {
-      // Only the bars need it: the voice goes on with them at rest.
+      // The voice goes on without it, its bars at rest.
     }
     setMicrophone(microphoneOpen);
+    if (meter && desktopBridge()?.openMicrophoneSettings)
+      stopSilenceWatch = watchSilence(stream, meter, () => end("blocked"));
     deadline = startLiveVoiceDeadline((cause) => (cause === "limit" ? end("limit") : lost()));
     for (const track of stream.getTracks()) {
       track.addEventListener("ended", lost);
@@ -162,6 +171,40 @@ function listen(stream: MediaStream) {
   }
 }
 
+/**
+ * macOS gives an app exact zeros, not an error, once its microphone is turned off while the app runs.
+ * A live microphone gives noise even in a quiet room. Once heard, only the Mac's own one is still
+ * watched: a headset muted by its own button looks the same. A virtual or combined one may give zeros
+ * between two sentences, and an iPhone while it connects.
+ */
+function watchSilence(stream: MediaStream, meter: ReturnType<typeof listen>, onSilent: () => void) {
+  const track: CountedTrack | undefined = stream.getTracks()[0];
+  if (!track || !REAL_MICROPHONE.test(track.label)) return;
+  const builtIn = track.label.endsWith("(Built-in)");
+  let silentSamples = 0;
+  let delivered = 0;
+  let rendered = 0;
+  const timer = setInterval(() => {
+    if (!meter.microphone.silent()) {
+      silentSamples = 0;
+      if (!builtIn) clearInterval(timer);
+      return;
+    }
+    const before = delivered;
+    delivered = track.stats?.deliveredFrames ?? 0;
+    const renderedBefore = rendered;
+    rendered = meter.context.currentTime;
+    // The meter holds zeros until both sides run, and the context says "running" before it renders.
+    const fresh = delivered > before && rendered > renderedBefore;
+    if (track.enabled && !track.muted && fresh) silentSamples += 1;
+    if (silentSamples >= SILENT_SAMPLES) onSilent();
+  }, SILENCE_SAMPLE_MS);
+  return () => clearInterval(timer);
+}
+
+/** Chromium counts a microphone's frames, which TypeScript's own types do not list. */
+type CountedTrack = MediaStreamTrack & { stats?: { deliveredFrames: number } };
+
 function measure(context: AudioContext, stream: MediaStream) {
   const source = context.createMediaStreamSource(stream);
   const bands = (smoothing: number) => {
@@ -178,8 +221,15 @@ function measure(context: AudioContext, stream: MediaStream) {
     };
   };
   const now = bands(0);
+  const waveform = context.createAnalyser();
+  source.connect(waveform);
+  const silent = () => {
+    const samples = new Float32Array(waveform.fftSize);
+    waveform.getFloatTimeDomainData(samples);
+    return samples.every((sample) => sample === 0);
+  };
   // The bars glide, so they stay up for up to a second after the sound: only `loudness` dates it.
-  return { bars: bands(0.8), loudness: () => Math.max(...now()) };
+  return { bars: bands(0.8), loudness: () => Math.max(...now()), silent };
 }
 
 function playCue(context: AudioContext) {

@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld("tangowDesktop", {
           openInApp: () => ipcRenderer.invoke("desktop.quickBar.openInApp"),
           resize: (height) => ipcRenderer.invoke("desktop.quickBar.resize", height),
         },
+        openMicrophoneSettings: () => ipcRenderer.invoke("desktop.microphoneSettings.open"),
         voicePill: {
           name: () => ipcRenderer.invoke("desktop.voicePill.name"),
           resize: (width) => ipcRenderer.invoke("desktop.voicePill.resize", width),

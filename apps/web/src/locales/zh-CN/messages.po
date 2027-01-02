@@ -357,7 +357,7 @@ msgstr "{name} 失败"
 msgid "{name} finished"
 msgstr "{name} 已完成"
 
-#: src/pages/shell/voice-pill.tsx:127
+#: src/pages/shell/voice-pill.tsx:115
 msgid "{name} is waiting for you"
 msgstr "{name}正在等你"
 
@@ -405,7 +405,7 @@ msgid "{what} · paused"
 msgstr "{what} · 已暂停"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:497
+#: src/pages/shell/transcript.tsx:496
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 正在工作"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "访问令牌"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:382
+#: src/pages/Shell.tsx:383
 msgid "Account"
 msgstr "账户"
 
@@ -785,7 +785,7 @@ msgstr "已归档。对话、记忆和文件保留。"
 msgid "Archiving…"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:42
+#: src/pages/shell/use-voice-line.ts:46
 msgid "Argh, {name} is no longer connected"
 msgstr ""
 
@@ -793,7 +793,7 @@ msgstr ""
 msgid "Argh, allow the microphone in your browser"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:34
+#: src/pages/shell/use-voice-line.ts:38
 msgid "Argh, no microphone found"
 msgstr ""
 
@@ -805,11 +805,11 @@ msgstr ""
 msgid "Argh, this model has no usage left"
 msgstr "哎呀，这个模型的额度用完了"
 
-#: src/pages/shell/use-voice-line.ts:51
+#: src/pages/shell/use-voice-line.ts:55
 msgid "Argh, voice couldn't start"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:47
+#: src/pages/shell/use-voice-line.ts:51
 msgid "Argh, you've hit your {name} voice limit"
 msgstr ""
 
@@ -1054,7 +1054,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "默认情况下 Bot 会直接执行。只有当你想先审核某类操作时，才添加例外。"
 
-#: src/pages/shell/transcript.tsx:498
+#: src/pages/shell/transcript.tsx:497
 msgid "Bots are working"
 msgstr "Bot 正在工作"
 
@@ -1157,7 +1157,7 @@ msgstr "修改密码"
 msgid "Change photo"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:48
+#: src/pages/shell/use-voice-line.ts:52
 msgid "Change service"
 msgstr ""
 
@@ -2416,7 +2416,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "技能草稿"
 
-#: src/pages/shell/shell-main.tsx:240
+#: src/pages/shell/shell-main.tsx:244
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2483,7 +2483,7 @@ msgstr "邮箱"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:261
+#: src/pages/shell/voice-pill.tsx:249
 msgid "End voice"
 msgstr "结束语音"
 
@@ -2855,7 +2855,7 @@ msgstr "第 {n} 张，共 {total} 张，来自 {sender}"
 msgid "Image, from {sender}"
 msgstr "图片，来自 {sender}"
 
-#: src/pages/shell/shell-main.tsx:243
+#: src/pages/shell/shell-main.tsx:247
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3056,7 +3056,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:543
+#: src/pages/shell/transcript.tsx:542
 msgid "Load earlier messages"
 msgstr "加载更早的消息"
 
@@ -3085,7 +3085,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:543
+#: src/pages/shell/transcript.tsx:542
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -3332,7 +3332,7 @@ msgstr "把它们移到共享记忆。"
 msgid "Move to"
 msgstr "移动到"
 
-#: src/pages/shell/voice-pill.tsx:236
+#: src/pages/shell/voice-pill.tsx:224
 msgid "Mute microphone"
 msgstr "将麦克风静音"
 
@@ -3545,7 +3545,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "额度已用完"
 
-#: src/pages/shell/shell-main.tsx:265
+#: src/pages/shell/shell-main.tsx:269
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3683,6 +3683,10 @@ msgstr "在完整窗口中打开"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:265
 msgid "Open in Tangow"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:33
+msgid "Open Mac settings"
 msgstr ""
 
 #: src/pages/shell/your-turn.tsx:333
@@ -3920,8 +3924,8 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:366
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
-#: src/pages/shell/use-voice-line.ts:43
-#: src/pages/shell/voice-pill.tsx:70
+#: src/pages/shell/use-voice-line.ts:47
+#: src/pages/shell/voice-pill.tsx:58
 #: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "重新连接"
@@ -4199,7 +4203,7 @@ msgstr ""
 msgid "Result"
 msgstr "结果"
 
-#: src/pages/shell/voice-pill.tsx:202
+#: src/pages/shell/voice-pill.tsx:190
 msgid "Resume"
 msgstr "继续"
 
@@ -4442,7 +4446,7 @@ msgstr "正在搜索…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:76
+#: src/pages/shell/voice-pill.tsx:64
 msgid "See why"
 msgstr ""
 
@@ -4817,7 +4821,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "示范任务"
 
-#: src/pages/shell/shell-main.tsx:362
+#: src/pages/shell/shell-main.tsx:366
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "正在示范，发送新消息前请先停止示范。"
 
@@ -4978,7 +4982,7 @@ msgstr "触发"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:72
+#: src/pages/shell/voice-pill.tsx:60
 msgid "Try again"
 msgstr "重试"
 
@@ -5161,7 +5165,7 @@ msgstr "在对话中查看"
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
-#: src/pages/shell/voice-pill.tsx:106
+#: src/pages/shell/voice-pill.tsx:94
 msgid "Voice"
 msgstr "语音"
 
@@ -5176,11 +5180,11 @@ msgstr "语音与回复"
 msgid "Voice mode"
 msgstr "语音模式"
 
-#: src/pages/shell/use-voice-line.ts:61
+#: src/pages/shell/use-voice-line.ts:65
 msgid "Voice on"
 msgstr "语音已开启"
 
-#: src/pages/shell/use-voice-line.ts:62
+#: src/pages/shell/use-voice-line.ts:66
 msgid "Voice paused"
 msgstr "语音已暂停"
 
@@ -5316,7 +5320,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "翻车了，页面崩了"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:325
+#: src/pages/Shell.tsx:326
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
@@ -5361,6 +5365,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:331
+#: src/pages/shell/shell-main.tsx:335
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "你的语音和 {name} 的回复会经过 {company}。"

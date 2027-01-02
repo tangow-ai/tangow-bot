@@ -29,6 +29,10 @@ export function useVoiceLine(line: Voice["line"]): VoiceLineCopy | undefined {
           sentence: desktopBridge()
             ? t`Argh, the microphone is blocked for Tangow`
             : t`Argh, allow the microphone in your browser`,
+          fix: desktopBridge()?.openMicrophoneSettings && {
+            label: t`Open Mac settings`,
+            opens: "microphoneSettings",
+          },
         };
       case "noMicrophone":
         return { failed: true, sentence: t`Argh, no microphone found` };
@@ -40,12 +44,12 @@ export function useVoiceLine(line: Voice["line"]): VoiceLineCopy | undefined {
           ? {
               failed: true,
               sentence: t`Argh, ${name} is no longer connected`,
-              fix: { label: t`Reconnect`, connection },
+              fix: { label: t`Reconnect`, opens: connection },
             }
           : {
               failed: true,
               sentence: t`Argh, you've hit your ${name} voice limit`,
-              fix: { label: t`Change service` },
+              fix: { label: t`Change service`, opens: "voiceSettings" },
             };
     }
     return { failed: true, sentence: t`Argh, voice couldn't start` };
