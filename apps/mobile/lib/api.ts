@@ -21,7 +21,11 @@ import type {
   ThreadItem,
   ThreadMessagePage,
 } from "@tangow/contracts";
-import { HOME_WIDGET_FORMAT, WIDGET_LINES_HEADER } from "@tangow/contracts";
+import {
+  HOME_WIDGET_FORMAT,
+  LiveVoiceStreamEventSchema,
+  WIDGET_LINES_HEADER,
+} from "@tangow/contracts";
 import type { EndedRuns, ProgressLayer } from "@tangow/core";
 import {
   applyEntryEvent,
@@ -1098,25 +1102,60 @@ export function blockText(message: Pick<MobileMessage, "blocks">) {
     .join("\n");
 }
 
+export async function* streamLiveVoice(
+  offer: { botId: string; sdpOffer: string },
+  context: ApiRequestContext,
+  signal: AbortSignal,
+) {
+  for await (const { data, error } of rpcFrames("voice/live", offer, context, signal)) {
+    if (error) throw new Error("Voice stream failed");
+    const envelope = JSON.parse(data);
+    if (envelope.error) throw new Error("Voice stream failed");
+    const event = LiveVoiceStreamEventSchema.safeParse(envelope.json);
+    if (event.success) yield event.data;
+  }
+  if (!signal.aborted) throw new Error("Voice stream closed");
+}
+
 export async function subscribeThread(
   target: { botId: string } | { groupId: string },
   cursor: number,
   onEvent: (event: ProductEvent) => void,
   signal: AbortSignal,
 ) {
-  const res = await fetch(`${currentApiBase()}/rpc/threads/subscribe`, {
+  const context = await captureApiRequestContext();
+  for await (const { data } of rpcFrames(
+    "threads/subscribe",
+    { ...target, cursor },
+    context,
+    signal,
+  )) {
+    try {
+      const parsed = JSON.parse(data) as { json?: ProductEvent };
+      if (parsed.json?.type) onEvent(parsed.json);
+    } catch {}
+  }
+}
+
+async function* rpcFrames(
+  proc: string,
+  body: unknown,
+  context: ApiRequestContext,
+  signal: AbortSignal,
+) {
+  const res = await fetch(`${context.apiBase}/rpc/${proc}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       [WIDGET_LINES_HEADER]: "1",
       accept: "text/event-stream",
       origin: "tangow://",
-      ...(await authHeaders()),
+      ...context.headers,
     },
-    body: JSON.stringify({ json: { ...target, cursor } }),
+    body: JSON.stringify({ json: body }),
     signal,
   });
-  if (!res.ok || !res.body) throw new Error(`rpc threads/subscribe failed (${res.status})`);
+  if (!res.ok || !res.body) throw new Error(`rpc ${proc} failed (${res.status})`);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -1124,7 +1163,7 @@ export async function subscribeThread(
     const { done, value } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
-    const chunks = buffer.split("\n\n");
+    const chunks = buffer.split(/\r?\n\r?\n/);
     buffer = chunks.pop() ?? "";
     for (const chunk of chunks) {
       const data = chunk
@@ -1132,13 +1171,8 @@ export async function subscribeThread(
         .filter((line) => line.startsWith("data:"))
         .map((line) => line.slice(5).trim())
         .join("");
-      if (!data || data === "[DONE]") continue;
-      try {
-        const parsed = JSON.parse(data) as { json?: ProductEvent; error?: { message?: string } };
-        if (parsed.json?.type) onEvent(parsed.json);
-      } catch {
-        // ignore keepalives and partial frames
-      }
+      const error = /^event:\s*error\s*$/m.test(chunk);
+      if (error || (data && data !== "[DONE]")) yield { data, error };
     }
   }
 }
