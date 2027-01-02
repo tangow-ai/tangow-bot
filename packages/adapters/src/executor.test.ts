@@ -521,6 +521,7 @@ describe("run notification preference", () => {
           select: {
             groupId: true,
             liveVoiceUntil: true,
+            liveVoiceSince: true,
             group: { select: { people: { where: { userId: "user-1" }, select: { muted: true } } } },
           },
         },
@@ -564,10 +565,11 @@ describe("run notification preference", () => {
           groupId: null,
           group: null,
           liveVoiceUntil: new Date(Date.now() + (voice ? 30_000 : -1)),
+          liveVoiceSince: new Date(0),
         },
       }));
       const payload = { source: "app", voice: asked === "aloud" || undefined };
-      const message = { type: "user.message", payload, seq: 1 };
+      const message = { type: "user.message", payload, seq: 1, createdAt: new Date() };
       const prisma = {
         run: { findFirst },
         sessionEntry: { findUnique: vi.fn(async () => message) },
