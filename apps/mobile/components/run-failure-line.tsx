@@ -205,7 +205,9 @@ function createStyles() {
       minHeight: 32,
       justifyContent: "center",
       paddingHorizontal: 14,
-      borderRadius: radii.pill,
+      paddingVertical: 4,
+      // Round ends on one line; the largest text takes two, which a full pill would cut into.
+      borderRadius: radii.draft,
       // The thread is greyer than a card: the plain option ring fades into it.
       boxShadow: `0 0 0 1px ${tokens.optionRingHover}`,
     },
