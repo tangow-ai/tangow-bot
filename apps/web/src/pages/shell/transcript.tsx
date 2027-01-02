@@ -485,8 +485,13 @@ export const Transcript = memo(function Transcript({
       : t`Bots are working`
   }…`;
   // One bot only: an activity line names one bot's tool, so it would mislabel a group.
+  const activity = workingBots.length === 1 ? view.activityLabel : undefined;
   const workingLabel =
-    (workingBots.length === 1 ? view.activityLabel : undefined) ?? workingFallback;
+    activity === "Signing in"
+      ? t`Signing in`
+      : activity === "Filling a saved card"
+        ? t`Filling a saved card`
+        : (activity ?? workingFallback);
 
   // Keyboard focus reveals a row's pill too, so it is placed on focus as on hover.
   useEffect(() => {

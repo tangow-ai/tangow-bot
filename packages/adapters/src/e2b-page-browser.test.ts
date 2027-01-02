@@ -98,6 +98,25 @@ describe("E2B page browser transport boundary", () => {
     expect(f.handle.closeStdin).toHaveBeenCalledTimes(1);
   });
 
+  it("preserves frame origin and protected field status from newer images", async () => {
+    const framed = {
+      ...snapshot,
+      elements: [
+        {
+          ref: "e2",
+          role: "textbox",
+          name: "Expiry",
+          frameOrigin: "https://frame.test",
+          valueStatus: "filled",
+        },
+      ],
+    };
+    const f = fixture({ output: JSON.stringify(framed) });
+    expect(await f.provider.pageBrowser(computer, { command: "snapshot" }, context)).toEqual(
+      framed,
+    );
+  });
+
   it.each([0, 1])(
     "retains partial progress and ambiguity after a structured action failure with exit %s",
     async (code) => {
@@ -179,6 +198,63 @@ describe("E2B page browser transport boundary", () => {
     expect(f.handle.closeStdin).toHaveBeenCalledTimes(1);
     expect(f.machine.sandbox.commands.kill).toHaveBeenCalledWith(
       123,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it.each([
+    {
+      command: "sign_in",
+      origin: "https://example.test",
+      passwordRef: "e2",
+      password: 'fake"sealed\\password',
+    },
+    {
+      command: "fill_protected",
+      pageOrigin: "https://example.test",
+      fields: [{ ref: "e2", kind: "number", origin: "https://example.test" }],
+      values: ["4242424242424242"],
+    },
+  ] satisfies PageBrowserCommand[])(
+    "sends protected $command values only on stdin and keeps an interrupted fill uncertain",
+    async (request) => {
+      const payload = "password" in request ? request.password : request.values;
+      const f = fixture({
+        send: () => {
+          throw new Error("permit acknowledgement lost");
+        },
+      });
+      expect(await f.provider.pageBrowser(computer, request, context)).toMatchObject({
+        ok: false,
+        uncertain: true,
+        fallback: "request_takeover",
+      });
+      expect(f.handle.sendStdin).toHaveBeenCalledExactlyOnceWith(
+        `TANGOW_DESKTOP_OPERATION\n${JSON.stringify(payload)}\n`,
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      expect(JSON.stringify(vi.mocked(f.machine.sandbox.commands.run).mock.calls)).not.toMatch(
+        /fake|4242424242424242/,
+      );
+    },
+  );
+
+  it("returns a safe refusal during card preflight when the computer image is older", async () => {
+    const f = fixture({
+      code: 2,
+      output: JSON.stringify({ ok: false, error: "unknown command: fill_protected" }),
+    });
+    const result = await f.provider.pageBrowser(
+      computer,
+      {
+        command: "fill_protected",
+        fields: [{ ref: "e2", kind: "number" }],
+      },
+      context,
+    );
+    expect(result).toEqual({ ok: false, fallback: "request_takeover", uncertain: false });
+    expect(f.handle.sendStdin).toHaveBeenCalledExactlyOnceWith(
+      "TANGOW_DESKTOP_OPERATION\nnull\n",
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });

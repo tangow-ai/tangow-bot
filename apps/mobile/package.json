@@ -33,6 +33,7 @@
   "dependencies": {
     "@expo/metro-runtime": "57.0.19",
     "@expo/ui": "57.0.26",
+    "@formatjs/intl-displaynames": "8.0.7",
     "@react-native-masked-view/masked-view": "0.3.2",
     "@tangow/avatars": "workspace:*",
     "@tangow/chat-ui": "workspace:*",

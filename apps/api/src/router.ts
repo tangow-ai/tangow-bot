@@ -9,6 +9,7 @@ import type {
   JobPublisher,
   MemoryStore,
   SandboxProvider,
+  SecretStore,
   SessionLog,
 } from "@tangow/adapter-kit";
 import {
@@ -227,7 +228,12 @@ import {
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { dismissObservation, restoreMemory } from "@tangow/memory";
-import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "./agent-secrets.js";
+import {
+  deleteAgentSecret,
+  listAgentSecrets,
+  putAgentSecret,
+  setAgentSecretBots,
+} from "./agent-secrets.js";
 import { createAgentSkillsService } from "./agent-skills.js";
 import {
   buildFollowUpBlocks,
@@ -311,6 +317,22 @@ import {
   threadHead,
   threadSnapshot,
 } from "./thread-target.js";
+import {
+  listVault,
+  listVaultForBot,
+  putVaultItem,
+  removeVaultItem,
+  setVaultItemBots,
+  shareVaultItem,
+  updateVaultItem,
+} from "./vault.js";
+import {
+  createVaultRecord,
+  getVaultRecord,
+  listVaultRecords,
+  removeVaultRecord,
+  updateVaultRecord,
+} from "./vault-records.js";
 import {
   disconnectVoiceCredential,
   listVoiceCatalog,
@@ -486,6 +508,8 @@ export interface RouterDeps {
   memory: MemoryStore;
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
+  /** Seals and opens saved API keys (`bot_secrets`); every other secret uses `secrets`. */
+  vaultSecrets: SecretStore;
   oauthLogins: PiOAuthLogins;
   harnessLogins: ClaudeCodeLogins;
   decisionProviders: DecisionProviderResolver;
@@ -3309,6 +3333,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 status: "queued",
                 trigger: "routine",
                 routineId: routine.id,
+                routinePromptTrusted: routine.untrustedPrompt === false,
                 clientNonce: nonce,
               },
               select: { id: true },
@@ -4961,8 +4986,71 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           signal,
         ),
       ),
+      setBots: authed.agentSecrets.setBots.handler(async ({ context, input }) =>
+        setAgentSecretBots(deps.prisma, context.actor, input),
+      ),
       remove: authed.agentSecrets.remove.handler(async ({ context, input }) =>
         deleteAgentSecret({ prisma: deps.prisma, secrets: deps.secrets }, context.actor, input.id),
+      ),
+    },
+    vaultRecords: {
+      list: authed.vaultRecords.list.handler(({ context }) =>
+        listVaultRecords({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor),
+      ),
+      get: authed.vaultRecords.get.handler(({ context, input }) =>
+        getVaultRecord({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
+      ),
+      create: authed.vaultRecords.create.handler(({ context, input }) =>
+        createVaultRecord(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input,
+        ),
+      ),
+      update: authed.vaultRecords.update.handler(({ context, input }) =>
+        updateVaultRecord(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input,
+        ),
+      ),
+      remove: authed.vaultRecords.remove.handler(({ context, input }) =>
+        removeVaultRecord(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input,
+        ),
+      ),
+    },
+    vault: {
+      list: authed.vault.list.handler(async ({ context }) =>
+        listVault({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor),
+      ),
+      listForBot: authed.vault.listForBot.handler(async ({ context, input }) =>
+        listVaultForBot(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input.botId,
+        ),
+      ),
+      setBots: authed.vault.setBots.handler(async ({ context, input }) =>
+        setVaultItemBots({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
+      ),
+      put: authed.vault.put.handler(async ({ context, input }) =>
+        putVaultItem({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
+      ),
+      update: authed.vault.update.handler(async ({ context, input }) =>
+        updateVaultItem({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
+      ),
+      remove: authed.vault.remove.handler(async ({ context, input }) =>
+        removeVaultItem(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input.name,
+        ),
+      ),
+      share: authed.vault.share.handler(async ({ context, input }) =>
+        shareVaultItem({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
       ),
     },
     approvalRules: {

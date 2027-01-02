@@ -1,7 +1,13 @@
 import { builtinAgentTools, computerExecTool } from "@tangow/adapters";
 import { nativeToolsForHarness } from "@tangow/adapters/runtime-worker";
 import type { HelperProfile } from "@tangow/core";
-import { delegatedTools, HELPER_PROFILES, MAIN_BOT_BLOCKED_TOOLS, selectTools } from "@tangow/core";
+import {
+  delegatedTools,
+  HELPER_PROFILES,
+  MAIN_BOT_BLOCKED_TOOLS,
+  selectTools,
+  startableHelpers,
+} from "@tangow/core";
 import { expect, it } from "vitest";
 import { researcher, screenOperator } from "./helper-profiles.fixture.js";
 
@@ -66,9 +72,13 @@ it("grants the managed computer-use helper the computer, the browser and past ru
     "browser_navigate",
     "browser_snapshot",
     "browser_act",
+    "sign_in",
+    "fill_card",
     "browser_run",
     "open_path",
     "launch_app",
+    "list_secrets",
+    "read_contact",
     "ask_parent",
     "computer_exec",
   ]);
@@ -81,9 +91,19 @@ it("hands the computer and the browser to computer-use", () => {
     "browser_navigate",
     "browser_snapshot",
     "browser_act",
+    "sign_in",
+    "fill_card",
     "browser_run",
     "open_path",
     "launch_app",
     "computer_exec",
   ]);
+});
+
+it("starts the computer-use helper only when a work tool is available", () => {
+  const support = [{ name: "list_secrets" }, { name: "read_contact" }, { name: "search_runs" }];
+  expect(startableHelpers(support, HELPER_PROFILES)).toEqual([]);
+  expect(
+    startableHelpers([...support, { name: "browser_snapshot" }], HELPER_PROFILES),
+  ).toMatchObject([{ name: "computer-use" }]);
 });

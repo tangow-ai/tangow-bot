@@ -4,6 +4,16 @@ export * from "./artifacts.js";
 export * from "./auto-review.js";
 export * from "./background-job-handlers.js";
 export * from "./bot-messages.js";
+export {
+  listBotSecrets,
+  listSecretsSharedWith,
+  normalizeSecretDestination,
+  removeBotSecret,
+  setBotSecretBots,
+  shareBotSecret,
+  storeBotSecret,
+  updateBotSecret,
+} from "./bot-secrets.js";
 export { recoverBrowserApprovalScreens } from "./browser-approval.js";
 export * from "./browser-emulator.js";
 export * from "./browser-provider-factory.js";
@@ -94,6 +104,7 @@ export * from "./model-selection.js";
 export * from "./model-vision.js";
 export * from "./openai-compatible-url.js";
 export * from "./openai-voice.js";
+export * from "./openbao-secret-store.js";
 export * from "./page-browser-session.js";
 export * from "./pi-credentials.js";
 export * from "./pi-models.js";
@@ -116,6 +127,7 @@ export * from "./scratchpad-context.js";
 export * from "./scratchpad-tools.js";
 export * from "./scripted-runtime.js";
 export * from "./scripted-voice.js";
+export * from "./secret-store-factory.js";
 export * from "./secrets.js";
 export * from "./sendblue-emulator.js";
 export { PostgresSessionLog } from "./session-log/postgres.js";

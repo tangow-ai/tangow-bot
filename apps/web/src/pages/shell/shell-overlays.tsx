@@ -616,11 +616,14 @@ export function ShellOverlays({
             name={userName}
             initials={initials}
             image={userImage}
+            userId={bootstrapMe?.userId}
+            bots={bots}
             email={email}
             initialSection={overlays.settingsSection}
             initialAccount={overlays.settingsAccount}
             isDeploymentOwner={bootstrapMe?.isDeploymentOwner === true}
             primaryBotName={primaryBotName}
+            primaryBotId={primaryBotId}
             messagingEnabled={overlays.messagingSurfaceEnabled}
             onOpenMessaging={() => {
               overlays.setSettingsOpen(false);

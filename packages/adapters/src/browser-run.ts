@@ -15,6 +15,7 @@ import type {
 } from "@tangow/adapter-kit";
 import { abortableDelay, redactSecrets } from "@tangow/core";
 import { getLogger } from "@tangow/logging";
+import { redactBrowserFieldValues } from "./browser-tools.js";
 import { decideWithin, topChoices } from "./decision.js";
 
 /**
@@ -93,7 +94,7 @@ const CLICK_ROLES = new Set([
   "summary",
 ]);
 const TEXT_ROLES = new Set(["textbox", "searchbox", "combobox"]);
-const ELEMENT_LINE = /^- \S+ ".*" \[[^\]\s]+\](?: value=.*)?(?: disabled)?$/;
+const ELEMENT_LINE = /^- \S+ ".*" \[[^\]\s]+\](?: value=.*)?(?: filled)?(?: disabled)?$/;
 const HELPER_NOTE = /^(?:\d+ embedded frames? (?:is|are) not listed|\(no interactive elements\))/;
 
 /**
@@ -188,6 +189,7 @@ export interface BrowserRunOptions {
   /** Absent when the Space has no decision provider: the tool answers `unavailable`. */
   provider?: DecisionProvider;
   secrets: string[];
+  browserFieldRedactions?: ReadonlySet<string>;
   trace?: ToolCallTrace;
   /** Injected in tests. */
   now?: () => number;
@@ -376,7 +378,7 @@ async function runLoop(
     try {
       const snap = await browser.snapshot(computer, { signal: context.signal }, context);
       if (snap.fallback) return { error: snap.error ?? "Page browser could not read the page" };
-      return snap;
+      return redactBrowserFieldValues(snap, options.browserFieldRedactions);
     } catch (error) {
       context.signal.throwIfAborted();
       return { error: error instanceof Error ? error.message : String(error) };
@@ -528,7 +530,10 @@ async function runLoop(
     // The decision is consumed here: whatever happens next, it is never acted on twice.
     let acted: BrowserActResult;
     try {
-      acted = await browser.act(computer, { actions: [action], signal: context.signal }, context);
+      acted = redactBrowserFieldValues(
+        await browser.act(computer, { actions: [action], signal: context.signal }, context),
+        options.browserFieldRedactions,
+      );
     } catch (error) {
       context.signal.throwIfAborted();
       steps.push(summary);
@@ -603,8 +608,9 @@ function providerMaxOptions(provider: DecisionProvider | undefined): number {
 /** A password field is never offered for typing and its value never enters the state. */
 export function isPasswordField(element: BrowserSnapshotNode): boolean {
   if (element.password) return true;
-  // The live helper omits the value of password inputs only.
-  return element.tag === "input" && element.value === undefined;
+  return (
+    element.tag === "input" && element.value === undefined && element.valueStatus === undefined
+  );
 }
 
 function stateText(value: string, secrets: string[], limit: number): string {
@@ -635,7 +641,8 @@ function pageSignature(page: Pick<BrowserSnapshotResult, "url" | "title" | "elem
       JSON.stringify([
         element.role,
         element.name,
-        isPasswordField(element) ? "" : (element.value ?? ""),
+        isPasswordField(element) ? "" : (element.valueStatus ?? element.value ?? ""),
+        element.frameOrigin,
       ]),
     )
     .sort();
@@ -667,12 +674,18 @@ function stepQuestions(
     const name = JSON.stringify(stateText(element.name, secrets, MAX_STATE_NAME_CHARS));
     // Marked so the model knows why a control it sees is not offered.
     const disabled = element.disabled ? " disabled" : "";
-    if (isPasswordField(element)) return `[${index}] ${element.role} ${name} (password)${disabled}`;
+    const frame = element.frameOrigin
+      ? ` in frame ${JSON.stringify(stateText(element.frameOrigin, secrets, MAX_STATE_NAME_CHARS))}`
+      : "";
+    if (isPasswordField(element))
+      return `[${index}] ${element.role} ${name}${frame} (password)${disabled}`;
     const value =
       element.value !== undefined && element.value !== ""
         ? ` value=${JSON.stringify(stateText(element.value, secrets, MAX_STATE_VALUE_CHARS))}`
-        : "";
-    return `[${index}] ${element.role} ${name}${value}${disabled}`;
+        : element.valueStatus === "filled"
+          ? " filled"
+          : "";
+    return `[${index}] ${element.role} ${name}${frame}${value}${disabled}`;
   });
   const valueKeys = Object.keys(input.values);
   const optionLimit = Math.max(1, limits.maxOptions - 1);
@@ -691,22 +704,27 @@ function stepQuestions(
     return `${base} <- ${option.valueKey}`;
   };
   const selects: Array<{ element: BrowserSnapshotNode; index: number }> = [];
-  shown.forEach((element, position) => {
-    const index = position + 1;
-    if (isPasswordField(element) || element.disabled) return;
+  const indexed = shown.map((element, position) => ({ element, index: position + 1 }));
+  // The provider caps target choices separately from the snapshot's element cap.
+  const targetsInOrder = [
+    ...indexed.filter(({ element }) => element.frameOrigin !== undefined),
+    ...indexed.filter(({ element }) => element.frameOrigin === undefined),
+  ];
+  for (const { element, index } of targetsInOrder) {
+    if (isPasswordField(element) || element.disabled) continue;
     if (element.tag === "select") {
       selects.push({ element, index });
-      return;
+      continue;
     }
     if (CLICK_ROLES.has(element.role) || element.tag === "a") {
       if (clickOptions.size < optionLimit) clickOptions.set(String(index), { element, index });
     }
-    if (!TEXT_ROLES.has(element.role)) return;
+    if (!TEXT_ROLES.has(element.role)) continue;
     for (const valueKey of [...valueKeys, MISSING_VALUE]) {
       if (fillOptions.size >= optionLimit) break;
       fillOptions.set(`${index}:${valueKey}`, { element, index, valueKey });
     }
-  });
+  }
   // A select is set, as in jev-ultrafast, to one of its own options, or to a provided value.
   // Past the provider's option limit, pairs are dropped from the end of this order: provided
   // values first (the caller's intent), then asking for a value where the select lists no

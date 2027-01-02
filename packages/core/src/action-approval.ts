@@ -6,6 +6,8 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "browser_navigate",
   "browser_snapshot",
   "browser_act",
+  "sign_in",
+  "fill_card",
   "browser_run",
   "list_files",
   "read_file",
@@ -32,7 +34,6 @@ const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set([
   "delete_bot",
   "archive_bot",
   "secret_request",
-  "forget_secret",
 ]);
 const EXPLICIT_APPROVAL_BUILTIN_TOOLS = new Set(["create_space", "spawn_bot", "create_channel"]);
 
@@ -43,6 +44,7 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "computer_observe",
   "list_files",
   "list_secrets",
+  "read_contact",
   "list_home_widgets",
   "read_file",
   "grep",

@@ -415,7 +415,16 @@ app.post("/computers/:id/browser", async (c) => {
   // Read eagerly so the Node HTTP adapter observes disconnects during screen setup too.
   const signal = c.req.raw.signal;
   signal.throwIfAborted();
-  const body = z
+  const httpsOrigin = z
+    .string()
+    .max(2048)
+    .refine(
+      (value) =>
+        URL.canParse(value) &&
+        new URL(value).protocol === "https:" &&
+        new URL(value).origin === value,
+    );
+  const parsed = z
     .discriminatedUnion("command", [
       z.object({
         command: z.literal("navigate"),
@@ -446,8 +455,44 @@ app.post("/computers/:id/browser", async (c) => {
           .min(1)
           .max(24),
       }),
+      z.object({
+        command: z.literal("sign_in"),
+        origin: httpsOrigin,
+        passwordRef: z.string().min(1).max(200),
+        usernameRef: z.string().min(1).max(200).optional(),
+        username: z.string().max(200).optional(),
+        password: z.string().min(1).max(16_384).optional(),
+      }),
+      z.object({
+        command: z.literal("fill_protected"),
+        pageOrigin: httpsOrigin.optional(),
+        fields: z
+          .array(
+            z.object({
+              ref: z.string().min(1).max(200),
+              origin: httpsOrigin.optional(),
+              kind: z.enum([
+                "number",
+                "expiry",
+                "expiryMonth",
+                "expiryYear",
+                "securityCode",
+                "name",
+              ]),
+            }),
+          )
+          .min(1)
+          .max(5),
+        values: z.array(z.string().max(200)).min(1).max(5).optional(),
+      }),
     ])
-    .parse(await c.req.json());
+    .safeParse(await c.req.json().catch(() => undefined));
+  if (!parsed.success) return c.json({ error: "Invalid page browser request." }, 400);
+  const body = parsed.data;
+  const { password, values, ...command } = { password: undefined, values: undefined, ...body };
+  const protectedFill = body.command === "sign_in" || body.command === "fill_protected";
+  const sentValues = password !== undefined || values !== undefined;
+  let inputDispatched = false;
   try {
     const { container, layout } = await managedScreen(
       c.req.param("id"),
@@ -458,7 +503,7 @@ app.post("/computers/:id/browser", async (c) => {
     );
     const result = await runContainerCommand(
       container,
-      ["/usr/local/bin/tangow-page-browser", body.command, JSON.stringify(body)],
+      ["/usr/local/bin/tangow-page-browser", command.command, JSON.stringify(command)],
       {
         env: [
           `DISPLAY=${layout.display}`,
@@ -468,14 +513,50 @@ app.post("/computers/:id/browser", async (c) => {
         ],
         timeoutMs: 25_000,
         signal,
+        ...(protectedFill
+          ? {
+              stdin: `${JSON.stringify(password ?? values ?? null)}\n`,
+              onInput: () => {
+                inputDispatched = true;
+              },
+            }
+          : {}),
       },
     );
     // A nonzero exit or malformed output cannot establish which mutations ran.
     if (result.code !== 0 || Buffer.byteLength(result.stdout) > 512 * 1024) {
       throw new Error("Page browser unavailable or interrupted");
     }
-    return c.json(JSON.parse(result.stdout));
+    const response = JSON.parse(result.stdout);
+    if (protectedFill) {
+      if (response.ok === true && (response.filled === true) === sentValues) {
+        if (sentValues) return c.json({ ok: true, filled: true });
+        if (body.command === "sign_in") return c.json({ ok: true });
+        return c.json({
+          ok: true,
+          pageOrigin: httpsOrigin.parse(response.pageOrigin),
+          fieldOrigins: z
+            .array(httpsOrigin)
+            .length(body.fields.length)
+            .parse(response.fieldOrigins),
+        });
+      }
+      return c.json({
+        ok: false,
+        fallback: "request_takeover",
+        uncertain: sentValues && response.uncertain !== false,
+        ...(response.frameUnresponsive === true ? { frameUnresponsive: true } : {}),
+      });
+    }
+    return c.json(response);
   } catch {
+    if (protectedFill) {
+      return c.json({
+        ok: false,
+        fallback: "request_takeover",
+        uncertain: sentValues && inputDispatched,
+      });
+    }
     return c.json({
       ok: false,
       fallback: "computer_act",
@@ -1610,7 +1691,14 @@ async function inspectSupervisorContainer() {
 async function runContainerCommand(
   container: Docker.Container,
   argv: string[],
-  options: { workingDir?: string; env?: string[]; timeoutMs?: number; signal?: AbortSignal } = {},
+  options: {
+    workingDir?: string;
+    env?: string[];
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    stdin?: string;
+    onInput?: () => void;
+  } = {},
 ): Promise<{ stdout: string; stderr: string; code: number }> {
   options.signal?.throwIfAborted();
   const timeoutMs = options.timeoutMs;
@@ -1644,7 +1732,12 @@ async function runContainerCommand(
         reject(options.signal?.reason ?? new Error("command cancelled"));
       };
       options.signal?.addEventListener("abort", onAbort, { once: true });
-      if (options.signal?.aborted) onAbort();
+      if (options.signal?.aborted) {
+        onAbort();
+      } else if (options.stdin !== undefined) {
+        options.onInput?.();
+        stream.write(options.stdin);
+      }
     });
   } finally {
     if (onAbort) options.signal?.removeEventListener("abort", onAbort);

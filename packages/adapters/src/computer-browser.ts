@@ -4,7 +4,9 @@ import type {
   BrowserActResult,
   BrowserNavigateRequest,
   BrowserNavigateResult,
+  BrowserProtectedFillRequest,
   BrowserProvider,
+  BrowserSignInRequest,
   BrowserSnapshotNode,
   BrowserSnapshotRequest,
   BrowserSnapshotResult,
@@ -154,6 +156,65 @@ export class ComputerBrowserProvider implements BrowserProvider {
     };
   }
 
+  async signIn(
+    computer: ComputerRef,
+    request: BrowserSignInRequest,
+    context: AdapterContext,
+  ): Promise<PageBrowserResult> {
+    const passwordSent = request.password !== undefined;
+    try {
+      if (!this.canUseInProcess(computer)) {
+        const result = await this.runLive(computer, { command: "sign_in", ...request }, context);
+        if (result.ok && !result.uncertain && (result.filled === true) === passwordSent) {
+          return passwordSent ? { ok: true, filled: true } : { ok: true };
+        }
+        if (result.ok === false) {
+          return {
+            ok: false,
+            fallback: "request_takeover",
+            uncertain: passwordSent && result.uncertain !== false,
+          };
+        }
+      }
+    } catch {
+      // The exception may come from a transport that handled plaintext.
+    }
+    return { ok: false, fallback: "request_takeover", uncertain: passwordSent };
+  }
+
+  async fillProtected(
+    computer: ComputerRef,
+    request: BrowserProtectedFillRequest,
+    context: AdapterContext,
+  ): Promise<PageBrowserResult> {
+    const sentValues = request.values !== undefined;
+    if (!this.canUseInProcess(computer)) {
+      const result = await this.runLive(
+        computer,
+        { command: "fill_protected", ...request },
+        context,
+      );
+      if (result.ok && !result.uncertain) {
+        if (sentValues && result.filled) return { ok: true, filled: true };
+        if (
+          !sentValues &&
+          !result.filled &&
+          result.pageOrigin &&
+          result.fieldOrigins?.length === request.fields.length
+        ) {
+          return { ok: true, pageOrigin: result.pageOrigin, fieldOrigins: result.fieldOrigins };
+        }
+      }
+      return {
+        ok: false,
+        fallback: "request_takeover",
+        uncertain: sentValues && result.uncertain !== false,
+        ...(result.frameUnresponsive === true ? { frameUnresponsive: true } : {}),
+      };
+    }
+    return { ok: false, fallback: "request_takeover", uncertain: sentValues };
+  }
+
   private canUseInProcess(computer: ComputerRef): boolean {
     return computer.kind === "fake";
   }
@@ -175,7 +236,11 @@ export class ComputerBrowserProvider implements BrowserProvider {
               fallback: "computer_act" as const,
               uncertain: false,
             };
-      if (result?.ok === true) {
+      if (
+        result?.ok === true &&
+        request.command !== "sign_in" &&
+        request.command !== "fill_protected"
+      ) {
         if (typeof result.url !== "string" || typeof result.title !== "string") {
           throw new Error("Incomplete page browser response");
         }
@@ -196,6 +261,16 @@ export class ComputerBrowserProvider implements BrowserProvider {
       }
       return result;
     } catch (error) {
+      if (request.command === "sign_in" || request.command === "fill_protected") {
+        return {
+          ok: false,
+          fallback: "request_takeover",
+          uncertain:
+            request.command === "sign_in"
+              ? request.password !== undefined
+              : request.values !== undefined,
+        };
+      }
       context.signal.throwIfAborted();
       return {
         uncertain: request.command === "act",

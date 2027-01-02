@@ -76,6 +76,8 @@ const pageBrowserResultSchema = z.object({
         name: z.string(),
         value: z.string().optional(),
         tag: z.string().optional(),
+        frameOrigin: z.string().optional(),
+        valueStatus: z.enum(["empty", "filled"]).optional(),
         password: z.literal(true).optional(),
         options: z.array(z.string()).optional(),
         optionsTruncated: z.literal(true).optional(),
@@ -86,7 +88,11 @@ const pageBrowserResultSchema = z.object({
   completed: z.number().int().nonnegative().optional(),
   uncertain: z.boolean().optional(),
   error: z.string().optional(),
-  fallback: z.literal("computer_act").optional(),
+  fallback: z.enum(["computer_act", "request_takeover"]).optional(),
+  filled: z.literal(true).optional(),
+  pageOrigin: z.string().optional(),
+  fieldOrigins: z.array(z.string()).optional(),
+  frameUnresponsive: z.literal(true).optional(),
 });
 
 /** Provider SDKs supply only command execution, workspace paths, and protected port URLs. */
@@ -211,21 +217,38 @@ export class LinuxDesktop {
       const { env, key } = await Promise.race([this.ensure(computer, boundedContext), cancelled]);
       signal.throwIfAborted();
       const timeoutMs = Math.max(1, deadline - Date.now());
+      const { password, values, ...command } = {
+        password: undefined,
+        values: undefined,
+        ...request,
+      };
+      const protectedInput =
+        request.command === "sign_in" || request.command === "fill_protected"
+          ? `${JSON.stringify(password ?? values ?? null)}\n`
+          : "";
       const result = await this.host.run(
         computer,
         managedDesktopOperationCommand(
           key,
           context.screenLeaseId,
           env,
-          ["/usr/local/bin/tangow-page-browser", request.command, JSON.stringify(request)],
+          ["/usr/local/bin/tangow-page-browser", request.command, JSON.stringify(command)],
           timeoutMs,
         ),
         boundedContext,
-        { input: `${DESKTOP_OPERATION_PERMIT}\n`, deadline, maxOutputBytes: 512 * 1024 },
+        {
+          input: `${DESKTOP_OPERATION_PERMIT}\n${protectedInput}`,
+          deadline,
+          maxOutputBytes: 512 * 1024,
+        },
       );
       inputDispatched = result.inputDispatched === true;
       signal.throwIfAborted();
       const parsed = pageBrowserResultSchema.parse(JSON.parse(result.stdout));
+      if (request.command === "sign_in" || request.command === "fill_protected") {
+        if (result.code !== 0) throw new Error("Protected browser fill unavailable");
+        return parsed;
+      }
       if (
         request.command === "act" &&
         (parsed.completed === undefined ||
@@ -259,6 +282,17 @@ export class LinuxDesktop {
       }
       return parsed.ok ? parsed : { ...parsed, fallback: "computer_act" };
     } catch (error) {
+      if (request.command === "sign_in" || request.command === "fill_protected") {
+        return {
+          ok: false,
+          fallback: "request_takeover",
+          uncertain:
+            inputDispatched &&
+            (request.command === "sign_in"
+              ? request.password !== undefined
+              : request.values !== undefined),
+        };
+      }
       context.signal.throwIfAborted();
       return {
         ok: false,

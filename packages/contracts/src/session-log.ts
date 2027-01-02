@@ -264,6 +264,8 @@ const EntryShapes = z.discriminatedUnion("type", [
       replaces: EntryId.optional(),
       /** The session of the background helper the call started. */
       sessionId: SessionId.optional(),
+      /** A background helper received its answer from a run without environment access. */
+      environmentSecretsAllowed: z.literal(false).optional(),
     }),
   ),
   runEntry(
@@ -273,8 +275,12 @@ const EntryShapes = z.discriminatedUnion("type", [
       model: RunModel,
       effort: ThinkingLevelSchema.nullable(),
       routing: RunModelDecisionSchema.optional(),
+      /** The server authorized this background helper to use its bot's environment secrets. */
+      environmentSecretsAllowed: z.literal(true).optional(),
+      vaultAccess: z.enum(["logins", "records"]).optional(),
     }),
   ),
+  runEntry("run.vault_access_revoked", z.object({})),
   runEntry("run.finished", RunOutcome),
   runEntry("run.opened", z.object({ sessionId: SessionId })),
   runEntry(
@@ -585,6 +591,7 @@ export const ENTRY_AUDIENCE = {
   "bot.message.sent": { inference: "yes", ui: true },
   "bot.message.received": { inference: "yes", ui: true },
   "run.started": { inference: "context", ui: true },
+  "run.vault_access_revoked": { inference: "no", ui: false },
   "run.finished": { inference: "no", ui: true },
   "run.recap": { inference: "context", ui: false },
   "run.opened": { inference: "no", ui: false },
@@ -630,6 +637,7 @@ export const RUN_TRACE_TYPES: ReadonlySet<SessionEntryType> = new Set([
   "clear",
   "compaction",
   "run.started",
+  "run.vault_access_revoked",
   "run.finished",
   "assistant.text",
   "assistant.reasoning",

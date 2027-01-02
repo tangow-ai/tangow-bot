@@ -5,6 +5,7 @@ import path from "node:path";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type {
   AgentRuntime,
+  BrowserProvider,
   ConnectorProvider,
   MemoryStore,
   NotificationProvider,
@@ -136,6 +137,7 @@ export async function startWorkerRun<
   provider?: () => Provider;
   /** The bot's computer instead of the fake one on local volumes. */
   sandbox?: SandboxProvider;
+  browser?: BrowserProvider;
   /** The `DATA_DIR` the computer shares, homes included, as a Docker computer's supervisor does. */
   dataDir?: string;
   mode?: "memory" | "child";
@@ -161,6 +163,8 @@ export async function startWorkerRun<
   maxImagesPerPrompt?: number;
   /** Exports each worker run's trace here. */
   trace?: WorkerTrace;
+  /** How `secret_request` reaches the credential's destination. */
+  secretHttp?: Parameters<typeof createRunExecutor>[0]["secretHttp"];
   /** Receives the run's pushes. */
   notifications?: NotificationProvider;
 }) {
@@ -190,6 +194,8 @@ export async function startWorkerRun<
   if (emulated) entry.baseUrl = model.baseUrl;
   const modelProvider = catalog?.provider ?? model.model.provider;
   const secretStore = new EncryptedSecretStore("worker-fixture-encryption-key");
+  // A different key from the local store, so a saved key sealed or opened by the wrong one fails.
+  const vaultSecretStore = new EncryptedSecretStore("worker-fixture-vault-key");
   const sessionLog = new PostgresSessionLog(prisma);
   const sandbox =
     options.sandbox ??
@@ -295,7 +301,7 @@ export async function startWorkerRun<
     data: { spaceId: SPACE, userId: USER, botId: bot.id },
   });
   const events = createThreadEvents(prisma, undefined, {
-    runSecretWriter: createRunSecretWriter(secretStore),
+    runSecretWriter: createRunSecretWriter(secretStore, vaultSecretStore),
   });
 
   const build = () => {
@@ -326,12 +332,15 @@ export async function startWorkerRun<
       sessionLog,
       events,
       sandbox,
+      browser: options.browser,
       home: new LocalAgentHomeStore(homesRoot),
       dataDir,
       artifacts: new LocalArtifactStore(dataDir),
       memory: options.memory ?? emptyMemory,
       decisionProviders: options.decisionProviders,
       secretStore,
+      vaultSecretStore,
+      secretHttp: options.secretHttp,
       jobs: new InMemoryJobQueue(),
       skillLock: createInMemorySkillLock(),
       skillLearning: "off",
@@ -370,6 +379,8 @@ export async function startWorkerRun<
     bot,
     thread,
     events,
+    secretStore,
+    vaultSecretStore,
     get provider() {
       return current.provider;
     },

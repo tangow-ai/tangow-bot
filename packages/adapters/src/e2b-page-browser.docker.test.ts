@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import {
+  browserLauncherPath,
   managedDesktopOperationCommand,
   shellQuote,
   stopAllDesktopBrowsersCommand,
@@ -50,25 +51,31 @@ describe.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1")(
           (await f.exec("sha256sum /usr/local/bin/tangow-page-browser")).stdout.split(" ")[0],
         ).toBe(createHash("sha256").update(localHelper).digest("hex"));
         const html =
-          "<title>Browser form</title><h1>Browser agreement</h1><label>Name<input id=\"name\"></label><button onclick=\"document.title='Saved '+document.querySelector('#name').value;document.querySelector('h1').textContent=document.title\">Save</button>";
-        const server = `from http.server import BaseHTTPRequestHandler, HTTPServer\nclass Handler(BaseHTTPRequestHandler):\n def do_GET(self):\n  self.send_response(200); self.end_headers(); self.wfile.write(${JSON.stringify(html)}.encode())\nHTTPServer(('127.0.0.1',8123),Handler).serve_forever()`;
+          "<title>Browser form</title><h1>Browser agreement</h1><label>Name<input id=\"name\"></label><label>Password<input id=\"password\" type=\"password\"></label><button onclick=\"document.title='Saved '+document.querySelector('#name').value+(document.querySelector('#password').value==='dummy-login-value'?' with password':'');document.querySelector('h1').textContent=document.title\">Save</button>";
+        const origin = "https://127.0.0.1:8123";
+        const server = `import ssl\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\nclass Handler(BaseHTTPRequestHandler):\n def do_GET(self):\n  self.send_response(200); self.end_headers(); self.wfile.write(${JSON.stringify(html)}.encode())\nserver = HTTPServer(('127.0.0.1',8123),Handler)\ntls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)\ntls.load_cert_chain('/tmp/login.crt', '/tmp/login.key')\nserver.socket = tls.wrap_socket(server.socket,server_side=True)\nserver.serve_forever()`;
         expect(
-          (await f.exec(`python3 -c ${shellQuote(server)} </dev/null >/tmp/form.log 2>&1 &`))
-            .exitCode,
+          (
+            await f.exec(
+              `openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout /tmp/login.key -out /tmp/login.crt >/dev/null 2>&1
+             python3 -c ${shellQuote(server)} </dev/null >/tmp/form.log 2>&1 &`,
+            )
+          ).exitCode,
         ).toBe(0);
         const provider = new E2BSandboxProvider("test-key", f.sdk);
-        await provider.act(
-          computer,
-          {
-            actions: [{ kind: "launch", application: "browser", uri: "http://127.0.0.1:8123" }],
-            observe: false,
-          },
-          context,
-        );
+        await provider.act(computer, { actions: [], observe: false }, context);
+        // Trust only this offline fixture's certificate in the browser on the assigned display.
+        expect(
+          (
+            await f.exec(`${stopAllDesktopBrowsersCommand(environment)}
+          pin=$(openssl x509 -in /tmp/login.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A)
+          nohup ${browserLauncherPath(20)} --ignore-certificate-errors-spki-list="$pin" ${origin} </dev/null >/tmp/form-browser.log 2>&1 &`)
+          ).exitCode,
+        ).toBe(0);
         await ready(f, "curl -fsS http://127.0.0.1:9241/json/version >/dev/null");
         const navigate = await provider.pageBrowser(
           computer,
-          { command: "navigate", url: "http://127.0.0.1:8123/form" },
+          { command: "navigate", url: `${origin}/form` },
           context,
         );
         expect(navigate).toMatchObject({ ok: true, title: "Browser form" });
@@ -78,24 +85,76 @@ describe.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1")(
         const save = before.elements?.find((node) => node.name === "Save");
         expect(name?.ref).toBeTruthy();
         expect(save?.ref).toBeTruthy();
+        const passwordRef = before.elements?.find((node) => node.password)?.ref;
+        expect(passwordRef).toBeTruthy();
+        const password = "dummy-login-value";
+        const signIn = async (target: string, value: string | null, ref = passwordRef) => {
+          const result = await f.exec(
+            `printf '%s\\n' ${shellQuote(JSON.stringify(value))} | TANGOW_CDP_PORT=9241 tangow-page-browser sign_in ${shellQuote(
+              JSON.stringify({
+                origin: target,
+                usernameRef: name!.ref,
+                username: "Ada",
+                passwordRef: ref,
+              }),
+            )}`,
+          );
+          expect(result.exitCode, result.stderr).toBe(0);
+          expect(result.stdout + result.stderr).not.toContain(password);
+          return JSON.parse(result.stdout);
+        };
+        expect(await signIn("https://example.test", null)).toMatchObject({ ok: false });
+        expect(await signIn(origin, null, name!.ref)).toMatchObject({ ok: false });
+        expect(await signIn(origin, null)).toEqual({ ok: true });
+        expect(await signIn(origin, password)).toEqual({ ok: true, filled: true });
         const acted = await provider.pageBrowser(
           computer,
           {
             command: "act",
-            actions: [
-              { kind: "fill", ref: name!.ref, text: "Ada" },
-              { kind: "click", ref: save!.ref },
-            ],
+            actions: [{ kind: "click", ref: save!.ref }],
           },
           context,
         );
-        expect(acted).toMatchObject({ ok: true, completed: 2, title: "Saved Ada" });
-        expect(acted.tree).toContain("Saved Ada");
+        expect(acted).toMatchObject({ ok: true, completed: 1, title: "Saved Ada with password" });
+        expect(JSON.stringify(acted)).not.toContain(password);
+        expect(
+          JSON.stringify(await provider.pageBrowser(computer, { command: "snapshot" }, context)),
+        ).not.toContain(password);
         await ready(f, "DISPLAY=:20 xdotool getactivewindow getwindowname | grep -q 'Saved Ada'");
         const observation = await provider.observe(computer, context);
         expect(observation.image.length).toBeGreaterThan(1000);
         if (process.env.COMPUTER_BROWSER_PROOF_PNG)
           await writeFile(process.env.COMPUTER_BROWSER_PROOF_PNG, observation.image);
+        const policy = `
+import runpy
+helper = runpy.run_path("/usr/local/bin/tangow-page-browser")
+client = helper["CdpClient"](helper["discover_ws_url"](9241))
+client.connect()
+session = helper["attach_page"](client)
+client.call("Page.navigate", {"url": "chrome://policy"}, session_id=session)
+import time
+for _ in range(100):
+    try:
+        context = helper["ensure_world"](client, helper["main_frame"](client, session))
+        row = helper["eval_json"](client, session, context, """
+          (() => {
+            const find = (root) => Array.from(root.querySelectorAll("*")).flatMap(el =>
+              el.localName === "policy-row" ? [el] : el.shadowRoot ? find(el.shadowRoot) : []);
+            const rows = Array.from(document.querySelectorAll("*")).flatMap(el =>
+              el.shadowRoot ? find(el.shadowRoot) : []);
+            return rows.map(el => el.shadowRoot?.textContent || el.textContent)
+              .find(text => text.includes("PasswordManagerEnabled"));
+          })()
+        """)
+        if row:
+            print(row)
+            break
+    except RuntimeError:
+        pass
+    time.sleep(0.1)
+`;
+        const effectivePolicy = await f.exec(`python3 -c ${shellQuote(policy)}`);
+        expect(effectivePolicy.stdout).toMatch(/PasswordManagerEnabled[\s\S]*false/i);
       } finally {
         await f.close();
       }

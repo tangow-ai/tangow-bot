@@ -16,7 +16,7 @@ import { Button, buttonVariants, cn, FramedBlock, Input, Textarea } from "@tango
 import { ChevronRight, Hash, Repeat } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Fragment, useId, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { approvalActionLabel } from "../lib/approval-labels";
 import { failureText } from "../lib/failure-text";
 import { QuestionCard } from "./ask/QuestionCard";
@@ -52,6 +52,24 @@ function formatAnsweredState(
   if (answer === "always") return t`Always allowed`;
   if (answer === "deny") return t`Denied`;
   return t`Answered: ${answer}`;
+}
+
+function VaultSaved() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set("settings", "vault");
+  return (
+    <Trans>
+      Saved in{" "}
+      <Link
+        className="text-foreground underline underline-offset-2"
+        to={{ search: params.toString() }}
+        replace
+      >
+        Vault
+      </Link>
+    </Trans>
+  );
 }
 
 /** What became of a routine or channel card: a way to what it created, or why there is none. */
@@ -346,6 +364,8 @@ export function AskCard({
     block.status === "answered" ? (
       proposalCard ? (
         <ProposalSettled block={block} botId={botId} onOpenSpaceChat={onOpenSpaceChat} />
+      ) : secretInput && block.credential ? (
+        <VaultSaved />
       ) : (
         formatAnsweredState(
           block.answer,

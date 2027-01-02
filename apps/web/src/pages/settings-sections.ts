@@ -7,6 +7,7 @@ import {
   Cpu,
   Gauge,
   KeyRound,
+  LockKeyhole,
   Monitor,
   Plug,
   SlidersHorizontal,
@@ -25,7 +26,14 @@ export const ACCOUNT_SETTINGS_SECTIONS = [
 ] as const;
 
 /** Settings that belong to the active space. */
-export const SPACE_SETTINGS_SECTIONS = ["space", "models", "voice", "computer", "usage"] as const;
+export const SPACE_SETTINGS_SECTIONS = [
+  "space",
+  "models",
+  "voice",
+  "computer",
+  "vault",
+  "usage",
+] as const;
 
 export type SettingsSection =
   | (typeof ACCOUNT_SETTINGS_SECTIONS)[number]
@@ -43,6 +51,7 @@ export const SETTINGS_NAV: Record<SettingsSection, { label: MessageDescriptor; i
     voice: { label: msg`Voice`, icon: Volume2 },
     memory: { label: msg`Memory`, icon: Brain },
     computer: { label: msg`Computer`, icon: Monitor },
+    vault: { label: msg`Vault`, icon: LockKeyhole },
     usage: { label: msg`Usage`, icon: Gauge },
   };
 

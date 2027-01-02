@@ -14,6 +14,8 @@ import type {
   BrowserCapabilities,
   BrowserNavigateRequest,
   BrowserNavigateResult,
+  BrowserProtectedFillRequest,
+  BrowserSignInRequest,
   BrowserSnapshotRequest,
   BrowserSnapshotResult,
   CommandRequest,
@@ -53,7 +55,6 @@ import type {
   SaveMemoryRequest,
   ScreenRequest,
   ScreenSession,
-  SecretRecord,
   SnapshotRef,
   SpeechClip,
   TransactionalEmail,
@@ -298,12 +299,13 @@ export interface ArtifactStore {
   remove(id: string, context: AdapterContext): Promise<void>;
 }
 
+export type SecretOpenResult =
+  | { ok: true; plaintext: string }
+  | { ok: false; reason: "cannot_open" | "unavailable" };
+
 export interface SecretStore {
-  describe(): AdapterDescriptor<{ rotate: boolean }>;
-  /** Optional recordId binds ciphertext AAD to the persisted secret/session row id. */
-  put(plaintext: string, context: AdapterContext, recordId?: string): Promise<SecretRecord>;
-  get(id: string, context: AdapterContext): Promise<string>;
-  redact(value: string): string;
+  seal(plaintext: string, recordId: string): Promise<string>;
+  open(sealedValue: string, recordId: string): Promise<SecretOpenResult>;
 }
 
 export interface RealtimeFanout {
@@ -497,6 +499,16 @@ export interface BrowserProvider {
     request: BrowserActRequest,
     context: AdapterContext,
   ): Promise<BrowserActResult>;
+  fillProtected?(
+    computer: ComputerRef,
+    request: BrowserProtectedFillRequest,
+    context: AdapterContext,
+  ): Promise<PageBrowserResult>;
+  signIn?(
+    computer: ComputerRef,
+    request: BrowserSignInRequest,
+    context: AdapterContext,
+  ): Promise<PageBrowserResult>;
 }
 
 /**

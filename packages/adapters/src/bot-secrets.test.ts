@@ -1,10 +1,11 @@
+import type { BrowserSignInRequest, PageBrowserResult, SecretStore } from "@tangow/adapter-kit";
 import type { BotSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
-import { requestWithBotSecret } from "./bot-secrets.js";
+import { requestWithBotSecret, signInWithBotSecret } from "./bot-secrets.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
-const scope = { userId: "user-1", spaceId: "space-1", botId: "bot-1" };
+const run = { userId: "user-1", spaceId: "space-1" };
 const destination: BotSecretDestination = {
   name: "example_api",
   origin: "https://api.example.test",
@@ -14,36 +15,38 @@ const secretStore = new EncryptedSecretStore("test-only-encryption-key");
 const secret = "fake-key-with+/special=characters";
 const publicResolver = async () => [{ address: "8.8.8.8", family: 4 as const }];
 
-async function fixture(auth = destination.auth) {
-  const encrypted = await secretStore.put(
-    secret,
-    {
-      ...scope,
-      operationId: "test",
-      traceId: "test",
-      signal: new AbortController().signal,
-    },
-    "secret-1",
-  );
-  const row = { ...scope, ...destination, auth, ...encrypted };
-  const findFirst = vi.fn(async ({ where }) =>
-    Object.entries(where).every(([key, value]) => row[key as keyof typeof row] === value)
-      ? row
-      : null,
-  );
-  const prisma = { botSecret: { findFirst } } as unknown as PrismaClient;
+async function fixture(auth: BotSecretDestination["auth"] = destination.auth) {
+  const id = "secret-1";
+  const ciphertext = await secretStore.seal(secret, id);
+  // Which rows a run may use is usableSecretsWhere's job, covered against Postgres in testkit.
+  const row = {
+    ...run,
+    ...destination,
+    otherOrigins: [] as string[],
+    auth,
+    id,
+    ciphertext,
+    createdAt: new Date(),
+  };
+  const prisma = {
+    bot: { findFirst: async () => ({ userId: run.userId, visibility: "private", shares: [] }) },
+    spaceMember: { count: async () => 1 },
+    botSecret: { findMany: async () => [row] },
+  } as unknown as PrismaClient;
   const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ ok: true }));
   const registerRedactions = vi.fn();
   const input = {
     prisma,
     secretStore,
-    scope,
+    run,
+    botId: "bot-1",
     request: { name: destination.name, url: `${destination.origin}/v1/items` },
     signal: new AbortController().signal,
     remote: { fetch, resolveHostname: publicResolver },
     registerRedactions,
+    canUseSiteLogin: async () => true,
   };
-  return { input, fetch, findFirst, registerRedactions };
+  return { input, fetch, row, registerRedactions };
 }
 
 describe("authenticated secret requests", () => {
@@ -81,23 +84,6 @@ describe("authenticated secret requests", () => {
     },
   );
 
-  it.each(["userId", "spaceId", "botId"] as const)(
-    "denies a different %s before decrypting or sending",
-    async (key) => {
-      const { input, fetch } = await fixture();
-      const load = vi.spyOn(secretStore, "load");
-      try {
-        expect(
-          await requestWithBotSecret({ ...input, scope: { ...scope, [key]: "other" } }),
-        ).toMatchObject({ error: expect.any(String) });
-        expect(load).not.toHaveBeenCalled();
-        expect(fetch).not.toHaveBeenCalled();
-      } finally {
-        load.mockRestore();
-      }
-    },
-  );
-
   it.each([
     "https://other.example.test/v1",
     "http://api.example.test/v1",
@@ -111,6 +97,24 @@ describe("authenticated secret requests", () => {
       await requestWithBotSecret({ ...input, request: { ...input.request, url } }),
     ).toMatchObject({ error: expect.any(String) });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reports an unreadable credential and unavailable storage distinctly without sending", async () => {
+    const { input, fetch, row, registerRedactions } = await fixture();
+    row.ciphertext = "unknown-format";
+    expect(await requestWithBotSecret(input)).toEqual({
+      error: "Credential could not be opened. Use request_secret to save it again.",
+    });
+
+    const unavailable: SecretStore = {
+      seal: secretStore.seal.bind(secretStore),
+      open: async () => ({ ok: false, reason: "unavailable" }),
+    };
+    expect(await requestWithBotSecret({ ...input, secretStore: unavailable })).toEqual({
+      error: "Credential storage is temporarily unavailable. Try again later.",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(registerRedactions).not.toHaveBeenCalled();
   });
 
   it("rejects private DNS answers without issuing a request", async () => {
@@ -164,5 +168,78 @@ describe("authenticated secret requests", () => {
     controller.abort();
     expect(await pending).toMatchObject({ error: expect.any(String) });
     expect(cancel).toHaveBeenCalled();
+  });
+});
+
+describe("saved website login", () => {
+  const login = { type: "login", username: "test@example.test" } as const;
+
+  const otherSite = "https://login.example.test";
+  const args = { name: destination.name, passwordRef: "password", usernameRef: "username" };
+
+  it("checks only saved sites and never opens a login on a page outside the list", async () => {
+    const { input, row } = await fixture(login);
+    row.otherOrigins = [otherSite];
+    const open = vi.fn(secretStore.open.bind(secretStore));
+    const pageOrigin = "https://outside.example.test";
+    const signIn = vi.fn(async (request: BrowserSignInRequest) => ({
+      ok: request.origin === pageOrigin,
+      url: pageOrigin,
+    }));
+    expect(
+      await signInWithBotSecret({
+        ...input,
+        secretStore: { open, seal: secretStore.seal.bind(secretStore) },
+        args,
+        signIn,
+      }),
+    ).toMatchObject({ fallback: "request_takeover" });
+    expect(signIn.mock.calls.map(([request]) => request.origin)).toEqual([
+      destination.origin,
+      otherSite,
+    ]);
+    for (const [request] of signIn.mock.calls) expect(request).not.toHaveProperty("password");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("opens only after checking the matching secondary site and omits the username field when absent", async () => {
+    const { input, row } = await fixture({ type: "login" });
+    row.otherOrigins = [otherSite];
+    const open = vi.fn(secretStore.open.bind(secretStore));
+    const signIn = vi.fn(async (request: BrowserSignInRequest): Promise<PageBrowserResult> => {
+      if (request.origin !== otherSite) return { ok: false };
+      if (request.password === undefined) {
+        expect(open).not.toHaveBeenCalled();
+        return { ok: true };
+      }
+      return { ok: true, filled: true };
+    });
+    expect(
+      await signInWithBotSecret({
+        ...input,
+        secretStore: { open, seal: secretStore.seal.bind(secretStore) },
+        args,
+        signIn,
+      }),
+    ).toEqual({ filled: true });
+    expect(signIn.mock.calls.flat()).toEqual([
+      { origin: destination.origin, passwordRef: "password" },
+      { origin: otherSite, passwordRef: "password" },
+      { origin: otherSite, passwordRef: "password", password: secret },
+    ]);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports an interrupted fill and never retries on another site", async () => {
+    const { input, row } = await fixture(login);
+    row.otherOrigins = [otherSite];
+    const signIn = vi
+      .fn<(request: BrowserSignInRequest) => Promise<PageBrowserResult>>()
+      .mockResolvedValueOnce({ ok: true })
+      .mockRejectedValueOnce(new Error(secret));
+    expect(await signInWithBotSecret({ ...input, args, signIn })).toMatchObject({
+      uncertain: true,
+    });
+    expect(signIn).toHaveBeenCalledTimes(2);
   });
 });

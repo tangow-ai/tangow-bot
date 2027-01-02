@@ -246,7 +246,13 @@ function QuickBar() {
                   })}
                   {showsWorkingLine ? (
                     <WorkingLine
-                      label={thread.view.activityLabel ?? `${t`${workingBotName} is working`}…`}
+                      label={
+                        thread.view.activityLabel === "Signing in"
+                          ? t`Signing in`
+                          : thread.view.activityLabel === "Filling a saved card"
+                            ? t`Filling a saved card`
+                            : (thread.view.activityLabel ?? `${t`${workingBotName} is working`}…`)
+                      }
                       startedAt={thread.workingStartedAt}
                     />
                   ) : null}

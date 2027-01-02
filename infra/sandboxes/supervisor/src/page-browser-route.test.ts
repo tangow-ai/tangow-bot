@@ -31,7 +31,15 @@ beforeEach(() => {
                 url: "https://example.test",
                 title: "Fixture",
                 tree: "",
-                elements: [],
+                elements: [
+                  {
+                    ref: "e1",
+                    role: "textbox",
+                    name: "Expiry",
+                    frameOrigin: "https://frame.test",
+                    valueStatus: "filled",
+                  },
+                ],
               })
             : "",
         ),
@@ -58,6 +66,7 @@ async function snapshot(id: string, screen: string, lease: string, home = "home"
 it("resolves the owned display and refuses an older fence before running the helper", async () => {
   expect(await (await snapshot("computer-lease", "first", "run:2")).json()).toMatchObject({
     ok: true,
+    elements: [{ ref: "e1", frameOrigin: "https://frame.test", valueStatus: "filled" }],
   });
   expect(await (await snapshot("computer-lease", "second", "other:2")).json()).toMatchObject({
     ok: true,
@@ -104,9 +113,24 @@ it.each(["http", "https"])(
   },
 );
 
-it("closes helper stdin when the request is cancelled", async () => {
+it.each([
+  { command: "act", actions: [{ kind: "click", ref: "test-ref" }] },
+  {
+    command: "sign_in",
+    origin: "https://example.test",
+    passwordRef: "e2",
+    password: "dummy-login-value",
+  },
+  {
+    command: "fill_protected",
+    pageOrigin: "https://example.test",
+    fields: [{ kind: "number", ref: "e2", origin: "https://example.test" }],
+    values: ["4242424242424242"],
+  },
+])("closes helper stdin on cancellation of $command", async (body) => {
   const stream = new PassThrough();
   const controller = new AbortController();
+  const write = vi.spyOn(stream, "write");
   let started!: () => void;
   const ready = new Promise<void>((resolve) => {
     started = resolve;
@@ -133,9 +157,17 @@ it("closes helper stdin when the request is cancelled", async () => {
       "x-tangow-bot-id": "home",
       "x-tangow-space-id": "space",
     },
-    body: JSON.stringify({ command: "act", actions: [{ kind: "click", ref: "test-ref" }] }),
+    body: JSON.stringify(body),
   });
   await ready;
+  if (body.password || body.values) {
+    await vi.waitFor(() =>
+      expect(write).toHaveBeenCalledExactlyOnceWith(
+        `${JSON.stringify(body.password ?? body.values)}\n`,
+      ),
+    );
+    expect(JSON.stringify(mock.exec.mock.calls)).not.toMatch(/dummy-login-value|4242424242424242/);
+  }
   controller.abort();
   expect(await (await response).json()).toMatchObject({ ok: false, uncertain: true });
   expect(stream.destroyed).toBe(true);

@@ -80,6 +80,7 @@ export default function Account() {
     { label: t("Integrations"), href: "/integrations" },
     { label: t("Custom apps"), href: "/custom-apps" },
     { label: t("Skills"), href: "/skills" },
+    { label: t("Vault"), href: "/vault" },
     { label: t("Usage"), href: "/usage" },
   ];
 

@@ -25,6 +25,8 @@ export const PAGE_BROWSER_TOOL_NAMES = new Set([
   "browser_navigate",
   "browser_snapshot",
   "browser_act",
+  "sign_in",
+  "fill_card",
   "browser_run",
 ]);
 

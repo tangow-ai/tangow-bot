@@ -357,6 +357,13 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     notifyOnFinish: true,
   });
   await rpc(app, cookie, "bots/archive", { botId: archived.id });
+  await rpc(app, cookie, "vault/put", {
+    name: "example_api",
+    origin: "https://api.example.test",
+    auth: { type: "bearer" },
+    value: "fake-fixture-api-key",
+    bots: [writer.id],
+  });
   // A bot just created: its thread opens on the focus question, as after New bot.
   const planner = await rpc<{ id: string }>(app, cookie, "bots/create", {
     name: "Planner",
@@ -863,7 +870,7 @@ async function seedRoutineResult(
  * A teammate joins the Space and shares "Release notes" with everyone in it: the screenshot user
  * then has their own thread with it, where a run saved for the team and a declared MCP server
  * asks to be added. The screenshot user shares Writer with the teammate in turn, with a skill and
- * an app, and Writer keeps a team memory.
+ * an app, and Writer keeps a team memory. Each shares a key with the other.
  */
 async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, writerId: string) {
   const { spaceId, userId } = await rpc<{ spaceId: string; userId: string }>(app, cookie, "me");
@@ -943,6 +950,40 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
     skillId: skill.id,
     bots: [{ botId: writerId, enabled: true }],
   });
+  await rpc(app, cookie, "vault/put", {
+    origin: "https://app.example.test",
+    otherOrigins: ["https://docs.example.test"],
+    auth: { type: "login", username: "demo@example.test" },
+    instructions: "Use for the documentation dashboard.",
+    value: "fake-screenshot-password",
+    bots: [writerId],
+  });
+  // Share the key limited to Writer with the teammate, who shares another key back.
+  await rpc(app, cookie, "vault/share", {
+    name: "example_api",
+    userIds: [teammateId],
+    space: false,
+  });
+  await rpc(
+    app,
+    teammate,
+    "vault/put",
+    {
+      name: "release_api",
+      origin: "https://releases.example.test",
+      auth: { type: "bearer" },
+      value: "fake-fixture-teammate-key",
+      bots: "all",
+    },
+    spaceId,
+  );
+  await rpc(
+    app,
+    teammate,
+    "vault/share",
+    { name: "release_api", userIds: [userId], space: false },
+    spaceId,
+  );
   const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: writerId } });
   const endedAt = new Date();
   await prisma.user.update({

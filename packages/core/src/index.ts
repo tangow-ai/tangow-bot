@@ -105,6 +105,32 @@ export * from "./thread-subscription.js";
 export * from "./thread-time-markers.js";
 export * from "./tool-activity.js";
 export * from "./usage-breakdown.js";
+export type { VaultApiAuthType, VaultEntryKind, VaultFilter } from "./vault.js";
+export {
+  filterVault,
+  keepHiddenVaultBots,
+  loginSiteOrigin,
+  maskedVaultCard,
+  maxVaultInstructions,
+  maxVaultSites,
+  sameVaultBots,
+  vaultAuthField,
+  vaultBotLabel,
+  vaultCountries,
+  vaultCountryName,
+  vaultExpiryIssue,
+  vaultFormAuth,
+  vaultInitial,
+  vaultInstructionsChange,
+  vaultItemTitle,
+  vaultLoginSubtitle,
+  vaultNeedsNewValue,
+  vaultRecordDraft,
+  vaultRecordInput,
+  vaultRecordReady,
+  vaultSecurityCodeInvalid,
+  vaultTypeView,
+} from "./vault.js";
 export * from "./waiting-ask.js";
 export * from "./wake-prompts.js";
 export * from "./worker-plan.js";

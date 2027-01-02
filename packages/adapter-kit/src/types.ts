@@ -971,8 +971,13 @@ export interface BrowserSnapshotNode {
   ref: string;
   role: string;
   name: string;
+  /** The control value. Protected fields use an empty placeholder for older servers. */
   value?: string;
   tag?: string;
+  /** Security origin of the containing iframe. Omitted for the main document and older helpers. */
+  frameOrigin?: string;
+  /** A protected form field whose value is withheld. */
+  valueStatus?: "empty" | "filled";
   /** A password input: its value is never reported. */
   password?: true;
   /**
@@ -1025,9 +1030,41 @@ export interface BrowserActResult {
 export type PageBrowserCommand =
   | { command: "navigate"; url: string }
   | { command: "snapshot" }
-  | { command: "act"; actions: BrowserActStep[] };
+  | { command: "act"; actions: BrowserActStep[] }
+  | ({ command: "sign_in" } & BrowserSignInRequest)
+  | ({ command: "fill_protected" } & BrowserProtectedFillRequest);
 
-export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult> & { ok: boolean };
+export type PageBrowserResult = Omit<
+  Partial<BrowserSnapshotResult & BrowserActResult>,
+  "fallback"
+> & {
+  ok: boolean;
+  fallback?: "computer_act" | "request_takeover";
+  filled?: true;
+  pageOrigin?: string;
+  fieldOrigins?: string[];
+  frameUnresponsive?: true;
+};
+
+export interface BrowserSignInRequest {
+  origin: string;
+  passwordRef: string;
+  usernameRef?: string;
+  username?: string;
+  /** Omit to check the destination and refs without filling. */
+  password?: string;
+}
+
+export interface BrowserProtectedFillRequest {
+  pageOrigin?: string;
+  fields: {
+    ref: string;
+    origin?: string;
+    kind: "number" | "expiry" | "expiryMonth" | "expiryYear" | "securityCode" | "name";
+  }[];
+  /** Omit to check refs and discover their origins without filling. */
+  values?: string[];
+}
 
 /** Typed questions about a text state, answered with probabilities. Not a text generator. */
 export interface DecisionCapabilities {

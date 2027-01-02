@@ -51,7 +51,9 @@ model User {
   actionAutoReviewPreferences ActionAutoReviewPreference[]
   createdSpaces               Space[]                      @relation("SpaceCreator")
   botSecrets                  BotSecret[]
+  vaultRecords                VaultRecord[]
   agentSecrets                AgentSecret[]
+  selectedAgentSecretBots     AgentSecretBot[]
   spaceInvitations            SpaceInvitation[]
   botShares                   BotShare[]
   groupMemberships            ChatGroupPerson[]
@@ -238,6 +240,7 @@ model Space {
   secrets                     Secret[]
   chatGroups                  ChatGroup[]
   botSecrets                  BotSecret[]
+  vaultRecords                VaultRecord[]
   externalConversations       ExternalConversation[]
   agentSecrets                AgentSecret[]
   linkPreviewCache            LinkPreviewCache[]
@@ -270,6 +273,7 @@ model SpaceMember {
   /// How many of the person's sections come before "Direct messages"; null keeps it last.
   directMessagesPosition Int?
   directMessagesHidden   Boolean                @default(false)
+  botSecretShares        BotSecretShare[]
   oauthConsents          OauthConsent[]
 
   @@unique([spaceId, userId])
@@ -480,6 +484,9 @@ model Bot {
   groupMembers           ChatGroupMember[]
   ledGroups              ChatGroup[]       @relation("GroupLeadBot")
   botSecrets             BotSecret[]
+  allowedSecrets         BotSecretBot[]
+  allowedAgentSecrets    AgentSecretBot[]
+  allowedVaultRecords    VaultRecordBot[]
   primaryFor             User?             @relation("UserPrimaryBot")
 
   externalConversations ExternalConversation[]
@@ -707,6 +714,7 @@ model Run {
   sourceMessage        SessionEntry?       @relation("RunSourceMessage", fields: [sourceMessageId], references: [id], onDelete: SetNull)
   routineId            String?
   routine              Routine?            @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  routinePromptTrusted Boolean             @default(false)
   // Inbound webhook runs only: false when the woken routine opted out of approving each action.
   requireToolApproval  Boolean             @default(true)
   startedAt            DateTime?
@@ -1682,19 +1690,94 @@ model BotSecret {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   spaceId    String
   space      Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  botId      String
-  bot        Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  /// The bot whose request saved it, if any. Provenance only.
+  botId      String?
+  bot        Bot?     @relation(fields: [botId], references: [id], onDelete: SetNull)
   name       String
   origin     String
+  otherOrigins String[] @default([])
   auth       Json
+  instructions String?
   ciphertext String
+  /// The owner lets every current and future member of the space use it (see bot-secrets.ts).
+  sharedWithSpace Boolean @default(false)
+  shares     BotSecretShare[]
+  allBots    Boolean @default(false)
+  allowedBots BotSecretBot[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  @@unique([userId, spaceId, botId, name])
+  @@unique([userId, spaceId, name])
   @@index([botId])
   @@index([spaceId])
   @@map("bot_secrets")
+}
+
+enum VaultRecordKind {
+  card
+  contact
+}
+
+model VaultRecord {
+  id         String          @id
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spaceId    String
+  space      Space           @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  kind       VaultRecordKind
+  label      String
+  contactLabel String?
+  instructions String?
+  billingContactId String?
+  billingContact VaultRecord? @relation("VaultBillingContact", fields: [billingContactId], references: [id], onDelete: SetNull)
+  billedCards VaultRecord[] @relation("VaultBillingContact")
+  allBots Boolean @default(false)
+  allowedBots VaultRecordBot[]
+  last4      String?
+  ciphertext String
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([userId, spaceId])
+  @@index([spaceId])
+  @@index([billingContactId])
+  @@map("vault_records")
+}
+
+model VaultRecordBot {
+  recordId String
+  record VaultRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  botId String
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@id([recordId, botId])
+  @@index([botId])
+  @@map("vault_record_bots")
+}
+
+model BotSecretBot {
+  secretId String
+  secret   BotSecret @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  botId    String
+  bot      Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@id([secretId, botId])
+  @@index([botId])
+  @@map("bot_secret_bots")
+}
+
+/// A person the key's owner shares it with. Leaving the space removes the share.
+model BotSecretShare {
+  secretId    String
+  secret      BotSecret   @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  spaceId     String
+  userId      String
+  spaceMember SpaceMember @relation(fields: [spaceId, userId], references: [spaceId, userId], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+
+  @@id([secretId, userId])
+  @@index([spaceId, userId])
+  @@map("bot_secret_shares")
 }
 
 model ExternalConversation {
@@ -1756,20 +1839,37 @@ model ExternalMessage {
 }
 
 model AgentSecret {
-  id              String   @id @default(cuid())
+  id              String           @id @default(cuid())
   spaceId         String
-  space           Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  space           Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  // The last space owner who saved the selection.
   createdByUserId String
-  createdByUser   User     @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  createdByUser   User             @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
   name            String
-  secretId        String   @unique
-  secret          Secret   @relation(fields: [secretId], references: [id], onDelete: Cascade)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  secretId        String           @unique
+  secret          Secret           @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  allBots         Boolean          @default(false)
+  allowedBots     AgentSecretBot[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@unique([spaceId, name])
   @@index([spaceId, updatedAt])
   @@map("agent_secrets")
+}
+
+model AgentSecretBot {
+  secretId         String
+  secret           AgentSecret @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  botId            String
+  bot              Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+  selectedByUserId String
+  selectedByUser   User        @relation(fields: [selectedByUserId], references: [id], onDelete: Cascade)
+
+  @@id([secretId, botId])
+  @@index([botId])
+  @@index([selectedByUserId])
+  @@map("agent_secret_bots")
 }
 
 // Deployment-owned integration credentials; never exposed through read DTOs.

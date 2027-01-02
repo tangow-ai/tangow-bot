@@ -204,7 +204,7 @@ export class FileSessionLog implements SessionLog<undefined> {
       const metadata = new Map<
         string,
         Pick<SessionEntry, "id" | "seq" | "parentId" | "type" | "runId" | "botId"> & {
-          callId?: string;
+          call?: { id: string; isContact: boolean };
         }
       >();
       let head: { id: EntryId; seq: number } | null = null;
@@ -228,7 +228,9 @@ export class FileSessionLog implements SessionLog<undefined> {
           type: e.type,
           botId: e.botId,
           runId: e.runId,
-          ...(e.type === "tool.call" ? { callId: e.payload.callId } : {}),
+          ...(e.type === "tool.call"
+            ? { call: { id: e.payload.callId, isContact: e.payload.name === "read_contact" } }
+            : {}),
         });
         if (metadata.size >= RUN_SEARCH_CHAIN_ENTRIES) {
           limitations.push("scan_limit");
@@ -260,15 +262,19 @@ export class FileSessionLog implements SessionLog<undefined> {
         return { status: "unavailable", reason: "invalid_cursor" };
       }
       const calls = new Map<string, number>();
+      const contactCalls = new Map<string, number>();
       for (const e of metadata.values()) {
         if (
           active.has(e.id) &&
           e.type === "tool.call" &&
           e.botId === botId &&
           e.runId === runId &&
-          e.callId !== undefined
+          e.call
         ) {
-          calls.set(e.callId, Math.min(calls.get(e.callId) ?? e.seq, e.seq));
+          calls.set(e.call.id, Math.min(calls.get(e.call.id) ?? e.seq, e.seq));
+          if (e.call.isContact) {
+            contactCalls.set(e.call.id, Math.min(contactCalls.get(e.call.id) ?? e.seq, e.seq));
+          }
         }
       }
       const candidates: Array<{
@@ -296,8 +302,12 @@ export class FileSessionLog implements SessionLog<undefined> {
           continue;
         const text = searchText(e);
         if (text === undefined) continue;
-        if (e.type === "tool.result" && (calls.get(e.payload.callId) ?? Infinity) >= e.seq)
-          continue;
+        if (e.type === "tool.result") {
+          const { callId } = e.payload;
+          if ((calls.get(callId) ?? Infinity) >= e.seq) continue;
+          if (!input.scope.includeContactResults && (contactCalls.get(callId) ?? Infinity) < e.seq)
+            continue;
+        }
         const excerpt = searchExcerpt(input, text);
         candidates.push({
           seq: e.seq,

@@ -59,7 +59,15 @@ The Docker computer image ships `git`, GitHub CLI (`gh`), Node.js LTS with npm a
 
 [OpenCode](https://opencode.ai) is installed in the image (version pinned in `infra/sandboxes/computer/Dockerfile`). Run `opencode auth login` in the computer's terminal once; the token lives in `~/.local/share/opencode/` in the persistent home and is excluded from `backup-prod.sh` archives. Skills versioned in the repository's `skills/` directory are mounted read-only at `/managed-skills`; `start.sh` links `/managed-skills/computer` to `~/.config/opencode/skills` so OpenCode loads the `computer` family (see `skills/README.md`).
 
-To let a bot use GitHub, store a token as the `GH_TOKEN` agent secret. It reaches every shell command, `gh` reads it, and git uses `gh` as its credential helper for `https://github.com`, so `git clone` and `git push` over HTTPS work without per-repository setup. On a Team Computer every bot in the workspace shares that token; prefer a fine-grained token scoped to the repositories the bots need. The E2B computer template is built from the same image, so it includes this tooling.
+To let a bot use GitHub, store a token as the `GH_TOKEN` environment secret and allow that bot to use it. On eligible runs, `gh` reads it and git uses `gh` as its credential helper for `https://github.com`, so `git clone` and `git push` over HTTPS work without per-repository setup. Prefer a fine-grained token scoped to the repositories the bots need. The E2B computer template includes the same tooling.
+
+Only a space owner can manage environment secrets. A new secret starts with no bots unless the owner chooses some. Existing secrets are migrated to all bots. A selected bot receives the variable when a current space member starts the run in Tangow or when a trusted routine runs on behalf of a current member. If an outside message steers that run, subsequent commands stop receiving the variable. This applies to existing secrets too. Removing a person’s or bot’s access takes effect the next time the bot runs.
+
+A background helper can receive variables when its parent is authorized at launch and the helper still meets the space and bot rules. Outside messages and answers cut off the helper's access. When a helper's question wakes the parent of a request started in Tangow, the parent can answer that question without cutting access if the conversation has received no outside input. Replies after a wake from a trusted routine's helper cut off access. Synchronous subagents use the parent run's tools and follow its access rules.
+
+Webhooks, external messaging, follow-ups to outside messages, tasks sent by another bot, newly spawned bots' first tasks, and routines created by a bot outside a user-initiated run do not receive these variables. A turn woken by a background helper's report also starts without them.
+
+A command can write a secret to disk, for example in Git credentials or GitHub CLI configuration. Later runs on that computer, including webhook runs, can still read those files. A Team Computer is shared between bots. Avoid persisting these values on the computer.
 
 ## Persistence
 

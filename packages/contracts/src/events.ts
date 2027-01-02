@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { BotSecretDestination } from "./bot-secrets.js";
+import { ApiSecretDestination } from "./bot-secrets.js";
 import { Id, SkillUidSchema } from "./ids.js";
 import { LinkMentionBlock, LinkPreviewBlock } from "./link-preview.js";
 import { McpTransportSchema } from "./mcp.js";
@@ -205,7 +205,7 @@ export const AskBlock = z.object({
   input: z.enum(["text", "secret"]).optional(),
   /** Why the secret is needed; drives field label on the masked card. */
   purpose: SecretAskPurpose.optional(),
-  credential: BotSecretDestination.optional(),
+  credential: ApiSecretDestination.optional(),
   status: z.enum(["pending", "answered"]).optional(),
   answer: z.string().optional(),
   actions: z

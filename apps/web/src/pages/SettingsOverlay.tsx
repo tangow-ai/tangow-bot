@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ComputerListItem } from "@tangow/contracts";
+import type { Bot, ComputerListItem } from "@tangow/contracts";
 import type { MissingModelAccount } from "@tangow/core";
 import {
   Button,
@@ -39,6 +39,7 @@ import {
 import { PHONE_MEDIA, threadJumpLocation } from "./shell/layout";
 import { UsageSettingsPanel } from "./usage-settings";
 import { usePushedFocus } from "./use-pushed-focus";
+import { VaultSettingsPanel } from "./VaultSettingsPanel";
 import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
 
 type NavItem = {
@@ -58,6 +59,7 @@ export function SettingsOverlay({
   initialAccount = null,
   isDeploymentOwner = false,
   primaryBotName,
+  primaryBotId,
   messagingEnabled = false,
   onOpenMessaging,
   spaces,
@@ -66,6 +68,8 @@ export function SettingsOverlay({
   onSpaceRenamed,
   onClose,
   onVoiceStatusMaybeChanged,
+  userId,
+  bots = [],
 }: {
   email?: string | null;
   name: string;
@@ -76,6 +80,7 @@ export function SettingsOverlay({
   initialAccount?: MissingModelAccount | null;
   isDeploymentOwner?: boolean;
   primaryBotName?: string;
+  primaryBotId?: string | null;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
   spaces: SettingsSpace[];
@@ -84,6 +89,8 @@ export function SettingsOverlay({
   onSpaceRenamed?: () => void | Promise<void>;
   onClose: () => void;
   onVoiceStatusMaybeChanged?: () => void;
+  userId?: string;
+  bots?: readonly Bot[];
 }) {
   const { t } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -395,6 +402,14 @@ export function SettingsOverlay({
                 />
               ) : null}
               {section === "usage" ? <UsageSettingsPanel panelRef={usageRef} /> : null}
+              {section === "vault" ? (
+                <VaultSettingsPanel
+                  space={currentSpace}
+                  userId={userId}
+                  bots={bots}
+                  primaryBotId={primaryBotId}
+                />
+              ) : null}
               {section === "computer" ? (
                 <ComputerSettingsPanel onUpdateAvailableChange={setComputerUpdateAvailable} />
               ) : null}

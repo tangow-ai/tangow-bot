@@ -208,6 +208,31 @@ export default function Layout() {
               <Stack.Screen name="custom-apps" options={{ title: t("Custom apps") }} />
               <Stack.Screen name="memory" options={{ title: t("Memory") }} />
               <Stack.Screen name="skills" options={{ title: t("Skills") }} />
+              <Stack.Screen name="vault" options={{ title: t("Vault") }} />
+              <Stack.Screen
+                name="vault-item"
+                options={{
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
+                name="vault-record"
+                options={{
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
+                name="vault-environment"
+                options={{
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [1],
+                  sheetGrabberVisible: true,
+                }}
+              />
               <Stack.Screen name="sections" options={{ title: t("Organize") }} />
               <Stack.Screen
                 name="new"

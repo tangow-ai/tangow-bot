@@ -44,6 +44,11 @@ const pages = {
       <select aria-label="Month"><option value="">Choose</option><option value="2027-04">avril 2027</option></select>
       <button>Continue</button>`,
   },
+  embedded: {
+    title: "Shipping details",
+    html: `${'<input aria-label="Address">'.repeat(80)}
+      <iframe srcdoc='<input aria-label="Delivery city"><input aria-label="Expiry" autocomplete="cc-exp" value="fixture-expiry">'></iframe>`,
+  },
   travellers: {
     title: "Travellers",
     html: `<p>Who is going?</p><button>Just me</button><button>With family</button>`,
@@ -279,6 +284,37 @@ describe("browser_run", () => {
     expect(
       (outcome as { elements: BrowserSnapshotNode[] }).elements.map((element) => element.name),
     ).toContain("Pay 1 200 €");
+  });
+
+  it("offers and fills an embedded field when main-page fields exhaust the choice limit", async () => {
+    const browser = await open(new FlowBrowser({}, "embedded"));
+    const provider = new FakeDecisionProvider({
+      maxOptions: 5,
+      script: [step({ op: "fill", target: "Delivery city <- city" }), step({ op: "blocked" })],
+    });
+    const result = await browserRunFromTool(
+      browser,
+      computer,
+      context,
+      { goal: "Fill in the delivery city", values: { city: "Lisbon" } },
+      { provider, secrets: [], sleep: async () => undefined },
+    );
+    expect(result).toMatchObject({
+      steps: [{ op: "fill", name: "Delivery city", ok: true }],
+      elements: expect.arrayContaining([
+        expect.objectContaining({
+          name: "Delivery city",
+          value: "Lisbon",
+          frameOrigin: "https://example.test",
+        }),
+        expect.objectContaining({
+          name: "Expiry",
+          valueStatus: "filled",
+          frameOrigin: "https://example.test",
+        }),
+      ]),
+    });
+    expect(JSON.stringify({ result, decisions: provider.calls })).not.toContain("fixture-expiry");
   });
 
   it("picks a drop-down option the values do not hold and fills it by its label", async () => {
@@ -667,6 +703,43 @@ describe("browser_run", () => {
       need: { reason: "error" },
     });
     expect(browser.acts).toHaveLength(0);
+  });
+
+  it("masks exact security-code field values before sending page state to the decision provider", async () => {
+    const browser = new FlowBrowser();
+    browser.sessions.get(pageBrowserSessionKey(computer, context)).load(
+      START,
+      `<input aria-label="Replacement" value="073" />
+        <input aria-label="Expiry" value="12/49" />
+        <input aria-label="Order" value="AB-073" />`,
+    );
+    const snapshot = browser.snapshot.bind(browser);
+    browser.snapshot = async (...args) => {
+      const current = await snapshot(...args);
+      return { ...current, tree: `Order reference: 073\n${current.tree}` };
+    };
+    const { provider, result } = run(
+      browser,
+      [step({ op: "done", goalDone: 1 })],
+      { goal: "Read the order" },
+      { browserFieldRedactions: new Set(["073"]) },
+    );
+    expect(await result).toMatchObject({
+      status: "done",
+      elements: [
+        { name: "Replacement", value: "[redacted]" },
+        { name: "Expiry", value: "12/49" },
+        { name: "Order", value: "AB-073" },
+      ],
+    });
+    expect(provider.calls[0]?.state).toMatchObject({
+      page: { text: "Order reference: 073" },
+      elements: [
+        '[1] textbox "Replacement" value="[redacted]"',
+        '[2] textbox "Expiry" value="12/49"',
+        '[3] textbox "Order" value="AB-073"',
+      ],
+    });
   });
 
   it("sends only the documented state, redacted, and logs no content", async () => {

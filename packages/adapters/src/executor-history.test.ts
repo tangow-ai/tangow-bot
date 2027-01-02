@@ -249,6 +249,7 @@ function fixture(
       }),
     },
     bot: {
+      count: vi.fn(async () => 1),
       findFirst: vi.fn(async () => ({ visibility: "private" })),
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.botId,
@@ -3315,7 +3316,12 @@ describe("interactive executor sessions with durable history", () => {
       const question = "Which day should we use for the next delivery, Monday or Friday?";
       const pending = async () =>
         (await listReplyRequests(prisma, run.userId, [run.spaceId])).get(run.spaceId) ?? [];
-      const config = { trigger, routineId: routine.id, sourceMessageId: null };
+      const config = {
+        trigger,
+        routineId: routine.id,
+        routinePromptTrusted: trigger === "routine" && !untrustedPrompt,
+        sourceMessageId: null,
+      };
       await fixture({
         database: prisma,
         run: await prisma.run.update({ where: { id: run.id }, data: config }),

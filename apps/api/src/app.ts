@@ -38,6 +38,7 @@ import {
   createSandboxProvider,
   createSkillLineSweep,
   createTraceExporterFromEnv,
+  createVaultSecretStore,
   createWebProvider,
   createWorkerProvider,
   destroyBot,
@@ -62,6 +63,7 @@ import {
   pushTokenPath,
   reconcileComputerUpdates,
   removeUserSkillDirs,
+  resealLegacySecrets,
   SmtpEmailProvider,
   SpaceDecisionProviderResolver,
   toTeamChatInbound,
@@ -189,9 +191,12 @@ export async function createApp(
         })
       : new InMemoryRealtimeFanout());
   const secrets = new EncryptedSecretStore(env.encryptionKey);
+  const vaultSecrets = createVaultSecretStore(env.encryptionKey, env.vault);
+  // Before serving: readers accept only v2 ciphertexts.
+  await resealLegacySecrets(prisma, secrets);
   await moveMcpSources(prisma, secrets, (message) => logger.warn(message));
   const events = createThreadEvents(prisma, realtime, {
-    runSecretWriter: createRunSecretWriter(secrets),
+    runSecretWriter: createRunSecretWriter(secrets, vaultSecrets),
   });
   const environmentSignupPolicy = signupPolicyFromEnv(env);
   const deploymentSettings = await prisma.deploymentSettings.upsert({
@@ -437,6 +442,7 @@ export async function createApp(
         signal: AbortSignal.timeout(15_000),
       });
     },
+    vaultSecretStore: vaultSecrets,
     secretHttp: remoteConnectors,
     notifications,
     jobs,
@@ -509,6 +515,7 @@ export async function createApp(
     memory,
     home,
     secrets,
+    vaultSecrets,
     oauthLogins,
     harnessLogins,
     decisionProviders,

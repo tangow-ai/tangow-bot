@@ -159,6 +159,7 @@ function fixture(
     groupId?: string;
     /** Routines stored in this space, any bot's; `threadGroupId` is the group of their thread. */
     routines?: Row[];
+    routinePromptTrusted?: boolean;
     /** The routine whose wake started the run. */
     routineId?: string;
     /** Another run of this conversation waits on a card. */
@@ -210,6 +211,7 @@ function fixture(
     trigger: options.trigger ?? "user",
     sourceMessageId: options.userSource ? "message-1" : null,
     routineId: options.routineId ?? null,
+    routinePromptTrusted: options.routinePromptTrusted ?? false,
     requireToolApproval: options.requireToolApproval ?? true,
     leaseFence: 0,
     createdAt: new Date(),
@@ -2039,7 +2041,12 @@ describe("a skill the bot saves on its own", () => {
   });
 
   it("saves it in a run of a routine the user set up, but deletes nothing there", async () => {
-    const f = fixture({ trigger: "routine", routineId: "routine-daily", routines: [daily(false)] });
+    const f = fixture({
+      trigger: "routine",
+      routineId: "routine-daily",
+      routinePromptTrusted: true,
+      routines: [daily(false)],
+    });
     await f.play([[save], [{ name: "skill_delete", args: { name: "Coffee" } }]]);
     expect(f.results).toEqual([
       expect.objectContaining({ ok: true, name: "Coffee" }),
