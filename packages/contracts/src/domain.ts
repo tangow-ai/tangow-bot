@@ -1348,6 +1348,13 @@ export const ModelCatalogEntrySchema = z.object({
 });
 export type ModelCatalogEntry = z.infer<typeof ModelCatalogEntrySchema>;
 
+export const VoiceInfoSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  description: z.string().optional(),
+});
+export type VoiceInfo = z.infer<typeof VoiceInfoSchema>;
+
 export const VoiceCatalogEntrySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -1365,17 +1372,12 @@ export const VoiceCatalogEntrySchema = z.object({
       recommended: z.boolean().optional(),
       /** The model provider whose sign-in opens it. Missing means the person's voice key. */
       subscription: z.string().optional(),
+      /** The first is the default. */
+      voices: z.tuple([VoiceInfoSchema], VoiceInfoSchema),
     })
     .optional(),
 });
 export type VoiceCatalogEntry = z.infer<typeof VoiceCatalogEntrySchema>;
-
-export const VoiceInfoSchema = z.object({
-  id: z.string(),
-  label: z.string(),
-  description: z.string().optional(),
-});
-export type VoiceInfo = z.infer<typeof VoiceInfoSchema>;
 
 export const VoiceCredentialSchema = z.object({
   id: Id,
@@ -1419,6 +1421,8 @@ export const VoiceStatusSchema = z.object({
   live: z.boolean(),
   /** The catalog entry that voice mode opens. */
   liveProvider: z.string().optional(),
+  /** The voice that `liveProvider` opens with. */
+  liveVoiceId: z.string().optional(),
   /**
    * The person's connected voice mode services, by catalog id. `reconnect` means the sign-in no
    * longer works. An absent entry is not connected.

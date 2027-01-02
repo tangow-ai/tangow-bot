@@ -717,7 +717,7 @@ msgstr "API가 다시 작동하지만 업데이트가 완료되지 않았습니�
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "API key"
 msgstr "API 키"
 
@@ -1226,7 +1226,7 @@ msgstr "확인 중…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "체크아웃에 로컬 변경 사항이 있습니다. 업데이트하기 전에 정리하세요."
 
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:156
 msgid "Choose"
 msgstr "선택"
 
@@ -1234,7 +1234,7 @@ msgstr "선택"
 msgid "Choose a bot…"
 msgstr "Bot 선택…"
 
-#: src/pages/VoicePage.tsx:196
+#: src/pages/VoicePage.tsx:203
 msgid "Choose a service to talk to {botName}"
 msgstr "{botName}와(과) 대화할 서비스를 선택하세요"
 
@@ -1887,7 +1887,7 @@ msgstr "루틴을 실행할 수 없습니다"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:87
+#: src/pages/VoicePage.tsx:88
 msgid "Could not save"
 msgstr "저장하지 못했습니다."
 
@@ -2312,7 +2312,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:169
+#: src/pages/VoicePage.tsx:176
 msgid "Dictation and read aloud"
 msgstr "받아쓰기 및 소리 내어 읽기"
 
@@ -2744,7 +2744,7 @@ msgstr "header"
 msgid "Header name"
 msgstr "헤더 이름"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Hear a sample"
 msgstr "샘플 듣기"
 
@@ -3814,7 +3814,7 @@ msgstr ""
 msgid "Pin"
 msgstr "고정"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Playing…"
 msgstr "재생 중…"
 
@@ -3909,7 +3909,7 @@ msgid "Reasoning effort"
 msgstr "추론 강도"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:216
+#: src/pages/VoicePage.tsx:223
 msgid "Recommended"
 msgstr ""
 
@@ -3922,7 +3922,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:43
 #: src/pages/shell/voice-pill.tsx:70
-#: src/pages/VoicePage.tsx:135
+#: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "다시 연결"
 
@@ -4778,7 +4778,7 @@ msgstr ""
 msgid "Submit"
 msgstr "확인"
 
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "Subscription"
 msgstr "구독"
 
@@ -5151,6 +5151,8 @@ msgstr "{name}을(를) 통해"
 msgid "View in conversation"
 msgstr "대화에서 보기"
 
+#: src/components/VoiceSelectRow.tsx:23
+#: src/components/VoiceSelectRow.tsx:33
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
@@ -5160,8 +5162,6 @@ msgstr "대화에서 보기"
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
 #: src/pages/shell/voice-pill.tsx:106
-#: src/pages/SpeechServices.tsx:99
-#: src/pages/SpeechServices.tsx:111
 msgid "Voice"
 msgstr "음성"
 
@@ -5172,7 +5172,7 @@ msgstr "음성 및 답장"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:160
+#: src/pages/VoicePage.tsx:167
 msgid "Voice mode"
 msgstr "음성 모드"
 

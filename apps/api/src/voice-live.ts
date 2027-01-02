@@ -20,7 +20,7 @@ import type { PrismaClient } from "@tangow/db";
 import { createRepos, IsolationError } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { settleWithTimeout } from "./team-chat-startup.js";
-import type { LiveVoiceConnection } from "./voice.js";
+import type { LiveVoice } from "./voice.js";
 import { relaysLiveVoice, voiceContext } from "./voice.js";
 import type { voiceLoop } from "./voice-loop.js";
 
@@ -29,7 +29,7 @@ const CLOSE_TIMEOUT_MS = 2_000;
 const MAX_UNREAD_MESSAGES = 100;
 type Reason = Extract<LiveVoiceStreamEvent, { type: "ended" }>["reason"];
 type Open = (
-  request: { voice: LiveVoiceConnection; name: string; sdpOffer: string },
+  request: { voice: LiveVoice; name: string; sdpOffer: string },
   context: AdapterContext,
 ) => Promise<LiveVoiceSession>;
 type Active = {
@@ -58,7 +58,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     input: LiveVoiceInput,
     signal: AbortSignal,
     bind: ReturnType<typeof voiceLoop>,
-    voice: LiveVoiceConnection,
+    voice: LiveVoice,
   ) {
     const media = input.sdpOffer.split(/[\r\n]+/).filter((line) => line.startsWith("m="));
     const other = media.map((line) => line.split(" ")[0]).filter((kind) => kind !== "m=audio");

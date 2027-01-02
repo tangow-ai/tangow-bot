@@ -3,6 +3,7 @@ import type { VoiceCatalogEntry, VoiceCredential, VoiceStatus } from "@tangow/co
 import { Badge, SettingRow } from "@tangow/ui-web";
 import { useEffect, useRef, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
+import { VoiceSelectRow } from "../components/VoiceSelectRow";
 import { VoiceServiceRow } from "../components/VoiceServiceRow";
 import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
@@ -105,12 +106,18 @@ export function VoicePage({
       {!setup ? (
         <PendingRead failed={failed} onRetry={() => void load()} />
       ) : use === "voice-live" ? (
-        <LiveServices
-          setup={setup}
-          voiceFor={voiceFor}
-          onChoose={(provider) => void save(() => rpc.voice.setLive({ provider }))}
-          onOpenConnection={onOpenConnection}
-        />
+        <>
+          <LiveServices
+            setup={setup}
+            voiceFor={voiceFor}
+            onChoose={(provider) => void save(() => rpc.voice.setLive({ provider }))}
+            onOpenConnection={onOpenConnection}
+          />
+          <LiveVoiceChoice
+            setup={setup}
+            onChoose={(choice) => void save(() => rpc.voice.setLive(choice))}
+          />
+        </>
       ) : use === "voice-speech" ? (
         <SpeechServices
           setup={setup}
@@ -224,6 +231,28 @@ function LiveServices({
           />
         );
       })}
+    </SettingsGroup>
+  );
+}
+
+function LiveVoiceChoice({
+  setup: { catalog, status },
+  onChoose,
+}: {
+  setup: VoiceSetup;
+  onChoose: (choice: { provider: string; voiceId: string }) => void;
+}) {
+  const { liveProvider: provider, liveVoiceId } = status;
+  const voices = catalog.find(({ id }) => id === provider)?.live?.voices ?? [];
+  if (!provider || !liveVoiceId || voices.length < 2) return null;
+  if (liveConnection(status, provider) !== "connected") return null;
+  return (
+    <SettingsGroup phoneRows>
+      <VoiceSelectRow
+        voices={voices}
+        voiceId={liveVoiceId}
+        onChoose={(voiceId) => onChoose({ provider, voiceId })}
+      />
     </SettingsGroup>
   );
 }

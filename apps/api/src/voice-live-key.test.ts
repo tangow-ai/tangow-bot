@@ -8,6 +8,9 @@ import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
 import { findLiveVoice } from "./voice.js";
 
+const chatgpt = { provider: "openai", subscription: "openai-codex", voiceId: "cove" };
+const gemini = { provider: "gemini", voiceId: "Fola" };
+
 async function setup() {
   vi.stubEnv("AGENT_RUNTIME", "scripted");
   vi.stubGlobal("fetch", async () => Response.json({ models: [{ name: "models/gemini-live-1" }] }));
@@ -85,6 +88,7 @@ it("keeps dictation and read-aloud on their provider when a key without synthesi
   const withGemini = {
     ...before,
     liveProvider: "gemini",
+    liveVoiceId: "Fola",
     liveConnections: { scripted: "connected", gemini: "connected" },
     relay: true,
   };
@@ -97,9 +101,9 @@ it("keeps dictation and read-aloud on their provider when a key without synthesi
   });
   expect(await voice.status()).toEqual(withGemini);
   expect(await voice.voices({ provider: "gemini" })).toEqual([]);
-  expect(await live()).toEqual({ provider: "gemini" });
+  expect(await live()).toEqual(gemini);
   await connect("scripted");
-  expect(await live()).toEqual({ provider: "scripted" });
+  expect(await live()).toMatchObject({ provider: "scripted" });
 });
 
 it("offers live voice but no dictation or read-aloud with only a key without synthesis", async () => {
@@ -155,11 +159,9 @@ it("never opens a stored secret that belongs to someone else", async () => {
   expect(await theirs.voices(scripted)).toHaveLength(1);
 });
 
-const chatgpt = { provider: "openai", subscription: "openai-codex" };
-
 it.each([
   ["the subscription alone", true, null, chatgpt],
-  ["the key alone", false, "gemini", { provider: "gemini" }],
+  ["the key alone", false, "gemini", gemini],
   ["the subscription before the key", true, "gemini", chatgpt],
   ["nothing with only someone else's key", false, null, null],
   ["nothing with a key that only speaks", false, "openai", null],
@@ -179,7 +181,7 @@ it("lets the person choose between their sign-in and their key, in every space",
     liveProvider: "gemini",
     relay: true,
   });
-  expect(await live()).toEqual({ provider: "gemini" });
+  expect(await live()).toEqual(gemini);
   expect(await (await voiceInAnotherSpace()).status()).toMatchObject({
     liveProvider: "gemini",
     relay: true,
@@ -196,12 +198,38 @@ it("keeps the chosen key when a newer one is saved, and leaves it only while it 
   await connect("gemini");
   await voice.setLive({ provider: "gemini" });
   await connect("scripted");
-  expect(await live()).toEqual({ provider: "gemini" });
+  expect(await live()).toEqual(gemini);
   await signIn();
   await voice.disconnect({ provider: "gemini" });
   expect(await live()).toEqual(chatgpt);
   await connect("gemini");
-  expect(await live()).toEqual({ provider: "gemini" });
+  expect(await live()).toEqual(gemini);
+});
+
+it("opens the voice the person chose, and another service on its own first voice", async () => {
+  const { voice, connect, signIn, live, voiceInAnotherSpace } = await setup();
+  await signIn();
+  await connect("gemini");
+  expect(await voice.status()).toMatchObject({ liveProvider: "openai", liveVoiceId: "cove" });
+  const chosen = { provider: "openai", voiceId: "ember" };
+  expect(await voice.setLive(chosen)).toMatchObject({ liveVoiceId: "ember" });
+  expect(await live()).toEqual({ ...chatgpt, voiceId: "ember" });
+  expect(await (await voiceInAnotherSpace()).status()).toMatchObject({ liveVoiceId: "ember" });
+
+  expect(await voice.setLive({ provider: "gemini" })).toMatchObject({ liveVoiceId: "Fola" });
+  expect(await live()).toEqual(gemini);
+  expect(await voice.setLive({ provider: "openai" })).toMatchObject({ liveVoiceId: "ember" });
+});
+
+it("refuses a voice of another service, and keeps the choice before it", async () => {
+  const { voice, connect, signIn } = await setup();
+  await signIn();
+  await connect("gemini");
+  await voice.setLive({ provider: "openai", voiceId: "ember" });
+  await expect(voice.setLive({ provider: "gemini", voiceId: "ember" })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+  expect(await voice.status()).toMatchObject({ liveProvider: "openai", liveVoiceId: "ember" });
 });
 
 it("tells a sign-in that no longer works from a connected key, and lets only the key be chosen", async () => {
@@ -246,12 +274,16 @@ it.each([
 it("tells the app what opens each live service, and keeps the relay to the server", async () => {
   const { voice } = await setup();
   const live = new Map((await voice.catalog()).map((entry) => [entry.id, entry.live]));
-  expect(live.get("openai")).toEqual({
+  expect(live.get("openai")).toMatchObject({
     name: "ChatGPT",
     company: "OpenAI",
     recommended: true,
     subscription: "openai-codex",
   });
-  expect(live.get("gemini")).toEqual({ name: "Google Gemini", company: "Google" });
+  expect(live.get("gemini")).toEqual({
+    name: "Google Gemini",
+    company: "Google",
+    voices: [{ id: "Fola", label: "Fola" }],
+  });
   expect(live.get("cartesia")).toBeUndefined();
 });

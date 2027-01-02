@@ -717,7 +717,7 @@ msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kont
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "API key"
 msgstr "API anahtarı"
 
@@ -1226,7 +1226,7 @@ msgstr "Denetleniyor…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "Checkout'ta yerel değişiklikler var. Güncellemeden önce temizleyin."
 
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:156
 msgid "Choose"
 msgstr "Seç"
 
@@ -1234,7 +1234,7 @@ msgstr "Seç"
 msgid "Choose a bot…"
 msgstr "Bir bot seçin…"
 
-#: src/pages/VoicePage.tsx:196
+#: src/pages/VoicePage.tsx:203
 msgid "Choose a service to talk to {botName}"
 msgstr "{botName} ile konuşmak için bir hizmet seçin"
 
@@ -1887,7 +1887,7 @@ msgstr "Rutin çalıştırılamadı"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:87
+#: src/pages/VoicePage.tsx:88
 msgid "Could not save"
 msgstr "Kaydedilemedi"
 
@@ -2312,7 +2312,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:169
+#: src/pages/VoicePage.tsx:176
 msgid "Dictation and read aloud"
 msgstr "Dikte ve sesli okuma"
 
@@ -2744,7 +2744,7 @@ msgstr "başlık"
 msgid "Header name"
 msgstr "Üstbilgi adı"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Hear a sample"
 msgstr "Örnek dinle"
 
@@ -3814,7 +3814,7 @@ msgstr ""
 msgid "Pin"
 msgstr "Sabitle"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Playing…"
 msgstr "Çalınıyor…"
 
@@ -3909,7 +3909,7 @@ msgid "Reasoning effort"
 msgstr "Akıl yürütme düzeyi"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:216
+#: src/pages/VoicePage.tsx:223
 msgid "Recommended"
 msgstr ""
 
@@ -3922,7 +3922,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:43
 #: src/pages/shell/voice-pill.tsx:70
-#: src/pages/VoicePage.tsx:135
+#: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
 
@@ -4778,7 +4778,7 @@ msgstr ""
 msgid "Submit"
 msgstr "Gönder"
 
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "Subscription"
 msgstr "Abonelik"
 
@@ -5151,6 +5151,8 @@ msgstr "{name} aracılığıyla"
 msgid "View in conversation"
 msgstr "Sohbette göster"
 
+#: src/components/VoiceSelectRow.tsx:23
+#: src/components/VoiceSelectRow.tsx:33
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
@@ -5160,8 +5162,6 @@ msgstr "Sohbette göster"
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
 #: src/pages/shell/voice-pill.tsx:106
-#: src/pages/SpeechServices.tsx:99
-#: src/pages/SpeechServices.tsx:111
 msgid "Voice"
 msgstr "Ses"
 
@@ -5172,7 +5172,7 @@ msgstr "Ses ve yanıtlar"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:160
+#: src/pages/VoicePage.tsx:167
 msgid "Voice mode"
 msgstr "Ses modu"
 
