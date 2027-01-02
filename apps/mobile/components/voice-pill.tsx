@@ -133,7 +133,8 @@ export function VoicePill({
   }));
   const cut = useAnimatedStyle(() => {
     const seen = shape.get().name;
-    const whole = 1 - Math.min(1, Math.max(0, name - seen) / FADE);
+    // The fade is there as soon as a few points are cut, so that no letter reaches the bars.
+    const whole = 1 - Math.min(1, Math.max(0, name - seen) / 4);
     return { transform: [{ translateX: seen + FADE * whole - MASK }] };
   });
   const cross = useAnimatedStyle(() => {
