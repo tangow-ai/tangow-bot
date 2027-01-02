@@ -21,7 +21,7 @@ export function providerDetailOf(
 /** The row that connects a voice mode service: the sign-in that opens it, else its voice key. */
 export function liveVoiceDetailOf(
   id: string,
-  { name, subscription }: NonNullable<VoiceCatalogEntry["live"]>,
+  { name, subscription }: Pick<NonNullable<VoiceCatalogEntry["live"]>, "name" | "subscription">,
 ): ProviderDetail {
   return { key: subscription ? `model:${subscription}` : `voice:${id}`, title: name };
 }
