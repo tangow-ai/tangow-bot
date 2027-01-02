@@ -30,11 +30,12 @@ const ISLAND = { from: 59, width: 125, height: 37, above: 48 };
 /** The light's falloff, from the edge inwards: one soft bell, so that it never shows a line. */
 const FALLOFF = [
   [0, 1],
-  [14, 0.88],
-  [28, 0.61],
-  [40, 0.37],
-  [56, 0.14],
-  [76, 0.03],
+  [12, 0.87],
+  [26, 0.6],
+  [40, 0.38],
+  [56, 0.19],
+  [72, 0.08],
+  [86, 0.02],
   [100, 0],
 ] as const;
 /** Longer than any voice takes to open. */
@@ -86,18 +87,13 @@ export function VoiceLight({
       if (finished) scheduleOnRN(setLit, false);
     };
     cancelAnimation(clock);
+    // What has begun to go into the pill finishes there, even through a pause.
+    const entering = gathered.get() > 0;
+    if (entering && phase !== null) return;
     if (phase === "on" && !reducedMotion) {
       gathered.set(withTiming(GATHER_MS, linear(GATHER_MS), out));
-    } else if (gathered.get() < motion.gather) {
-      // Stopped on its way into the pill, the light no longer fills it.
-      cancelAnimation(gathered);
-      shown.set(
-        withTiming(0, fade(motion.stepOut), (finished) => {
-          "worklet";
-          if (finished) gathered.set(0);
-          out(finished);
-        }),
-      );
+    } else {
+      shown.set(withTiming(0, fade(motion.stepOut), entering ? undefined : out));
     }
   }, [lit, opening, phase, reducedMotion]);
 
