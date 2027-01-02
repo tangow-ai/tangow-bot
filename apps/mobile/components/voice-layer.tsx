@@ -10,6 +10,7 @@ import Animated, {
   interpolate,
   ReduceMotion,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
@@ -115,12 +116,13 @@ function Voice({ voice: { bot, view, resume, toggleMicrophone, end } }: { voice:
 /** The pill's room at the top of a list. It closes as the pill goes out, and the list goes back up. */
 export function VoiceRoom({ height = 50 }: { height?: number }) {
   const there = Boolean(usePhoneVoice()?.view);
+  const reducedMotion = useReducedMotion();
   return (
     <Animated.View
       style={{
         height: there ? height : 0,
         transitionProperty: "height",
-        transitionDuration: there ? 0 : motion.arrive,
+        transitionDuration: there || reducedMotion ? 0 : motion.arrive,
         transitionDelay: there ? 0 : HANDOVER_MS,
         transitionTimingFunction: "ease-in-out",
       }}
@@ -128,18 +130,21 @@ export function VoiceRoom({ height = 50 }: { height?: number }) {
   );
 }
 
-/** A page pushed over the tabs, whose content starts below the pill. A sheet stays lower than it. */
+/**
+ * A page pushed over the tabs, whose content starts below the pill. A sheet stays lower than it, and
+ * a page that runs under its bar makes the room in its own list: here the bar's inset would absorb it.
+ */
 export function BelowVoice({
   options,
   children,
 }: {
-  options: { headerShown?: boolean; presentation?: string };
+  options: { headerShown?: boolean; headerTransparent?: boolean; presentation?: string };
   children: ReactElement;
 }) {
   if (options.headerShown === false || options.presentation === "formSheet") return children;
   return (
     <View style={{ flex: 1 }}>
-      <VoiceRoom height={DETACHED_DROP} />
+      <VoiceRoom height={options.headerTransparent ? 0 : DETACHED_DROP} />
       {children}
     </View>
   );
