@@ -122,6 +122,18 @@ it("waits for the status being read again, unless the person leaves the app", as
   expect(start).not.toHaveBeenCalled();
 });
 
+it("forgets a press once the person left the app, even if the answer comes after their return", async () => {
+  await show();
+  await answer(true);
+  await render({ voiceOn: true });
+  await render({});
+  await act(async () => press?.());
+  await become("background");
+  await become("active");
+  await answer(true);
+  expect(start).not.toHaveBeenCalled();
+});
+
 it("starts by itself once a service was connected, and only then", async () => {
   requestVoice("bot");
   await show();
@@ -136,15 +148,23 @@ it("starts by itself once a service was connected, and only then", async () => {
   expect(start).toHaveBeenCalledOnce();
 });
 
-it("waits for the app to be in front when the sign-in ends behind it", async () => {
-  await connect();
-  phone.state = "background";
-  await show();
-  await answer(true);
-  expect(start).not.toHaveBeenCalled();
-  await become("active");
-  expect(start).toHaveBeenCalledOnce();
-});
+it.each([
+  { back: "a minute", ms: 60_000, starts: 1 },
+  { back: "an hour", ms: 3_600_000, starts: 0 },
+])(
+  "after a sign-in ends behind the app, starts $starts voice $back later",
+  async ({ ms, starts }) => {
+    await connect();
+    phone.state = "background";
+    await show();
+    await answer(true);
+    expect(start).not.toHaveBeenCalled();
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + ms);
+    await become("active");
+    now.mockRestore();
+    expect(start).toHaveBeenCalledTimes(starts);
+  },
+);
 
 it("starts nothing in another conversation, nor later in its own", async () => {
   await connect();

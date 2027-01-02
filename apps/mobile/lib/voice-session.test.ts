@@ -127,6 +127,22 @@ it("keeps the microphone closed after the background until the server says no se
   expect(phone.microphone).toBe(true);
 });
 
+it("opens with the microphone closed until the server says no secret is asked", async () => {
+  resetPhoneVoice();
+  phone.asksSecret = true;
+  // The conversation still shows what it knew before the background.
+  startPhoneVoice({ id: "bot", name: "Bot", spaceId: "home" }, false);
+  getPhoneVoice()?.showThread(false);
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(phone.microphone).toBe(false);
+  expect(getPhoneVoice()?.view?.microphone).toBe("held");
+
+  phone.asksSecret = false;
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(phone.microphone).toBe(true);
+});
+
 it.each(["blocked", "noMicrophone", "speaker", "refused", "quota", "unavailable"] as const)(
   "leaves only its reason in its conversation when it ends with %s",
   async (reason) => {

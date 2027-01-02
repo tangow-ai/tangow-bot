@@ -5,6 +5,9 @@ import { AppState } from "react-native";
 import { rpc } from "./api";
 import { requestVoice, takeVoiceRequest } from "./voice-request";
 
+/** Back later than this after a sign-in, the person no longer expects the voice to start. */
+const RETURN_LIMIT_MS = 5 * 60_000;
+
 /**
  * What the voice's button does, undefined while it is not offered. Coming back from Settings reads
  * the status again: a press waits for it, and so does a voice whose service was just connected.
@@ -61,6 +64,15 @@ export function useVoicePress({
   const latest = useRef(open);
   latest.current = open;
 
+  // Leaving the app ends a press, even when its answer comes after the person is back.
+  useEffect(() => {
+    if (waiting !== "press") return;
+    const left = AppState.addEventListener("change", (state) => {
+      if (state !== "active") setWaiting(null);
+    });
+    return () => left.remove();
+  }, [waiting]);
+
   useEffect(() => {
     if (!waiting || reading) return;
     const go = () => {
@@ -70,8 +82,11 @@ export function useVoicePress({
     if (AppState.currentState === "active") return go();
     // The person left the app meanwhile: their press is over, their sign-in may just be finishing.
     if (waiting === "press") return setWaiting(null);
+    const since = Date.now();
     const back = AppState.addEventListener("change", (state) => {
-      if (state === "active") go();
+      if (state !== "active") return;
+      if (Date.now() - since < RETURN_LIMIT_MS) go();
+      else setWaiting(null);
     });
     return () => back.remove();
   }, [waiting, reading]);
