@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { ORPCError } from "@orpc/client";
+import { createSaveStore } from "@tangow/core";
+import { SaveStoreProvider } from "@tangow/ui-web";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -92,15 +94,18 @@ async function show(
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
+  const store = createSaveStore();
   const open = (next: VoiceUse | null) =>
     act(async () =>
       root.render(
-        <VoicePage
-          use={next}
-          onOpenUse={() => {}}
-          onOpenConnection={onOpenConnection}
-          onBusyChange={onBusyChange}
-        />,
+        <SaveStoreProvider store={store}>
+          <VoicePage
+            use={next}
+            onOpenUse={() => {}}
+            onOpenConnection={onOpenConnection}
+            onBusyChange={onBusyChange}
+          />
+        </SaveStoreProvider>,
       ),
     );
   await open(use);
@@ -206,6 +211,31 @@ it("offers the voices of the service in effect, and no row for a service with on
   rpc.voice.setLive.mockResolvedValueOnce(onLive("gemini", "fola"));
   await act(async () => row("Google Gemini").click());
   expect(container.querySelector("select")).toBeNull();
+});
+
+it("keeps the last voice picked while the first is still saving", async () => {
+  const { container, onBusyChange } = await show("voice-live", {
+    status: onLive("openai", "cove"),
+  });
+  const select = container.querySelector("select")!;
+  const pick = (voiceId: string) =>
+    act(async () => {
+      select.value = voiceId;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  let answer = (_: object) => {};
+  rpc.voice.setLive.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  rpc.voice.setLive.mockResolvedValueOnce(onLive("openai", "cove"));
+
+  await pick("ember");
+  expect.soft(select.value).toBe("ember");
+  await pick("cove");
+  expect(rpc.voice.setLive).toHaveBeenCalledTimes(1);
+  expect(onBusyChange).toHaveBeenLastCalledWith(true);
+  await act(async () => answer(onLive("openai", "ember")));
+  expect(rpc.voice.setLive).toHaveBeenLastCalledWith({ provider: "openai", voiceId: "cove" });
+  expect(select.value).toBe("cove");
+  expect(onBusyChange).toHaveBeenLastCalledWith(false);
 });
 
 it("keeps a choice made while the page was still reading the one before", async () => {
