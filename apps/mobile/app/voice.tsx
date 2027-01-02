@@ -213,7 +213,7 @@ function VoiceModeRow() {
           onPress={() => router.push("/voice-live")}
         />
       </Group>
-      <Text style={styles.cardMeta}>{t("Dictation and read aloud")}</Text>
+      <Text style={styles.sectionLabel}>{t("Dictation and read aloud")}</Text>
     </>
   );
 }
@@ -233,6 +233,7 @@ function createVoiceStyles() {
     },
     cardActive: { borderColor: tokens.ring, backgroundColor: tokens.muted },
     cardTitle: { color: native.label, fontSize: 16 },
+    sectionLabel: { color: native.secondaryLabel, fontSize: 14, marginTop: 12 },
     cardMeta: { color: native.tertiaryLabel, marginTop: 4, fontSize: 12 },
     button: {
       marginTop: 8,

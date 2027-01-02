@@ -1,7 +1,7 @@
 import type { ThinkingLevel } from "@tangow/contracts";
 import { CLAUDE_CODE_PROVIDER, OPENAI_COMPATIBLE_BASE_URL_HINT } from "@tangow/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -104,6 +104,10 @@ export default function Providers() {
     visibleGroups,
   } = useModelProviders(claudeFirst ? undefined : needed);
 
+  // Opened for one provider, its form sits under the list: follow it until the person scrolls.
+  const scroller = useRef<ScrollView>(null);
+  const followNeeded = useRef(Boolean(needed) && !claudeFirst);
+
   const voiceProviders = (
     <VoiceProviders
       active={kind === "voice"}
@@ -126,7 +130,14 @@ export default function Providers() {
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scroller}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={() => {
+          followNeeded.current = false;
+        }}
+      >
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
@@ -153,7 +164,14 @@ export default function Providers() {
         {voice ? null : voiceProviders}
 
         {kind === "model" && selected ? (
-          <>
+          <View
+            style={styles.modelForm}
+            onLayout={({ nativeEvent }) => {
+              if (followNeeded.current && provider === needed) {
+                scroller.current?.scrollTo({ y: nativeEvent.layout.y, animated: false });
+              }
+            }}
+          >
             {!isOpenAiCompatible ? (
               <Text style={styles.sectionTitle}>{selected.providerName ?? selected.provider}</Text>
             ) : null}
@@ -481,7 +499,7 @@ export default function Providers() {
                 </Text>
               </Pressable>
             ) : null}
-          </>
+          </View>
         ) : null}
       </ScrollView>
     </SafeAreaView>

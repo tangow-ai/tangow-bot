@@ -92,5 +92,5 @@ export default function VoiceModeScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingTop: 24, gap: 16 },
-  manage: { alignSelf: "center", paddingHorizontal: 14 },
+  manage: { alignSelf: "center" },
 });
