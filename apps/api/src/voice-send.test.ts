@@ -2042,6 +2042,45 @@ it("follows unread steering through finalization and keeps the oldest moved requ
   expect(reported).toEqual([run.id, result.continuationRunId]);
 });
 
+it("does not report a run from before the pause that it follows only for a later request", async () => {
+  const { request, sent, prisma, owner, bot, events, answers, reported, finish } =
+    await conversation();
+  const { threadId } = bot;
+  const source = await prisma.$transaction((tx) =>
+    createThreadMessageInTransaction(tx, {
+      threadId,
+      role: "user",
+      blocks: [{ kind: "text", text: "Said before the pause" }],
+      voice: true,
+    }),
+  );
+  const lease = { leaseOwner: "worker", leaseFence: 1 };
+  const run = await owner.seedRun(bot, { status: "running" });
+  await prisma.run.update({
+    where: { id: run.id },
+    data: { ...lease, sourceMessageId: source.id },
+  });
+  const attempt = await owner.seedAttempt(run.id);
+  request("late");
+  await sent(2);
+  const result = await events.finalizeRun({
+    spaceId: bot.spaceId,
+    botId: bot.id,
+    threadId,
+    ...lease,
+    runId: run.id,
+    taskId: run.taskId,
+    attemptId: attempt.id,
+    outcome: "completed",
+    blocks: [{ kind: "text", text: "Answer one." }],
+  });
+  if (result === false || !result.continuationRunId) throw new Error("Missing continuation");
+  await vi.waitFor(() => expect(reported).toContain(result.continuationRunId));
+  await finish(result.continuationRunId, [{ kind: "text", text: "Answer two." }]);
+  await vi.waitFor(() => expect(answers).toEqual([["late", "Answer two."]]));
+  expect(reported).toEqual([result.continuationRunId]);
+});
+
 it("follows unread steering to the routine run that will read it, never the ended run", async () => {
   const { request, sent, prisma, owner, bot, events, ask, answers, reported, finish } =
     await conversation();

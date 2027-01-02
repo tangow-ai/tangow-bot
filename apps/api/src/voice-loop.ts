@@ -352,10 +352,14 @@ export function voiceLoop(
       async function refresh() {
         const run = await prisma.run.findUniqueOrThrow({
           where: { id: runId },
-          select: { status: true, sourceMessage: { select: { payload: true } } },
+          select: { status: true, sourceMessage: { select: { seq: true } } },
         });
         if (signal.aborted) return true;
-        if ((run.sourceMessage?.payload as { voice?: true } | undefined)?.voice) report(runId);
+        // A run asked of an earlier voice may end on a later request that it never read: its own
+        // result then goes unsaid.
+        const source = run.sourceMessage?.seq;
+        if (source !== undefined && tracked.requests.some((r) => r.messageSeq === source))
+          report(runId);
         const request = listener(tracked.requests);
         if (!request) {
           runs.delete(runId);
