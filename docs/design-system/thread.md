@@ -108,10 +108,14 @@ When the voice does not open, a failed run's row (`FailureRow` in
 sentence, and a `quickReply` button only when it repairs. A refused sign-in or
 key names the service and offers "Reconnect", which opens its connection in
 Settings. A spent limit offers "Change service", which opens Settings > Voice >
-Voice mode and starts no voice. A blocked or missing microphone and any other
-failure have no button: the voice button is back in the field just below. In a
-browser the blocked microphone's sentence says what to allow; in the desktop app
-it names Tangow.
+Voice mode and starts no voice. A blocked microphone names Tangow in the desktop
+app, and on a Mac offers "Open Mac settings", which opens the microphone page of
+System Settings; in a browser its sentence says what to allow. The Mac app shows
+the same line when the microphone only gives zeros for 2 seconds, as macOS does
+once the setting is turned off while Tangow runs: as the voice opens, or at any
+time with the Mac's own microphone. A missing
+microphone and any other failure have no button: the voice button is back in the
+field just below.
 
 When the voice stops by itself, after 2 minutes without speech or at its
 30-minute limit, that is no failure: a `SystemLine` in `text-meta`,

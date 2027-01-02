@@ -10,6 +10,12 @@ vi.mock("./rpc", () => ({ rpc: { voice: { live, relay } } }));
 
 class FakeTrack extends EventTarget {
   enabled = true;
+  muted = false;
+  label = "Headset (Bluetooth)";
+  delivers = true;
+  get stats() {
+    return { deliveredFrames: this.delivers ? Math.floor(performance.now() * 48) : 0 };
+  }
   stop = vi.fn();
 }
 
@@ -73,8 +79,15 @@ class FakePeer extends EventTarget {
   }
 }
 
+/** One step of a 16-bit microphone: the least that a live one gives. */
+const QUIET_ROOM = 1 / 32_768;
+
 let peer: FakePeer;
-let meter: { close: ReturnType<typeof vi.fn> };
+let meter: { close: ReturnType<typeof vi.fn>; state: string };
+/** macOS hands the app zeros in place of the microphone. */
+let silenced: boolean;
+/** The speakers started: until then the meter holds zeros, though its context says it runs. */
+let renders: boolean;
 /** Each tone the app played. */
 let tones: ReturnType<typeof vi.fn>;
 /** How loud each side is, from 0 to 255. */
@@ -143,6 +156,8 @@ beforeEach(() => {
   relay.mockReset().mockResolvedValue({ ok: true });
   tones = vi.fn();
   loud = { microphone: 255, voice: 0 };
+  silenced = false;
+  renders = true;
   track = new FakeTrack();
   sound = new FakeTrack();
   getUserMedia = vi.fn(async () => new FakeStream([track]));
@@ -160,11 +175,22 @@ beforeEach(() => {
     "AudioContext",
     class {
       close = vi.fn();
+      state = "running";
+      rendered = 0;
+      get currentTime() {
+        if (this.state === "running" && renders) this.rendered = performance.now() / 1_000;
+        return this.rendered;
+      }
       createAnalyser = () => {
         const analyser = {
+          fftSize: 2_048,
           frequencyBinCount: 32,
           source: "microphone" as keyof typeof loud,
           getByteFrequencyData: (bins: Uint8Array) => bins.fill(loud[analyser.source]),
+          getFloatTimeDomainData: (samples: Float32Array) => {
+            const heard = !silenced && track.enabled && track.delivers && meter.state === "running";
+            samples.fill(heard ? QUIET_ROOM : 0);
+          },
         };
         return analyser;
       };
@@ -187,7 +213,6 @@ beforeEach(() => {
         start: tones,
         stop() {},
       });
-      currentTime = 0;
       constructor() {
         meter = this;
       }
@@ -467,6 +492,103 @@ describe("live voice session", () => {
     expect(track.enabled).toBe(true);
     session.setMicrophone(false);
     expect(track.enabled).toBe(false);
+  });
+});
+
+describe("a microphone turned off in macOS while the app runs", () => {
+  beforeEach(() => {
+    silenced = true;
+    vi.stubGlobal("window", { tangowDesktop: { openMicrophoneSettings: vi.fn() } });
+  });
+
+  it("ends as blocked after 2 seconds of zeros", async () => {
+    const { onEnd } = await openReady();
+    await vi.advanceTimersByTimeAsync(1_900);
+    expect(onEnd).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expectReleased();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("blocked");
+  });
+
+  type Opened = Awaited<ReturnType<typeof openReady>>;
+  it.each([
+    [
+      "the person muted it in Tangow",
+      ({ session }: Opened) => session.setMicrophone(false),
+      ({ session }: Opened) => session.setMicrophone(true),
+    ],
+    ["its own switch mutes it", () => (track.muted = true), () => (track.muted = false)],
+    [
+      "it takes time to wake and gives nothing yet",
+      () => (track.delivers = false),
+      () => (track.delivers = true),
+    ],
+    [
+      "the browser suspends the meter",
+      () => (meter.state = "suspended"),
+      () => (meter.state = "running"),
+    ],
+    [
+      "the speakers take time to start, as Bluetooth ones do when the microphone opens",
+      () => (renders = false),
+      () => (renders = true),
+    ],
+  ])("does not count the time when %s", async (_why, start, stop) => {
+    const opened = await openReady();
+    start(opened);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(opened.onEnd).not.toHaveBeenCalled();
+    stop(opened);
+    await vi.advanceTimersByTimeAsync(2_200);
+    expect(opened.onEnd).toHaveBeenCalledExactlyOnceWith("blocked");
+  });
+
+  it("keeps a voice whose microphone goes silent once heard: a headset's button does the same", async () => {
+    silenced = false;
+    const { onEnd } = await openReady();
+    await vi.advanceTimersByTimeAsync(100);
+    silenced = true;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it("ends a voice under way when the Mac's own microphone goes silent", async () => {
+    silenced = false;
+    track.label = "MacBook Pro Microphone (Built-in)";
+    const { onEnd } = await openReady();
+    await vi.advanceTimersByTimeAsync(5_000);
+    silenced = true;
+    await vi.advanceTimersByTimeAsync(2_200);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("blocked");
+  });
+
+  it.each(["Headset (Bluetooth LE)", "Desk microphone (046d:0825)"])(
+    "ends a voice that %s gives only zeros from the start",
+    async (label) => {
+      silenced = true;
+      track.label = label;
+      const { onEnd } = await openReady();
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(onEnd).toHaveBeenCalledExactlyOnceWith("blocked");
+    },
+  );
+
+  it.each([
+    "Noise remover (Virtual)",
+    "Noise remover and headset (Aggregate)",
+    "iPhone Microphone",
+  ])("keeps %s, which may give zeros while it works", async (label) => {
+    track.label = label;
+    const { onEnd } = await openReady();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it("keeps the voice where the app cannot open the Mac's settings", async () => {
+    vi.stubGlobal("window", { tangowDesktop: {} });
+    const { onEnd } = await openReady();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onEnd).not.toHaveBeenCalled();
   });
 });
 

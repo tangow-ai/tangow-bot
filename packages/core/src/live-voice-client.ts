@@ -2,8 +2,8 @@ import type { LiveVoiceCause, LiveVoiceStreamEvent } from "@tangow/contracts";
 import { LIVE_VOICE_RELAY_MAX_BYTES } from "./live-voice.js";
 
 /**
- * Why the voice ended. A cause, `blocked` and `noMicrophone` mean that it never opened; `lost` covers
- * a cut once it was open, and another session taking its place at any time.
+ * Why the voice ended. A cause and `noMicrophone` mean that it never opened. `blocked` also covers a
+ * microphone turned off later; `lost` a cut once it was open, or another session in its place.
  */
 export type LiveVoiceEnd = LiveVoiceCause | "blocked" | "noMicrophone" | "idle" | "limit" | "lost";
 

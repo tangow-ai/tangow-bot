@@ -15,29 +15,36 @@ export interface LiveFace {
   frame(t: number, ease: (rate: number) => number, scene: FaceScene, box: DOMRect | null): void;
 }
 
-const faces = new Set<LiveFace>();
-let frameId = 0;
-let last = 0;
-let pointer: { x: number; y: number; at: number } | null = null;
-let media: MediaQueryList | null = null;
+/** One for each window that draws faces: a window's frames stop when it is covered. */
+interface FaceLoop {
+  view: Window;
+  faces: Set<LiveFace>;
+  frameId: number;
+  last: number;
+  pointer: { x: number; y: number; at: number } | null;
+  media: MediaQueryList;
+  onPointer: (event: PointerEvent) => void;
+}
+
+const loops = new Map<Window, FaceLoop>();
 
 const snap = () => 1;
 const hold = () => 0;
 
-function scene(t: number): FaceScene {
+function scene({ pointer, media }: FaceLoop, t: number): FaceScene {
   const recent = pointer && t - pointer.at <= FACE_POINTER_MS ? pointer : null;
-  return { reduced: media?.matches ?? false, pointer: recent };
+  return { reduced: media.matches, pointer: recent };
 }
 
-function tick(t: number) {
+function tick(loop: FaceLoop, t: number) {
   // Asked first, so a face that throws cannot stop the loop the others share.
-  frameId = requestAnimationFrame(tick);
-  const now = scene(t);
-  const frames = now.reduced ? 60 : Math.min(30, (t - (last || t)) / 16.7);
-  last = t;
+  loop.frameId = loop.view.requestAnimationFrame((next) => tick(loop, next));
+  const now = scene(loop, t);
+  const frames = now.reduced ? 60 : Math.min(30, (t - (loop.last || t)) / 16.7);
+  loop.last = t;
   const ease = (rate: number) => 1 - (1 - rate) ** frames;
   // Every rectangle is read before any face writes, so a frame lays out once.
-  const live = [...faces];
+  const live = [...loop.faces];
   const follows = now.pointer && !now.reduced;
   const boxes = follows ? live.map((face) => face.svg.getBoundingClientRect()) : null;
   live.forEach((face, i) => {
@@ -45,33 +52,42 @@ function tick(t: number) {
   });
 }
 
-function onPointer(event: PointerEvent) {
-  // A finger scrolling the page is not something to look at.
-  if (event.pointerType === "touch") return;
-  pointer = { x: event.clientX, y: event.clientY, at: performance.now() };
+function startLoop(view: Window): FaceLoop {
+  const loop: FaceLoop = {
+    view,
+    faces: new Set(),
+    frameId: 0,
+    last: 0,
+    pointer: null,
+    media: view.matchMedia("(prefers-reduced-motion: reduce)"),
+    onPointer: (event) => {
+      // A finger scrolling the page is not something to look at.
+      if (event.pointerType === "touch") return;
+      loop.pointer = { x: event.clientX, y: event.clientY, at: view.performance.now() };
+    },
+  };
+  view.addEventListener("pointermove", loop.onPointer, { passive: true });
+  loop.frameId = view.requestAnimationFrame((t) => tick(loop, t));
+  loops.set(view, loop);
+  return loop;
 }
 
 /**
- * Animates a face on the one frame loop all live faces share, drawing it at once in the still's
+ * Animates a face on the one frame loop all live faces of its window share, drawing it at once in the still's
  * pose (in its target pose under reduced motion); the loop runs only while a face is live.
  * Returns the call that takes the face off.
  */
 export function addLiveFace(face: LiveFace): () => void {
-  if (faces.size === 0) {
-    media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    window.addEventListener("pointermove", onPointer, { passive: true });
-    last = 0;
-    frameId = requestAnimationFrame(tick);
-  }
-  faces.add(face);
-  const t = performance.now();
-  const now = scene(t);
+  const view = face.svg.ownerDocument.defaultView ?? window;
+  const loop = loops.get(view) ?? startLoop(view);
+  loop.faces.add(face);
+  const t = view.performance.now();
+  const now = scene(loop, t);
   face.frame(t, now.reduced ? snap : hold, now, null);
   return () => {
-    if (!faces.delete(face) || faces.size > 0) return;
-    cancelAnimationFrame(frameId);
-    window.removeEventListener("pointermove", onPointer);
-    media = null;
-    pointer = null;
+    if (!loop.faces.delete(face) || loop.faces.size > 0) return;
+    view.cancelAnimationFrame(loop.frameId);
+    view.removeEventListener("pointermove", loop.onPointer);
+    loops.delete(view);
   };
 }
