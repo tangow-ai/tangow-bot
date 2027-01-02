@@ -30,8 +30,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     );
   }
 
-  // The share extension cannot read the JS bundle, so it gets the build-time server here.
-  const shareDefaults = {
+  // Extensions cannot read the JS bundle, so they get the build-time server here.
+  const extensionDefaults = {
     ...(apiUrl ? { TangowApiBase: new URL(apiUrl).origin } : {}),
     ...(accessId && accessSecret
       ? { TangowAccessClientId: accessId.trim(), TangowAccessClientSecret: accessSecret.trim() }
@@ -39,6 +39,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   };
   return {
     ...config,
-    ios: { ...config.ios, infoPlist: { ...config.ios?.infoPlist, ...shareDefaults } },
+    ios: { ...config.ios, infoPlist: { ...config.ios?.infoPlist, ...extensionDefaults } },
   } as ExpoConfig;
 };

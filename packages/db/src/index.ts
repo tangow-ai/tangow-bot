@@ -14,6 +14,7 @@ export * from "./event-append.js";
 export * from "./events.js";
 export * from "./external-conversations.js";
 export * from "./groups.js";
+export * from "./home-widget.js";
 export * from "./link-preview.js";
 export * from "./memories.js";
 export * from "./messages.js";
