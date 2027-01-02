@@ -110,8 +110,8 @@ export function ShellPage() {
   const computerRunStatus = inGroup ? thread.takeoverRun?.status : store.snapshot?.run?.status;
   const screen = useComputerScreen({ panel, botId: computerBot?.id, store });
   const [agentSkills, refreshAgentSkills] = useAgentSkillCatalog(roster.activeBotId);
-  const voiceOnBotRef = useRef<string>(undefined);
-  const notifications = useBrowserNotifications(roster.botsRef, voiceOnBotRef);
+  const voiceOnBotRef = useRef<ReturnType<typeof voiceOnBot>>(undefined);
+  const notifications = useBrowserNotifications(roster.botsRef, store.snapshotRef, voiceOnBotRef);
   // The bot page's commands are built below from state these hooks own; reads go through the ref.
   const botCommandsRef = useRef<BotCommands>(null);
   const refreshRoutines = useCallback(

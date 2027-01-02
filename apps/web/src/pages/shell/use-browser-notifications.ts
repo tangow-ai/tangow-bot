@@ -1,10 +1,13 @@
-import type { Bot, ProductEvent } from "@tangow/contracts";
+import type { Bot, ProductEvent, Run } from "@tangow/contracts";
+import { answersSpokenRequest, botWordsOf } from "@tangow/core";
 import type { RefObject } from "react";
 import { useCallback, useRef } from "react";
 import {
   deliverBrowserNotification as deliverNativeBrowserNotification,
   shouldNotifyBrowser,
 } from "../../lib/browser-notifications";
+import type { ThreadState } from "../../lib/thread-events";
+import type { LiveVoice } from "./use-voice";
 
 type PendingBrowserNotification = {
   event: ProductEvent;
@@ -14,12 +17,13 @@ type PendingBrowserNotification = {
 };
 
 /** The bot whose desktop notifications a live voice replaces: none while it opens or is paused, and
-    a silent one only while its card floats over the other apps. */
+    a silent one only while its card floats over the other apps, for what was asked `since`. */
 export function voiceOnBot(
-  live: { phase: "opening" | "on" | "paused"; silent: boolean; bot?: { id: string } } | null,
+  live: (Pick<LiveVoice, "phase" | "silent" | "since"> & { bot?: { id: string } }) | null,
   afloat: boolean,
 ) {
-  return live?.phase === "on" && (!live.silent || afloat) ? live.bot?.id : undefined;
+  if (live?.phase !== "on" || !live.bot || (live.silent && !afloat)) return undefined;
+  return { id: live.bot.id, silent: live.silent, since: live.since };
 }
 
 /**
@@ -28,8 +32,25 @@ export function voiceOnBot(
  */
 export function useBrowserNotifications(
   botsRef: RefObject<Bot[]>,
-  voiceOnBotRef: RefObject<string | undefined>,
+  snapshotRef: RefObject<ThreadState | null>,
+  voiceOnBotRef: RefObject<ReturnType<typeof voiceOnBot>>,
 ) {
+  /** The open thread's runs as they started: its state drops a run as it ends. */
+  const startedRuns = useRef(new Map<string, { trigger: Run["trigger"]; startedAt: string }>());
+  const voiceReports = useCallback((event: ProductEvent): boolean => {
+    const { run, entries = [] } = snapshotRef.current ?? {};
+    if (run?.startedAt && !startedRuns.current.has(run.id))
+      startedRuns.current.set(run.id, { trigger: run.trigger, startedAt: run.startedAt });
+    const voice = voiceOnBotRef.current;
+    if (!voice || event.botId !== voice.id) return false;
+    if (!voice.silent) return true;
+    const started = startedRuns.current.get(botWordsOf(event)[0]?.runId ?? event.runId ?? "");
+    return (
+      started !== undefined &&
+      voice.since !== undefined &&
+      answersSpokenRequest(started, entries, voice.since)
+    );
+  }, []);
   const notifiedBrowserEvents = useRef(new Set<string>());
   const pendingBrowserNotifications = useRef(new Map<string, PendingBrowserNotification>());
   const deliverBrowserNotification = useCallback((pending: PendingBrowserNotification): boolean => {
@@ -68,7 +89,7 @@ export function useBrowserNotifications(
     ) => {
       const botId = event.botId;
       if (typeof botId !== "string") return;
-      if (!groupNotification && botId === voiceOnBotRef.current) return;
+      if (!groupNotification && voiceReports(event)) return;
       const eligible = shouldNotifyBrowser(event, {
         subscribedThreadId: subscribedThreadId ?? "",
         initialCursor,
@@ -96,7 +117,7 @@ export function useBrowserNotifications(
         pendingBrowserNotifications.current.set(event.threadId, pending);
       }
     },
-    [deliverBrowserNotification],
+    [deliverBrowserNotification, voiceReports],
   );
   return { notifyBrowserForEvent, flushPendingBrowserNotifications };
 }

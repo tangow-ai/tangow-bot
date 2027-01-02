@@ -173,10 +173,16 @@ export function useRoster({
 
   /** The server saves as read what a voice replies alone: nobody heard a silent one. */
   const markBotUnreadIfAway = useCallback(
-    (id: string, spaceId: string) => {
-      if (routeBotId.current !== id) void markBotUnread(id, spaceId).catch(() => undefined);
+    async (id: string, spaceId: string) => {
+      const open = routeBotId.current === id;
+      if (open && document.visibilityState === "visible" && document.hasFocus()) return;
+      await markBotUnread(id, spaceId).catch(() => undefined);
+      if (!open) return;
+      // Behind another app, its open conversation is read on coming back, as after any reply.
+      manuallyUnread.current.delete(id);
+      markBotReadIfVisible(id);
     },
-    [markBotUnread],
+    [markBotUnread, markBotReadIfVisible],
   );
 
   const refreshBots = useCallback(

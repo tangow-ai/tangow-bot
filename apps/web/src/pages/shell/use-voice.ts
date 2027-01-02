@@ -146,6 +146,10 @@ export function useVoice({
   const threadEnd = voiceThreadShown ? (snapshot.entries.at(-1)?.seq ?? -1) : undefined;
   const threadEndRef = useRef(threadEnd);
   threadEndRef.current = threadEnd;
+  /** Where the thread ended as this voice came on: it reports nothing asked of an earlier one. */
+  const since = useRef<number>(undefined);
+  if (mode.kind !== "live" || mode.phase !== "on") since.current = undefined;
+  else since.current ??= threadEnd;
   // While the thread is out of reach, what it last said stands until a read says otherwise.
   const [heldAway, setHeldAway] = useState(false);
   const held = threadHeld ?? heldAway;
@@ -249,12 +253,13 @@ export function useVoice({
   const noticed = useRef<string>(undefined);
   useEffect(() => {
     // Withdrawn words are forgotten: the next reply may be the same.
-    if (!said || !detached || !silent) noticed.current = said;
+    if (!said || !unseen || !silent) noticed.current = said;
     if (!liveBot || !said || said === noticed.current || words?.repeats) return;
     const { id, spaceId } = liveBot;
-    const timer = window.setTimeout(() => markBotUnreadIfAway(id, spaceId), WORDS_SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [said, detached, silent]);
+    const view = afloat ?? window;
+    const timer = view.setTimeout(() => markBotUnreadIfAway(id, spaceId), WORDS_SETTLE_MS);
+    return () => view.clearTimeout(timer);
+  }, [said, unseen, silent]);
 
   const liveBotId = liveBot?.id;
   const messageSent = useCallback(
@@ -398,6 +403,7 @@ export function useVoice({
             resumed: mode.resumed,
             unexplained: mode.unexplained,
             bot: voiceBot,
+            since: since.current,
             detached,
             waiting,
             failure,

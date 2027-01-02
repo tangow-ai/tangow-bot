@@ -947,6 +947,20 @@ describe("voice mode", () => {
       expect(voice.live).toMatchObject({ writes: "Yes,", speaking: false, thinking: false });
     });
 
+    it("says where the thread ended as the voice came on, and on again", async () => {
+      const ends = (seq: number) =>
+        show({ thread: read([entry(seq, "user.message", { blocks: [], source: "app" })]) });
+      await ends(5);
+      const { opened } = await start();
+      await act(async () => opened.onReady());
+      await ends(6);
+      expect(voice.live?.since).toBe(5);
+      await act(async () => opened.onEnd("idle"));
+      await act(async () => voice.live?.resume());
+      await act(async () => live.open.mock.lastCall?.[0].onReady());
+      expect(voice.live?.since).toBe(6);
+    });
+
     it("keeps writing when an older page brings a voice reply of its own", async () => {
       const recent = read([entry(5, "user.message", { blocks: [], source: "app" })]);
       await show({ thread: recent });
@@ -996,14 +1010,24 @@ describe("voice mode", () => {
     });
 
     it("shows over another app what comes while its open conversation stands behind", async () => {
-      const say = await startSilent();
-      await say("Yes.");
-      await show({ afloat: window });
-      expect(voice.live?.reads).toBeUndefined();
-      await say("Yes. On Tuesday.");
-      expect(voice.live).toMatchObject({ reads: "Yes. On Tuesday.", writes: "Yes. On Tuesday." });
-      await show({ afloat: null });
-      expect(voice.live?.reads).toBeUndefined();
+      vi.useFakeTimers();
+      try {
+        const say = await startSilent();
+        const settle = () => act(async () => vi.advanceTimersByTime(1_000));
+        await say("Yes.");
+        await show({ afloat: window });
+        expect(voice.live?.reads).toBeUndefined();
+        await settle();
+        expect(markBotUnreadIfAway).not.toHaveBeenCalled();
+        await say("Yes. On Tuesday.");
+        expect(voice.live).toMatchObject({ reads: "Yes. On Tuesday.", writes: "Yes. On Tuesday." });
+        await settle();
+        expect(markBotUnreadIfAway).toHaveBeenCalledExactlyOnceWith("A", "space");
+        await show({ afloat: null });
+        expect(voice.live?.reads).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("keeps its words on screen past that time while the keyboard is on their link", async () => {
