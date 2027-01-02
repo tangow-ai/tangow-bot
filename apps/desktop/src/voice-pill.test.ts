@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { Rectangle } from "electron";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoicePillWindow } from "./voice-pill.js";
 import {
   closePillWithPage,
@@ -13,11 +13,15 @@ const laptop = { id: 1, workArea: { x: 0, y: 25, width: 1512, height: 920 } };
 const external = { id: 2, workArea: { x: 1512, y: -200, width: 2560, height: 1415 } };
 const topCentre = { x: 540, y: 30, width: VOICE_PILL_MAX_WIDTH, height: 56 };
 
-function fakeWindow(moved = () => {}) {
+/** `refused`: macOS never puts it on the screen, whatever Electron says of it. */
+function fakeWindow(moved = () => {}, refused = false) {
+  const events = new EventEmitter();
   let bounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
   let visible = false;
   let destroyed = false;
   return {
+    on: (event: string, listener: () => void) => events.on(event, listener),
+    emit: (event: string) => events.emit(event),
     isDestroyed: () => destroyed,
     isVisible: () => visible,
     getBounds: () => bounds,
@@ -30,29 +34,37 @@ function fakeWindow(moved = () => {}) {
     },
     showInactive: () => {
       visible = true;
+      if (!refused) events.emit("show");
     },
     hide: () => {
       visible = false;
+      events.emit("hide");
     },
     destroy: () => {
       destroyed = true;
+      events.emit("closed");
     },
-  } satisfies VoicePillWindow;
+  } satisfies VoicePillWindow & { emit: unknown };
 }
 
 /** A voice is on, and another app is in front of a Tangow that stands on the laptop's display. */
-function openPill() {
-  const desktop = { behind: true, displays: [laptop, external], app: laptop };
+function openPill(refused = false) {
+  const desktop = { behind: true, hidden: false, displays: [laptop, external], app: laptop };
   const told: boolean[] = [];
+  const voiceOn = vi.fn();
+  const pauseVoice = vi.fn();
   const pill = new VoicePill({
     tellPage: (shown) => told.push(shown),
     behindAnotherApp: () => desktop.behind,
+    windowHidden: () => desktop.hidden,
+    voiceOn,
+    pauseVoice,
     displays: () => desktop.displays,
     appDisplay: () => desktop.app,
     displayOf: ({ x }) => (x >= external.workArea.x ? external : laptop),
   });
   const open = () => {
-    const win = fakeWindow(() => pill.moved());
+    const win = fakeWindow(() => pill.moved(), refused);
     expect(pill.admits("about:blank", pill.nextName())).toBe(true);
     pill.adopt(win);
     return win;
@@ -60,7 +72,7 @@ function openPill() {
   const drag = (x: number, y: number) => {
     pill.window!.setBounds({ ...pill.window!.getBounds(), x, y });
   };
-  return { pill, desktop, told, open, drag, win: open() };
+  return { pill, desktop, told, voiceOn, pauseVoice, open, drag, win: open() };
 }
 
 it("keeps nothing of the window the page describes but its contents", () => {
@@ -153,13 +165,95 @@ describe("VoicePill", () => {
   });
 });
 
+describe("no pill, no voice", () => {
+  const halfAnHour = 30 * 60_000;
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** Tangow was in front until the person hid it: the app itself may still be the active one. */
+  function hideTangow(refused = false) {
+    const opened = openPill(refused);
+    opened.desktop.behind = false;
+    opened.pill.update();
+    opened.desktop.hidden = true;
+    opened.pill.update();
+    return opened;
+  }
+
+  it("goes on with the pill while Tangow is hidden, and puts the pill away on the return", () => {
+    const { pill, desktop, win, pauseVoice, voiceOn } = hideTangow();
+    expect(win.isVisible()).toBe(true);
+    vi.advanceTimersByTime(halfAnHour);
+    expect(voiceOn.mock.calls).toEqual([[true]]);
+    desktop.hidden = false;
+    pill.update();
+    vi.advanceTimersByTime(halfAnHour);
+    expect(win.isVisible()).toBe(false);
+    expect(pill.window).toBe(win);
+    expect(pauseVoice).not.toHaveBeenCalled();
+  });
+
+  it("shows the pill again when macOS hid it along with the app", () => {
+    const { pill, win, pauseVoice } = hideTangow();
+    win.hide();
+    expect(win.isVisible()).toBe(true);
+    vi.advanceTimersByTime(halfAnHour);
+    expect(pill.window).toBe(win);
+    expect(pauseVoice).not.toHaveBeenCalled();
+  });
+
+  it("pauses when macOS does not put the pill on the screen", () => {
+    const { pill, win, pauseVoice, voiceOn } = hideTangow(true);
+    expect(win.isVisible()).toBe(true);
+    vi.advanceTimersByTime(2_000);
+    expect(pill.window).toBeNull();
+    expect(pauseVoice).toHaveBeenCalledOnce();
+    expect(voiceOn).toHaveBeenLastCalledWith(false);
+  });
+
+  it("pauses when the pill leaves the screen, not when it is only away for a moment", () => {
+    const { pill, win, pauseVoice } = hideTangow();
+    win.emit("hide");
+    vi.advanceTimersByTime(1_000);
+    win.emit("show");
+    vi.advanceTimersByTime(10_000);
+    expect(pauseVoice).not.toHaveBeenCalled();
+    win.emit("hide");
+    vi.advanceTimersByTime(2_000);
+    expect(pill.window).toBeNull();
+    expect(pauseVoice).toHaveBeenCalledOnce();
+  });
+
+  it("pauses at once when the pill is destroyed or there is none", () => {
+    const { pill, win, pauseVoice } = hideTangow();
+    win.destroy();
+    expect(pauseVoice).toHaveBeenCalledOnce();
+    pill.update();
+    expect(pauseVoice).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not let a hidden page keep a pill for ever, nor open another", () => {
+    const { pill, win, pauseVoice } = hideTangow();
+    vi.advanceTimersByTime(halfAnHour + 60_000);
+    expect(win.isDestroyed()).toBe(true);
+    expect(pauseVoice).toHaveBeenCalledOnce();
+    expect(pill.admits("about:blank", pill.nextName())).toBe(false);
+    expect(pauseVoice).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the voice alone when the pill goes while Tangow is only covered", () => {
+    const { win, pauseVoice } = openPill();
+    win.destroy();
+    expect(pauseVoice).not.toHaveBeenCalled();
+  });
+});
+
 describe("closePillWithPage", () => {
-  function pageOpened(visible = false) {
+  function pageOpened() {
     const webContents = new EventEmitter();
-    const owner = Object.assign(new EventEmitter(), { isVisible: () => visible, webContents });
     const close = vi.fn();
-    closePillWithPage(owner, close);
-    return { owner, webContents, close };
+    closePillWithPage({ webContents }, close);
+    return { webContents, close };
   }
 
   it.each(["did-navigate", "render-process-gone", "destroyed"])("closes it on %s", (event) => {
@@ -174,16 +268,5 @@ describe("closePillWithPage", () => {
     expect(close).not.toHaveBeenCalled();
     webContents.emit("did-fail-load", {}, -102, "", "", true);
     expect(close).toHaveBeenCalledOnce();
-  });
-
-  it("closes it when Tangow is hidden, as it is to change server, not when it is only covered", () => {
-    const hidden = pageOpened();
-    hidden.owner.emit("hide");
-    expect(hidden.close).toHaveBeenCalledOnce();
-    const covered = pageOpened(true);
-    covered.owner.emit("hide");
-    expect(covered.close).not.toHaveBeenCalled();
-    covered.owner.emit("minimize");
-    expect(covered.close).toHaveBeenCalledOnce();
   });
 });

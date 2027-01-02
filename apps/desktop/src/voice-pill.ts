@@ -6,6 +6,10 @@ import { QUICK_BAR_WINDOW_OPTIONS } from "./quick-bar.js";
 export const VOICE_PILL_MAX_WIDTH = 432;
 const MIN_WIDTH = 96;
 const HEIGHT = 56;
+/** How long macOS has to put the pill on the screen once Tangow is hidden. */
+const ON_SCREEN_MS = 2_000;
+/** A voice ends by itself after 30 minutes, so an honest page never reaches this. */
+const HIDDEN_MAX_MS = 31 * 60_000;
 
 /**
  * The quick bar's floating panel, except that it never takes the keyboard, even when pressed.
@@ -43,16 +47,23 @@ export interface VoicePillWindow {
   showInactive(): void;
   hide(): void;
   destroy(): void;
+  /** macOS emits `show` and `hide` when the window comes on the screen and leaves it. */
+  on(event: "show" | "hide" | "closed", listener: () => void): unknown;
 }
 
 export interface VoicePillDesktop {
-  /** Another app is in front, and Tangow's window is neither hidden nor minimized. */
   behindAnotherApp(): boolean;
+  /** Tangow's window is hidden, minimized or closed, not only covered by another app. */
+  windowHidden(): boolean;
   displays(): PillDisplay[];
   appDisplay(): PillDisplay;
   displayOf(bounds: Rectangle): PillDisplay;
   /** A hidden window's page still draws 60 frames a second, so the pill is drawn only while shown. */
   tellPage(shown: boolean): void;
+  /** The page opened the pill's window, as it does for each voice, or the window is gone. */
+  voiceOn(on: boolean): void;
+  /** Tangow is hidden without a pill on the screen. */
+  pauseVoice(): void;
 }
 
 export function voicePillBounds(workArea: Rectangle, width: number, spot?: Spot): Rectangle {
@@ -69,6 +80,9 @@ export function voicePillBounds(workArea: Rectangle, width: number, spot?: Spot)
 /**
  * The voice's pill over the other apps. The page opens its window while a voice is on, under a
  * name this process gives out for one use, and this process alone shows, places and sizes it.
+ *
+ * No pill, no voice: while Tangow is hidden, the voice goes on only as long as the pill is on
+ * the screen. A hidden page cannot open another, so none keeps its window for ever.
  */
 export class VoicePill<W extends VoicePillWindow> {
   #name: string | null = null;
@@ -78,6 +92,9 @@ export class VoicePill<W extends VoicePillWindow> {
   #droppedOn: number | null = null;
   /** Where this process last put the window, null while it does. */
   #placed: Rectangle | null = null;
+  #onScreen = false;
+  #offScreenTimer: NodeJS.Timeout | undefined;
+  #hiddenTimer: NodeJS.Timeout | undefined;
 
   constructor(private readonly desktop: VoicePillDesktop) {}
 
@@ -93,6 +110,10 @@ export class VoicePill<W extends VoicePillWindow> {
   /** Whether this is the one window the page may open. It takes the place of any other. */
   admits(url: string, frameName: string) {
     if (frameName !== this.#name || url !== "about:blank") return false;
+    if (this.desktop.windowHidden()) {
+      this.desktop.pauseVoice();
+      return false;
+    }
     this.close();
     return true;
   }
@@ -100,18 +121,37 @@ export class VoicePill<W extends VoicePillWindow> {
   adopt(win: W) {
     this.#window = win;
     this.#width = VOICE_PILL_MAX_WIDTH;
+    this.#onScreen = false;
+    const seen = (onScreen: boolean) => {
+      if (this.#window !== win) return;
+      this.#onScreen = onScreen;
+      this.update();
+    };
+    win.on("show", () => seen(true));
+    win.on("hide", () => seen(false));
+    win.on("closed", () => {
+      if (this.#window !== win) return;
+      this.#window = null;
+      this.desktop.voiceOn(false);
+      this.update();
+    });
+    this.desktop.voiceOn(true);
     this.update();
   }
 
+  /** To call whenever Tangow's window or the app in front changes, with or without a pill. */
   update() {
     const win = this.window;
-    const shown = this.desktop.behindAnotherApp();
-    if (win === null || win.isVisible() === shown) return;
-    if (shown) {
-      this.#place(win);
-      win.showInactive();
-    } else win.hide();
-    this.desktop.tellPage(shown);
+    const hidden = this.desktop.windowHidden();
+    const shown = hidden || this.desktop.behindAnotherApp();
+    if (win !== null && win.isVisible() !== shown) {
+      if (shown) {
+        this.#place(win);
+        win.showInactive();
+      } else win.hide();
+      this.desktop.tellPage(shown);
+    }
+    this.#pauseWithoutPill(hidden, win !== null);
   }
 
   /** The pill's own width, asked by the page. False without a pill. */
@@ -139,7 +179,19 @@ export class VoicePill<W extends VoicePillWindow> {
   close() {
     this.#name = null;
     this.window?.destroy();
-    this.#window = null;
+  }
+
+  #pauseWithoutPill(hidden: boolean, open: boolean) {
+    const close = () => this.close();
+    if (!hidden || !open || this.#onScreen) {
+      clearTimeout(this.#offScreenTimer);
+      this.#offScreenTimer = undefined;
+    } else this.#offScreenTimer ??= setTimeout(close, ON_SCREEN_MS);
+    if (!hidden || !open) {
+      clearTimeout(this.#hiddenTimer);
+      this.#hiddenTimer = undefined;
+    } else this.#hiddenTimer ??= setTimeout(close, HIDDEN_MAX_MS);
+    if (hidden && !open) this.desktop.pauseVoice();
   }
 
   #place(win: W) {
@@ -155,8 +207,6 @@ export class VoicePill<W extends VoicePillWindow> {
 
 /** The slice of Electron's `BrowserWindow` whose page opened the pill. */
 export interface VoicePillOwner {
-  on(event: "hide" | "minimize", listener: () => void): unknown;
-  isVisible(): boolean;
   webContents: {
     on(event: "did-navigate" | "render-process-gone" | "destroyed", listener: () => void): unknown;
     on(
@@ -174,11 +224,6 @@ export interface VoicePillOwner {
 
 /** The pill never outlives the page that draws it, whatever that page does. */
 export function closePillWithPage(owner: VoicePillOwner, close: () => void) {
-  // macOS also emits `hide` when another app fully covers the window, which is still visible then.
-  owner.on("hide", () => {
-    if (!owner.isVisible()) close();
-  });
-  owner.on("minimize", close);
   // Another document has replaced the page. A refused navigation or a download never gets there.
   owner.webContents.on("did-navigate", close);
   // So has an error page, as on a reload without a network: it emits no `did-navigate`.

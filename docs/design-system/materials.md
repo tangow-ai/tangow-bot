@@ -237,9 +237,9 @@ passing under it.
   buttons, 11 from the edges. Below a hairline 14 in, the messages since it
   opened pad 16 and 20 and scroll past `max-h-quick-bar-thread` under the scroll
   edge; a `tertiary` **Open in Tangow** sits at the bottom end.
-- Voice over other apps (macOS): while another app is in front, the same pill also floats in a
-  transparent window, 400 wide at most with 16 at each end for its shadow. Nothing there can be
-  blurred, so it takes the `list` fill and keeps the `control` edge. Its name and its bars drag it;
-  its head brings Tangow to the front.
+- Voice over other apps (macOS): while another app is in front or Tangow is hidden, the same pill
+  also floats in a transparent window, 400 wide at most with 16 at each end for its shadow. Nothing
+  there can be blurred, so it takes the `list` fill and keeps the `control` edge. Its name and its
+  bars drag it; its head brings Tangow to the front.
 - Desktop window: the system's opaque window; the glass blurs the app's own
   ambient light, never the desktop. A window the app draws takes radius 26.

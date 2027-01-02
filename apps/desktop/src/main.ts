@@ -52,7 +52,8 @@ import {
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
 import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
 import { closePillWithPage, VoicePill, voicePillWindowOptions } from "./voice-pill.js";
-import { tellPageWhenHidden, tellPageWhenMachineLeaves } from "./window-hidden.js";
+import { WarmWindow } from "./warm-window.js";
+import { tellPageWhenMachineLeaves } from "./window-hidden.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
 import {
   browserWindowOptions,
@@ -85,12 +86,14 @@ let openAppPromise: Promise<boolean> | null = null;
 /** Prior app window kept until setup is persisted (or the switch is abandoned). */
 let pendingPreviousWindow: BrowserWindow | null = null;
 let quitting = false;
-let warmWindowTimer: NodeJS.Timeout | undefined;
 // Number of short-lived hidden probe windows currently alive. On Windows/Linux,
 // destroying the last window fires "window-all-closed" -> app.quit(); a probe
 // that runs before the first real window exists must not count as "all closed".
 let liveProbeWindows = 0;
-const WARM_WINDOW_TTL_MS = warmWindowTtlMs(process.env.TANGOW_WARM_WINDOW_TTL_MS);
+const warmWindow = new WarmWindow(
+  warmWindowTtlMs(process.env.TANGOW_WARM_WINDOW_TTL_MS),
+  () => voicePill.window !== null,
+);
 
 const updaterEnvironment = {
   packaged: app.isPackaged,
@@ -339,20 +342,31 @@ function floatOverApps(win: BrowserWindow) {
   });
 }
 
+function livePage() {
+  if (mainWindow === null || mainWindow.isDestroyed()) return null;
+  return mainWindow.webContents.isDestroyed() ? null : mainWindow.webContents;
+}
+
 const voicePill = new VoicePill<BrowserWindow>({
-  behindAnotherApp: () =>
-    !app.isActive() &&
-    mainWindow !== null &&
-    !mainWindow.isDestroyed() &&
-    mainWindow.isVisible() &&
-    !mainWindow.isMinimized(),
+  behindAnotherApp: () => process.platform === "darwin" && !app.isActive(),
+  windowHidden: () =>
+    mainWindow === null ||
+    mainWindow.isDestroyed() ||
+    !mainWindow.isVisible() ||
+    mainWindow.isMinimized(),
   displays: () => screen.getAllDisplays(),
   appDisplay: () =>
     mainWindow !== null && !mainWindow.isDestroyed()
       ? screen.getDisplayMatching(mainWindow.getBounds())
       : screen.getPrimaryDisplay(),
   displayOf: (bounds) => screen.getDisplayMatching(bounds),
-  tellPage: (shown) => mainWindow?.webContents.send("desktop.voicePill.shown", shown),
+  tellPage: (shown) => livePage()?.send("desktop.voicePill.shown", shown),
+  voiceOn: (on) => {
+    // Chromium slows a hidden page down, and the voice with it. Only then, for the battery.
+    livePage()?.setBackgroundThrottling(!on);
+    if (!on) warmWindow.released();
+  },
+  pauseVoice: () => livePage()?.send("desktop.window.hidden"),
 });
 
 /** The window the app's page opens for its voice's pill. It stays on the blank page it opens on. */
@@ -426,16 +440,18 @@ function createWindow(url: string, partition: string | null) {
     ) {
       event.preventDefault();
       win.hide();
-      clearTimeout(warmWindowTimer);
-      warmWindowTimer = setTimeout(() => {
+      warmWindow.closed(() => {
         if (mainWindow === win && !win.isDestroyed() && !win.isVisible()) win.destroy();
-      }, WARM_WINDOW_TTL_MS);
+      });
     }
   });
-  tellPageWhenHidden(win);
+  win.on("hide", () => voicePill.update());
+  win.on("minimize", () => voicePill.update());
+  win.on("show", () => voicePill.update());
+  win.on("restore", () => voicePill.update());
   closePillWithPage(win, () => voicePill.close());
   win.once("closed", () => {
-    clearTimeout(warmWindowTimer);
+    warmWindow.reopened();
     if (mainWindow === win) mainWindow = null;
   });
   markOnce("rk:main:window-created");
@@ -756,6 +772,8 @@ function showSetupWindow(error: string | null = null) {
   } else {
     win = createSetupWindow();
   }
+  // The pill would otherwise float in the place of the hidden app, and its voice go on.
+  voicePill.close();
   if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.hide();
   win.show();
   win.focus();
@@ -766,7 +784,7 @@ function restoreAppWindowAfterSetup() {
   if (quitting) return;
   if (setupWindow !== null && !setupWindow.isDestroyed()) return;
   if (mainWindow === null || mainWindow.isDestroyed() || currentTargetUrl === null) return;
-  clearTimeout(warmWindowTimer);
+  warmWindow.reopened();
   mainWindow.show();
   mainWindow.focus();
 }
@@ -951,7 +969,7 @@ function abandonPendingAppSwitch(
     // If setup was already closed (e.g. during a slow write), make the restored
     // session visible — otherwise macOS can be left with no shown window.
     if (setupWindow === null || setupWindow.isDestroyed()) {
-      clearTimeout(warmWindowTimer);
+      warmWindow.reopened();
       previous.show();
       previous.focus();
     }
@@ -1042,7 +1060,7 @@ function bringToFront(): boolean {
     return false;
   }
   if (mainWindow !== null && !mainWindow.isDestroyed()) {
-    clearTimeout(warmWindowTimer);
+    warmWindow.reopened();
     mainWindow.show();
     mainWindow.focus();
     return true;
@@ -1469,5 +1487,5 @@ app.on("window-all-closed", () => {
 app.on("before-quit", () => {
   quitting = true;
   voicePill.close();
-  clearTimeout(warmWindowTimer);
+  warmWindow.reopened();
 });
