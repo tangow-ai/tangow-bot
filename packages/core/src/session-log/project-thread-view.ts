@@ -472,6 +472,11 @@ export function botWordsOf(event: ProductEvent): BotWords[] {
   );
 }
 
+/** Whether a bot, or the voice speaking for it, wrote to the person: an open conversation reads it. */
+export function bringsBotReply(event: ProductEvent): boolean {
+  return appendedEntries(event).some((entry) => BOT_WORDS.has(entry.type));
+}
+
 export function blocksOfBotWords(entry: BotWords): readonly MessageBlock[] {
   return entry.type === "assistant.text" || entry.type === "bot.text" ? entry.payload.blocks : [];
 }
