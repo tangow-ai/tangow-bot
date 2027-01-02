@@ -39,6 +39,7 @@ import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { SectionIcon } from "../../../components/section-icon";
 import { ViewerHeaderIcon } from "../../../components/viewer-header";
+import { VoiceRoom } from "../../../components/voice-layer";
 import { WidgetArtifactViewer } from "../../../components/widget-card";
 import { requestHomeWidget } from "../../../lib/api";
 import { mobileTokens } from "../../../lib/appearance";
@@ -392,7 +393,12 @@ export default function LibraryTab() {
         extraData={rows}
         viewabilityConfig={VIEWABLE}
         onViewableItemsChanged={onViewableRows}
-        ListHeaderComponent={<View style={{ paddingTop: top }}>{header}</View>}
+        ListHeaderComponent={
+          <View style={{ paddingTop: top }}>
+            {header}
+            <VoiceRoom />
+          </View>
+        }
         windowSize={5}
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
         refreshControl={

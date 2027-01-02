@@ -10,6 +10,7 @@ import {
 import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { NativeSymbol } from "../../../components/native-symbol";
+import { VoiceRoom } from "../../../components/voice-layer";
 import { YourTurnFeed } from "../../../components/your-turn-feed";
 import { mobileTokens } from "../../../lib/appearance";
 import { useI18n } from "../../../lib/i18n";
@@ -60,6 +61,7 @@ export default function YourTurn() {
             <Text accessibilityRole="header" style={[styles.largeTitle, { paddingBottom: 16 }]}>
               {t("Your turn")}
             </Text>
+            <VoiceRoom />
             <ServerUnreachableLine gapBelow={20} />
           </>
         }

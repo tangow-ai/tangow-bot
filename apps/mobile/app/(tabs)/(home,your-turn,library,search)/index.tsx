@@ -37,7 +37,7 @@ import { useHomeList } from "../../../components/home/use-home-list";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { UserAvatar } from "../../../components/user-avatar";
-import { YieldsToVoice } from "../../../components/voice-layer";
+import { VoiceRoom, YieldsToVoice } from "../../../components/voice-layer";
 import { spaceFoldKey } from "../../../lib/all-spaces";
 import type { MobileBot } from "../../../lib/api";
 import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../../../lib/api";
@@ -488,6 +488,7 @@ export default function Home() {
   return (
     <View style={styles.screen}>
       <AmbientBackground />
+      <VoiceRoom />
       <Animated.FlatList
         ref={pager}
         data={ring}

@@ -297,7 +297,7 @@ import type {
 import { useThreadComposer } from "../../../lib/use-thread-composer";
 import { useVoicePlace } from "../../../lib/use-voice-place";
 import { speakText } from "../../../lib/voice";
-import { AVATAR, NAME_GAP, TITLE } from "../../../lib/voice-pill-shape";
+import { AVATAR, DETACHED_DROP, NAME_GAP, TITLE } from "../../../lib/voice-pill-shape";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
 type ReplyTarget = { message: MobileMessage; messageId: EntryId; artifactId?: string };
@@ -537,6 +537,12 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     editWidget?: string;
   }>();
   const inGroup = Boolean(groupId);
+  const voiceId = usePhoneVoice()?.bot.id;
+  const holdsVoice = !inGroup && voiceId !== undefined && voiceId === botId;
+  // Another bot's voice floats on the row below the bar: the oldest messages stop under it.
+  const underVoice = voiceId !== undefined && !holdsVoice;
+  const topRoom = underBar + 8 + (underVoice ? DETACHED_DROP : 0);
+  const pillEnd = underBar + DETACHED_DROP;
   const scroll = useRef<FlatList<ThreadRow>>(null);
   const pinnedScroll = useRef<ScrollView>(null);
   // Opening on a message: its row, the page's viewport and its content, measured as they lay out.
@@ -1011,8 +1017,6 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             count: taskCount,
           });
 
-  const voiceId = usePhoneVoice()?.bot.id;
-  const holdsVoice = !inGroup && voiceId !== undefined && voiceId === botId;
   useVoicePlace(holdsVoice);
 
   useLayoutEffect(() => {
@@ -2256,7 +2260,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   // Scrolls to the held row once `pinnedJumpOffset` has all it needs.
   function scrollToPinnedTarget() {
     if (!pinnedJump.current.rowId) return;
-    const y = pinnedJumpOffset(pinnedJump.current, composerHeightRef.current, underBar + 8);
+    const y = pinnedJumpOffset(pinnedJump.current, composerHeightRef.current, topRoom);
     if (y === null) return;
     // Only the first move animates; later ones keep the row still while what is above it grows.
     const animated = Boolean(jumpScrollTarget.current) && !reducedMotion;
@@ -2944,7 +2948,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               trailing={
                 dictation.dictating ? undefined : (
                   <>
-                    {dictation.available ? (
+                    {dictation.available && voiceId === undefined ? (
                       <ComposerButton
                         label={t("Dictate")}
                         haptic="none"
@@ -3131,7 +3135,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               style={[{ flex: 1 }, BLEED_STYLE]}
               contentContainerStyle={{
                 paddingHorizontal: THREAD_GUTTER,
-                paddingTop: underBar + 8,
+                paddingTop: topRoom,
                 paddingBottom: composerHeight,
               }}
               scrollIndicatorInsets={{ top: underBar, bottom: composerHeight }}
@@ -3176,7 +3180,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 contentContainerStyle={{
                   paddingHorizontal: THREAD_GUTTER,
                   paddingTop: composerHeight,
-                  paddingBottom: underBar + 8,
+                  paddingBottom: topRoom,
                 }}
                 maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
                 scrollEventThrottle={16}
@@ -3493,7 +3497,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
           />
         ) : null}
       </AnimatedKeyboardAvoidingView>
-      {barTransparent ? <ThreadScrollEdge height={headerHeight + 40} /> : null}
+      {underVoice ? (
+        <ThreadScrollEdge height={pillEnd + 32} solid={pillEnd} />
+      ) : barTransparent ? (
+        <ThreadScrollEdge height={headerHeight + 40} />
+      ) : null}
     </ThreadProviders>
   );
 }

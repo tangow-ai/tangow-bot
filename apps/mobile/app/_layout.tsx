@@ -17,7 +17,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ReanimatedScreenProvider } from "react-native-screens/reanimated";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
 import { CrashScreen } from "../components/crash-screen";
-import { VoiceLayer } from "../components/voice-layer";
+import { BelowVoice, VoiceLayer } from "../components/voice-layer";
 import {
   currentApiBase,
   loadApiBase,
@@ -147,7 +147,12 @@ function Layout() {
         {ready ? (
           <ThemeProvider value={navigationTheme}>
             <StatusBar style={resolved === "light" ? "dark" : "light"} />
-            <Stack screenOptions={stackScreenOptions(navigationTheme)}>
+            <Stack
+              screenOptions={stackScreenOptions(navigationTheme)}
+              screenLayout={({ options, children }) => (
+                <BelowVoice options={options}>{children}</BelowVoice>
+              )}
+            >
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Tangow" }} />
               <Stack.Screen name="sign-in" options={{ headerShown: false }} />
               <Stack.Screen

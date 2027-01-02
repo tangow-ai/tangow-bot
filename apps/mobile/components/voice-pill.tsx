@@ -23,6 +23,7 @@ import { nativeTextStyle } from "../lib/typography";
 import { pillFillAt } from "../lib/voice-light";
 import {
   AVATAR,
+  DETACHED_DROP,
   END,
   GAP,
   HEADER_NAME,
@@ -57,8 +58,6 @@ const HEADER_SIDE = 77;
 const CROSS_ROOM = GAP + sizes.quickReply + END;
 /** Longer than any name gets. */
 const MASK = 320;
-/** From the header's row to the one below it, where the pill is once its conversation has left. */
-const DETACHED_DROP = 68;
 /** The share of the page's way out over which the pill goes down. */
 export const DROP_SPAN = 0.62;
 

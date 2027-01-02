@@ -10,6 +10,7 @@ import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { LoadFailureLine } from "../../../components/load-failure";
 import { NativeSymbol } from "../../../components/native-symbol";
+import { VoiceRoom } from "../../../components/voice-layer";
 import { mobileTokens, resolveMobileAppearance } from "../../../lib/appearance";
 import { failureText } from "../../../lib/failure-text";
 import { useI18n } from "../../../lib/i18n";
@@ -87,6 +88,8 @@ export default function SearchTab() {
         <Text accessibilityRole="header" style={styles.largeTitle}>
           {t("Search")}
         </Text>
+        {/* The field sits closer to the title than a list does. */}
+        <VoiceRoom height={70} />
         <View style={styles.searchField}>
           <NativeSymbol
             ios="magnifyingglass"

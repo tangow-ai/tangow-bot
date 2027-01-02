@@ -6,6 +6,8 @@ export const NAME_GAP = 10;
 export const GAP = 12;
 export const START = 5;
 export const END = 6;
+/** From the header's row to the one below it, where the pill is once its conversation has left. */
+export const DETACHED_DROP = 68;
 /** The bars, the microphone and the gap between them. */
 const TALK = 71;
 /** The widest the header's own title gets. */
