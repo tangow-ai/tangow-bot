@@ -9,7 +9,7 @@ type AppStateLike = {
 };
 
 /**
- * Reloads the inbox now, then every `intervalMs` while the app is in front, and
+ * Reloads the inbox now, then every `intervalMs` until the app is in the background, and
  * at once when it comes back from the background, so a card that arrived meanwhile
  * shows without waiting for the next tick. Returns the stop function.
  */
@@ -23,7 +23,7 @@ export function startInboxPoll(
   const tick = async () => {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
-    if (appState.currentState === "active") await load();
+    if (appState.currentState !== "background") await load();
     if (!stopped && timer === undefined) timer = setTimeout(() => void tick(), intervalMs);
   };
   const subscription = appState.addEventListener("change", (state) => {

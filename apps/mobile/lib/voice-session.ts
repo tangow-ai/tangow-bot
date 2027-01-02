@@ -27,19 +27,33 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
   let closed = false;
   let attempt = 0;
   let latestRead = 0;
+  let secretUnknown = false;
 
   function publish(change: Partial<VoiceView> = {}) {
     if (closed) return;
     const microphone = held ? "held" : muted ? "muted" : "open";
     view = { ...view, ...change, microphone };
-    connection?.setMicrophone(microphone === "open");
+    connection?.setMicrophone(microphone === "open" && !secretUnknown);
     setPhoneVoice({ bot, view, resume, toggleMicrophone, end, showThread });
   }
 
   function showThread(secret: boolean | undefined) {
     threadVisible = secret !== undefined;
-    latestRead++;
-    if (secret !== undefined && held !== secret) {
+    if (secret === undefined) return void readSecret();
+    if (held !== secret) {
+      held = secret;
+      publish();
+    }
+  }
+
+  async function readSecret() {
+    const id = ++latestRead;
+    const navigation = await rpc<MobileSpaceNavigation>("spaces/list").catch(() => null);
+    if (!navigation || closed || latestRead !== id) return;
+    if (!botOf(navigation.spaces, bot.id)) return end();
+    const secret = rosterWaitsOnSecret(navigation.spaces, bot.id);
+    if (secretUnknown || (!threadVisible && secret !== held)) {
+      secretUnknown = false;
       held = secret;
       publish();
     }
@@ -92,26 +106,15 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
   }
 
   function resume() {
-    if (!closed && view.phase === "paused" && AppState.currentState === "active") open(true);
+    if (!closed && view.phase === "paused" && AppState.currentState !== "background") open(true);
   }
 
   const background = AppState.addEventListener("change", (state) => {
-    if (state === "background" && view.phase !== "paused") pause();
+    if (state !== "background") return;
+    latestRead++;
+    secretUnknown = true;
+    if (view.phase !== "paused") pause();
   });
-  const stopPolling = startInboxPoll(
-    async () => {
-      const id = ++latestRead;
-      const navigation = await rpc<MobileSpaceNavigation>("spaces/list").catch(() => null);
-      if (!navigation || closed || latestRead !== id) return;
-      if (!botOf(navigation.spaces, bot.id)) return end();
-      const secret = rosterWaitsOnSecret(navigation.spaces, bot.id);
-      if (!threadVisible && secret !== held) {
-        held = secret;
-        publish();
-      }
-    },
-    AppState,
-    3_000,
-  );
+  const stopPolling = startInboxPoll(readSecret, AppState, 3_000);
   open(false);
 }

@@ -7,9 +7,8 @@ import {
   startLiveVoiceDeadline,
 } from "@tangow/core";
 import { requireNativeModule } from "expo";
-import { AppState } from "react-native";
 import type { MediaStream } from "react-native-webrtc";
-import { mediaDevices, permissions, RTCPeerConnection } from "react-native-webrtc";
+import { mediaDevices, RTCPeerConnection } from "react-native-webrtc";
 import { captureApiRequestContext, rpc, streamLiveVoice } from "./api";
 
 const audio = requireNativeModule<{
@@ -94,9 +93,6 @@ export function connectVoice(
     const status = await rpc<VoiceStatus>("voice/status", {}, options);
     if (signal.aborted) return;
     if (!status.live) return lost();
-    const prompting = (await permissions.query({ name: "microphone" })) === "prompt";
-    if (signal.aborted) return;
-    const foreground = prompting && afterPermissionPrompt(signal);
     let stream: MediaStream;
     try {
       stream = await mediaDevices.getUserMedia({ audio: true });
@@ -110,8 +106,6 @@ export function connectVoice(
     if (signal.aborted) return stream.release();
     microphone = stream;
     setMicrophone(enabled);
-    if (foreground) await foreground;
-    if (signal.aborted) return;
     audioId = audio.start();
     deadline = startLiveVoiceDeadline((cause) => end(cause === "limit" ? "limit" : "lost"));
     const config = { iceServers: [], continualGatheringPolicy: "gather_continually" };
@@ -160,20 +154,6 @@ export function connectVoice(
   return { setMicrophone, close };
 }
 
-function afterPermissionPrompt(signal: AbortSignal) {
-  return new Promise<void>((resolve) => {
-    const finish = () => {
-      change.remove();
-      signal.removeEventListener("abort", finish);
-      resolve();
-    };
-    const change = AppState.addEventListener("change", (state) => {
-      if (state === "active") finish();
-    });
-    signal.addEventListener("abort", finish);
-  });
-}
-
 function relayVoice(
   peer: RTCPeerConnection,
   upload: (id: string, messages: string[]) => Promise<unknown>,
@@ -194,15 +174,12 @@ function relayVoice(
   return relay;
 }
 
+/** Gathering never completes while the phone keeps looking for networks: the first addresses are enough. */
 function gather(peer: RTCPeerConnection) {
   return new Promise<void>((resolve) => {
-    if (peer.iceGatheringState === "complete") return resolve();
-    const timeout = setTimeout(resolve, 1_000);
-    peer.addEventListener("icegatheringstatechange", () => {
-      if (peer.iceGatheringState === "complete") {
-        clearTimeout(timeout);
-        resolve();
-      }
+    setTimeout(resolve, 1_000);
+    peer.addEventListener("icecandidate", ({ candidate }) => {
+      if (candidate) setTimeout(resolve, 50);
     });
   });
 }
