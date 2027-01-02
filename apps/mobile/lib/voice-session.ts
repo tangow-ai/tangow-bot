@@ -39,7 +39,8 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
 
   function showThread(secret: boolean | undefined) {
     threadVisible = secret !== undefined;
-    if (secret === undefined) return void readSecret();
+    if (secret === undefined || secretUnknown) void readSecret();
+    if (secret === undefined) return;
     if (held !== secret) {
       held = secret;
       publish();
@@ -47,13 +48,14 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
   }
 
   async function readSecret() {
+    if (AppState.currentState === "background") return;
     const id = ++latestRead;
     const navigation = await rpc<MobileSpaceNavigation>("spaces/list").catch(() => null);
     if (!navigation || closed || latestRead !== id) return;
     if (!botOf(navigation.spaces, bot.id)) return end();
     const secret = rosterWaitsOnSecret(navigation.spaces, bot.id);
     if (secretUnknown || (!threadVisible && secret !== held)) {
-      secretUnknown = false;
+      secretUnknown = threadVisible && secret;
       held = secret;
       publish();
     }

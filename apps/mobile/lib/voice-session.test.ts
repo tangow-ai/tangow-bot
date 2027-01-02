@@ -116,6 +116,10 @@ it("keeps the microphone closed after the background until the server says no se
   await vi.dynamicImportSettled();
   expect(phone.microphone).toBe(false);
   expect(getPhoneVoice()?.view?.microphone).toBe("held");
+
+  phone.asksSecret = false;
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(phone.microphone).toBe(true);
 });
 
 it("opens one voice for two quick taps, and none once it ended while opening", async () => {
