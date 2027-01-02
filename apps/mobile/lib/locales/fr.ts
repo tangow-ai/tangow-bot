@@ -100,6 +100,9 @@ export const FR_MESSAGES: Record<string, string> = {
   Voice: "Voix",
   "End voice": "Terminer la voix",
   "Voice on": "Voix activée",
+  "Voice paused": "Voix en pause",
+  "Voice ended": "Voix terminée",
+  "Choose a service to talk to {botName}": "Choisissez un service pour parler à {botName}",
   "Voice stopped after 2 minutes without speech.":
     "La voix s'est arrêtée après 2 minutes sans parole.",
   "Voice stopped after 30 minutes.": "La voix s'est arrêtée après 30 minutes.",

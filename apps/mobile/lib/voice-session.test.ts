@@ -25,10 +25,6 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("react-native-reanimated", () => ({ makeMutable: () => ({ set: () => undefined }) }));
 vi.mock("./voice", () => ({ stopReading: () => undefined }));
-vi.mock("./voice-live", async (original) => ({
-  ...(await original<typeof import("./voice-live")>()),
-  VOICE_MODE_ON_PHONE: true,
-}));
 vi.mock("./voice-connection", () => ({
   connectVoice: (
     _botId: string,
@@ -123,6 +119,22 @@ it("keeps the microphone closed after the background until the server says no se
   await vi.advanceTimersByTimeAsync(0);
   getPhoneVoice()?.resume();
   await vi.dynamicImportSettled();
+  expect(phone.microphone).toBe(false);
+  expect(getPhoneVoice()?.view?.microphone).toBe("held");
+
+  phone.asksSecret = false;
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(phone.microphone).toBe(true);
+});
+
+it("opens with the microphone closed until the server says no secret is asked", async () => {
+  resetPhoneVoice();
+  phone.asksSecret = true;
+  // The conversation still shows what it knew before the background.
+  startPhoneVoice({ id: "bot", name: "Bot", spaceId: "home" }, false);
+  getPhoneVoice()?.showThread(false);
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(3_000);
   expect(phone.microphone).toBe(false);
   expect(getPhoneVoice()?.view?.microphone).toBe("held");
 

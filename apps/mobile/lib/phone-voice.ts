@@ -25,6 +25,9 @@ export type PhoneVoice = {
   end: () => void;
 };
 
+/** Opens the menu of the title the pill covers, while its conversation is on screen. */
+export const coveredTitle: { openMenu?: () => void } = {};
+
 /** Where the pill is: 0 in the header of its conversation, 1 on the row below it. */
 export const voicePlace = makeMutable(0);
 

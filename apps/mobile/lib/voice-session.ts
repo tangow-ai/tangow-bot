@@ -15,7 +15,6 @@ import {
   getVoiceLine,
   setPhoneVoice,
   setVoiceLine,
-  VOICE_MODE_ON_PHONE,
   voiceFailureOf,
 } from "./voice-live";
 
@@ -28,7 +27,7 @@ async function readService(id: string): Promise<VoiceService | null> {
 }
 
 export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
-  if (!VOICE_MODE_ON_PHONE || Platform.OS !== "ios" || getPhoneVoice()) return;
+  if (Platform.OS !== "ios" || getPhoneVoice()) return;
   if (!bot.spaceId) return;
   const spaceId = bot.spaceId;
   stopReading();
@@ -44,7 +43,8 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
   let closed = false;
   let attempt = 0;
   let latestRead = 0;
-  let secretUnknown = false;
+  // The conversation can still show what it knew before the background.
+  let secretUnknown = true;
   let service: VoiceService | null = null;
   let serviceRead: Promise<VoiceService | null> = Promise.resolve(null);
 

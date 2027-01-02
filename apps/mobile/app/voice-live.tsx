@@ -1,6 +1,6 @@
 import type { LiveVoiceService } from "@tangow/core";
 import { liveVoiceChoice, liveVoiceServices } from "@tangow/core";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
 import { Group, LoadFailed, LoadingRows, QuietLine, Row } from "../components/bot-page/kit";
 import { NativeSymbol } from "../components/native-symbol";
@@ -8,13 +8,20 @@ import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
 import { voiceServiceHref } from "../lib/voice-line";
+import { returnToVoice } from "../lib/voice-request";
 
 /** The service that runs voice mode, in every space; a tap on a connected one chooses it. */
 export default function VoiceModeScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const tokens = useMobileTokens();
+  /** The bot to talk to, when its conversation led here. */
+  const { name: botName } = useLocalSearchParams<{ name?: string }>();
   const { setup, error, saving, choose, retry } = useLiveVoiceSetup();
+
+  async function pick(provider: string) {
+    if (await choose(provider)) await returnToVoice();
+  }
 
   function row(service: LiveVoiceService) {
     const connected = service.connection === "connected";
@@ -38,7 +45,7 @@ export default function VoiceModeScreen() {
         checked={connected ? service.chosen : undefined}
         chevron={!connected}
         disabled={saving}
-        onPress={connected ? () => void choose(service.id) : connect}
+        onPress={connected ? () => void pick(service.id) : connect}
         control={
           connected ? (
             <Pressable
@@ -70,7 +77,11 @@ export default function VoiceModeScreen() {
     >
       {setup && error ? <QuietLine>{error}</QuietLine> : null}
       {setup ? (
-        <Group>{liveVoiceServices(setup.catalog, setup.status).map(row)}</Group>
+        <Group
+          label={botName ? t("Choose a service to talk to {botName}", { botName }) : undefined}
+        >
+          {liveVoiceServices(setup.catalog, setup.status).map(row)}
+        </Group>
       ) : error ? (
         <LoadFailed onRetry={() => void retry()} />
       ) : (

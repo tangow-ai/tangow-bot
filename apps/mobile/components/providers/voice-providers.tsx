@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { rpc } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { native, useThemedStyles } from "../../lib/native";
+import { returnToVoice } from "../../lib/voice-request";
 import { createProvidersStyles } from "./styles";
 
 type VoiceCatalogEntry = { id: string; name: string; transcribe: boolean; synthesize?: boolean };
@@ -62,6 +63,7 @@ export function VoiceProviders({
       setApiKey("");
       await load();
       setNotice(t("Connected {name}.", { name: selected.name }));
+      void returnToVoice();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not connect"));
     } finally {
