@@ -15,7 +15,6 @@ export type LiveServiceRow = {
   connect: { provider: string } | { voice: string };
 };
 
-/** The services that can run voice mode, as the server lists them. */
 export function liveServiceRows(
   catalog: VoiceCatalogEntry[],
   status: VoiceStatus,
@@ -36,7 +35,6 @@ export function liveServiceRows(
   });
 }
 
-/** What the "Voice mode" row says about the chosen service. */
 export function liveServiceSummary(catalog: VoiceCatalogEntry[], status: VoiceStatus) {
   const name = catalog.find((entry) => entry.id === status.liveProvider)?.live?.name;
   const reconnect = status.liveConnections?.[status.liveProvider ?? ""] === "reconnect";

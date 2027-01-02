@@ -195,7 +195,6 @@ export default function VoiceSettings() {
   );
 }
 
-/** Leads to the voice mode service, above the space's dictation and read aloud choice. */
 function VoiceModeRow() {
   const styles = useThemedStyles(createVoiceStyles);
   const { t } = useI18n();
