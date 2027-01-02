@@ -7,41 +7,40 @@ export type VoiceWords = {
   text: string;
   /** The thread holds the same thing in the bot's own words, or will. */
   repeats: boolean;
-  /** The thread's last voice reply as they began: null without one, absent while out of reach. */
-  before?: string | null;
+  /** The `seq` the thread ended at as they began, absent while it was out of reach. */
+  after?: number;
 };
 
 export const VOICE_WORDS_ID = "voice-words" as EntryId;
 
-type VoiceReply = { id: string; text: string };
+type VoiceReply = { seq: number; text: string };
 
 export function lastVoiceReply(entries: readonly ThreadEntry[]): VoiceReply | null {
   const reply = entries.findLast(
     (entry) => entry.type === "bot.text" && entry.payload.voice === true,
   );
   return reply?.type === "bot.text"
-    ? { id: reply.id, text: speechFromBlocks(reply.payload.blocks) }
+    ? { seq: reply.seq, text: speechFromBlocks(reply.payload.blocks) }
     : null;
 }
 
-/** `reply` is the thread's last voice reply now, undefined while the thread is out of reach. */
+/** `end` is the `seq` the thread ends at now, undefined while it is out of reach. */
 export function followVoiceWords(
   words: VoiceWords | null,
   said: Pick<VoiceWords, "text" | "repeats">,
-  reply: VoiceReply | null | undefined,
+  end: number | undefined,
 ): VoiceWords | null {
   if (!said.text) return null;
   if (words && said.text.startsWith(words.text)) return { ...words, ...said };
-  return { ...said, before: reply === undefined ? undefined : (reply?.id ?? null) };
+  return { ...said, after: end };
 }
 
 /** What the conversation shows of them: nothing once it holds the same thing. */
 export function unwrittenWords(words: VoiceWords | null, reply: VoiceReply | null) {
   if (!words || words.repeats) return undefined;
   const saved =
-    words.before === undefined
-      ? reply?.text.startsWith(words.text)
-      : (reply?.id ?? null) !== words.before;
+    reply &&
+    (words.after === undefined ? reply.text.startsWith(words.text) : reply.seq > words.after);
   return saved ? undefined : words.text;
 }
 

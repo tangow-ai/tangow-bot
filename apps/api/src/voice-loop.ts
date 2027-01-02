@@ -198,6 +198,8 @@ export function voiceLoop(
     /** `about` is the card announced when the sentence ended. */
     const held = new Map<string, { text: string; carries: boolean; about?: string }>();
     let dropped: string | undefined;
+    /** The voice's reply while `held` waits to be saved with it. */
+    let replying: string | undefined;
     let spoken: Spoken | undefined;
     let nextMark: Mark = "alone";
     let shown = { text: "", repeats: false };
@@ -206,7 +208,7 @@ export function voiceLoop(
       "abort",
       () => {
         clearTimeout(showing);
-        void writeHeld();
+        void writeHeld(replying);
       },
       { once: true },
     );
@@ -539,7 +541,11 @@ export function voiceLoop(
           if (unsaid) unsaid--;
           else if (card) card.said = true;
           if (spoken) spoken.over = true;
-          await writeHeld(event.text);
+          // Words that reach the app after the reply they were saved as would show beside it.
+          replying = event.text;
+          if (held.size) await showNow();
+          await writeHeld(replying);
+          replying = undefined;
           // Nothing was written if a card waits for a secret by now.
           show();
         } else {

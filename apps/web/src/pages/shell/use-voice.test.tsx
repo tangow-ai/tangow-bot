@@ -932,6 +932,17 @@ describe("voice mode", () => {
       expect(voice.live).toMatchObject({ writes: "Yes,", speaking: false, thinking: false });
     });
 
+    it("keeps writing when an older page brings a voice reply of its own", async () => {
+      const recent = read([entry(5, "user.message", { blocks: [], source: "app" })]);
+      await show({ thread: recent });
+      const { opened } = await start();
+      await act(async () => opened.onReady());
+      await act(async () => voice.live?.toggleSilent());
+      await act(async () => opened.onSaying("Yes,", false));
+      await show({ thread: { ...recent, entries: [said(0, "Hello."), ...recent.entries] } });
+      expect(voice.live?.writes).toBe("Yes,");
+    });
+
     it.each([
       [
         "the saved reply is in the thread",
