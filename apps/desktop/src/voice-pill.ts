@@ -5,7 +5,9 @@ import { QUICK_BAR_WINDOW_OPTIONS } from "./quick-bar.js";
 /** The widest pill, and 16 px on each side for its shadow. */
 export const VOICE_PILL_MAX_WIDTH = 472;
 const MIN_WIDTH = 96;
-const HEIGHT = 56;
+const MIN_HEIGHT = 56;
+/** The tallest card of a silent bot, and the same room around it as the pill. */
+export const VOICE_PILL_MAX_HEIGHT = 232;
 /** How long macOS has to put the pill on the screen once Tangow is hidden. */
 const ON_SCREEN_MS = 2_000;
 /** A voice ends by itself after 30 minutes, so an honest page never reaches this. */
@@ -20,7 +22,7 @@ const WINDOW_OPTIONS = {
   focusable: false,
   acceptFirstMouse: true,
   width: VOICE_PILL_MAX_WIDTH,
-  height: HEIGHT,
+  height: MIN_HEIGHT,
   webPreferences: { preload: "", nodeIntegration: false, contextIsolation: true, sandbox: true },
 };
 
@@ -37,6 +39,12 @@ type PillDisplay = Pick<Display, "id" | "workArea">;
 
 /** From the work area's corner to the middle of the pill's top edge. */
 type Spot = { x: number; y: number };
+
+type PillSize = Pick<Rectangle, "width" | "height">;
+
+const PILL_SIZE: PillSize = { width: VOICE_PILL_MAX_WIDTH, height: MIN_HEIGHT };
+const within = (least: number, asked: number, most: number) =>
+  Math.max(least, Math.min(Math.ceil(asked), most));
 
 /** The slice of Electron's `BrowserWindow` the pill drives. */
 export interface VoicePillWindow {
@@ -73,14 +81,18 @@ export interface VoicePillDesktop {
   pauseVoice(): void;
 }
 
-export function voicePillBounds(workArea: Rectangle, width: number, spot?: Spot): Rectangle {
+export function voicePillBounds(
+  workArea: Rectangle,
+  { width, height }: PillSize,
+  spot?: Spot,
+): Rectangle {
   const { x, y } = spot ?? { x: workArea.width / 2, y: 0 };
   const inside = (at: number, room: number) => Math.round(Math.max(0, Math.min(at, room)));
   return {
     x: workArea.x + inside(x - width / 2, workArea.width - width),
-    y: workArea.y + inside(y, workArea.height - HEIGHT),
+    y: workArea.y + inside(y, workArea.height - height),
     width,
-    height: HEIGHT,
+    height,
   };
 }
 
@@ -94,7 +106,7 @@ export function voicePillBounds(workArea: Rectangle, width: number, spot?: Spot)
 export class VoicePill<W extends VoicePillWindow> {
   #name: string | null = null;
   #window: W | null = null;
-  #width = VOICE_PILL_MAX_WIDTH;
+  #size = PILL_SIZE;
   #spots = new Map<number, Spot>();
   #droppedOn: number | null = null;
   /** Where this process last put the window, null while it does. */
@@ -127,7 +139,7 @@ export class VoicePill<W extends VoicePillWindow> {
 
   adopt(win: W) {
     this.#window = win;
-    this.#width = VOICE_PILL_MAX_WIDTH;
+    this.#size = PILL_SIZE;
     this.#onScreen = false;
     const seen = (onScreen: boolean) => {
       if (this.#window !== win) return;
@@ -161,11 +173,14 @@ export class VoicePill<W extends VoicePillWindow> {
     this.#pauseWithoutPill(hidden, win !== null);
   }
 
-  /** The pill's own width, asked by the page. False without a pill. */
-  resize(width: number) {
+  /** The pill's own size, or its card's, asked by the page. False without a pill. */
+  resize(width: number, height: number) {
     const win = this.window;
-    if (win === null || !Number.isFinite(width)) return false;
-    this.#width = Math.max(MIN_WIDTH, Math.min(Math.ceil(width), VOICE_PILL_MAX_WIDTH));
+    if (win === null || !Number.isFinite(width) || !Number.isFinite(height)) return false;
+    this.#size = {
+      width: within(MIN_WIDTH, width, VOICE_PILL_MAX_WIDTH),
+      height: within(MIN_HEIGHT, height, VOICE_PILL_MAX_HEIGHT),
+    };
     this.#place(win);
     return true;
   }
@@ -207,7 +222,7 @@ export class VoicePill<W extends VoicePillWindow> {
       this.desktop.appDisplay();
     // macOS tells of the move before `setBounds` returns, and may adjust the bounds it is given.
     this.#placed = null;
-    win.setBounds(voicePillBounds(workArea, this.#width, this.#spots.get(id)));
+    win.setBounds(voicePillBounds(workArea, this.#size, this.#spots.get(id)));
     this.#placed = win.getBounds();
   }
 }

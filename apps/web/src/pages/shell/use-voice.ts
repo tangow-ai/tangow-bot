@@ -80,6 +80,7 @@ export function useVoice({
   hidden,
   covered,
   away,
+  afloat,
 }: {
   roster: Roster;
   snapshot: ThreadState | null;
@@ -90,6 +91,8 @@ export function useVoice({
   covered: boolean;
   /** Another page of the shell stands in the conversation's place. */
   away: boolean;
+  /** The window that shows the pill over another app, which the person looks at. */
+  afloat: Window | null;
 }) {
   const {
     active,
@@ -115,6 +118,7 @@ export function useVoice({
   const liveBot = mode.kind === "live" ? mode.bot : null;
   const voiceBot = botOf(spaces, liveBot?.id) ?? bots.find((bot) => bot.id === liveBot?.id);
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
+  const unseen = detached || afloat !== null;
   const failure = line ? liveVoiceFailureOf(line.end) : undefined;
   const conversationShown = useRef(false);
   const focusOwed = useRef(false);
@@ -123,8 +127,8 @@ export function useVoice({
     conversationShown.current = true;
     setMode({ kind: "off" });
   }
-  const [card] = detached ? ownThreadCards(spaces, liveBot.id) : [];
-  const waiting = card !== undefined;
+  const [card] = liveBot && unseen ? ownThreadCards(spaces, liveBot.id) : [];
+  const waiting = detached && card !== undefined;
   /** Something came while the voice was opening, paused or silent: it never says it later. */
   const unheard = useRef(false);
   function markReadWhileOn(bot: SpaceBot | undefined) {
@@ -142,6 +146,10 @@ export function useVoice({
   const threadEnd = voiceThreadShown ? (snapshot.entries.at(-1)?.seq ?? -1) : undefined;
   const threadEndRef = useRef(threadEnd);
   threadEndRef.current = threadEnd;
+  /** Where the thread ended as this voice came on: it reports nothing asked of an earlier one. */
+  const since = useRef<number>(undefined);
+  if (mode.kind !== "live" || mode.phase !== "on") since.current = undefined;
+  else since.current ??= threadEnd;
   // While the thread is out of reach, what it last said stands until a read says otherwise.
   const [heldAway, setHeldAway] = useState(false);
   const held = threadHeld ?? heldAway;
@@ -225,17 +233,19 @@ export function useVoice({
 
   const said = words?.text;
   useEffect(() => {
-    const written = !detached && !words?.repeats;
+    const written = !unseen && !words?.repeats;
     setRead(written);
     if (!said || written) return;
+    const view = afloat ?? window;
     const left = new AbortController();
-    const timer = window.setTimeout(() => {
+    const timer = view.setTimeout(() => {
+      const { document } = view;
       const focused = document.hasFocus() && document.activeElement?.closest("[data-voice-text]");
       if (!focused) return setRead(true);
       focused.addEventListener("focusout", () => setRead(true), { signal: left.signal });
     }, readingTime(said));
     return () => {
-      window.clearTimeout(timer);
+      view.clearTimeout(timer);
       left.abort();
     };
   }, [said]);
@@ -243,12 +253,13 @@ export function useVoice({
   const noticed = useRef<string>(undefined);
   useEffect(() => {
     // Withdrawn words are forgotten: the next reply may be the same.
-    if (!said || !detached || !silent) noticed.current = said;
+    if (!said || !unseen || !silent) noticed.current = said;
     if (!liveBot || !said || said === noticed.current || words?.repeats) return;
     const { id, spaceId } = liveBot;
-    const timer = window.setTimeout(() => markBotUnreadIfAway(id, spaceId), WORDS_SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [said, detached, silent]);
+    const view = afloat ?? window;
+    const timer = view.setTimeout(() => markBotUnreadIfAway(id, spaceId), WORDS_SETTLE_MS);
+    return () => view.clearTimeout(timer);
+  }, [said, unseen, silent]);
 
   const liveBotId = liveBot?.id;
   const messageSent = useCallback(
@@ -392,6 +403,7 @@ export function useVoice({
             resumed: mode.resumed,
             unexplained: mode.unexplained,
             bot: voiceBot,
+            since: since.current,
             detached,
             waiting,
             failure,
@@ -407,8 +419,8 @@ export function useVoice({
             },
             /** What the conversation writes of the voice, until it holds the same thing. */
             writes: silent && !detached ? unwrittenWords(words, voiceReply ?? null) : undefined,
-            /** What the pill shows away from the conversation: its words, then what it asks. */
-            reads: silent && detached ? (!read && said) || questionOf(card?.card) : undefined,
+            /** What the pill shows out of the conversation's sight: its words, then what it asks. */
+            reads: silent && unseen ? (!read && said) || questionOf(card?.card) : undefined,
             thinking: turn.thinking && !silent,
             speaking: turn.speaking && !silent,
             levels,

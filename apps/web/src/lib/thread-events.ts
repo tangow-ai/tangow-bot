@@ -28,6 +28,7 @@ const runTriggers = new Set<Run["trigger"]>([
   "routine",
   "resume",
   "follow_up",
+  "reaction",
   "spawn",
   "skill",
   "bot_message",

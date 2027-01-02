@@ -1278,8 +1278,10 @@ app.whenReady().then(async () => {
     ipcMain.handle("desktop.voicePill.name", (event) =>
       fromApp(event) ? voicePill.nextName() : refusePill(),
     );
-    ipcMain.handle("desktop.voicePill.resize", (event, width: unknown) => {
-      if (!fromApp(event) || typeof width !== "number" || !voicePill.resize(width)) refusePill();
+    ipcMain.handle("desktop.voicePill.resize", (event, width: unknown, height: unknown) => {
+      if (!fromApp(event) || typeof width !== "number" || typeof height !== "number")
+        return refusePill();
+      if (!voicePill.resize(width, height)) refusePill();
     });
     ipcMain.handle("desktop.voicePill.openApp", (event) => {
       if (!fromApp(event) || !voicePill.window?.isVisible()) refusePill();

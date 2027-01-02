@@ -255,6 +255,22 @@ it("reads a bot of another space there, and clears its mark at once", async () =
   expect(latest.spaces[1]?.bots[0]?.unread).toBe(false);
 });
 
+it("leaves the open chat unread behind another app, and reads it on coming back", async () => {
+  await show("A");
+  const mark = () => act(async () => latest.markBotUnreadIfAway("A", "space"));
+  await mark();
+  expect(rpc.threads.markUnread).not.toHaveBeenCalled();
+
+  vi.mocked(document.hasFocus).mockReturnValue(false);
+  rpc.threads.markRead.mockClear();
+  await mark();
+  expect(rpc.threads.markUnread).toHaveBeenCalledOnce();
+  expect(rpc.threads.markRead).not.toHaveBeenCalled();
+  vi.mocked(document.hasFocus).mockReturnValue(true);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(rpc.threads.markRead).toHaveBeenCalledOnce();
+});
+
 it("redraws the times on screen each minute when no list changed", async () => {
   vi.useFakeTimers({ now: new Date("2026-01-01T10:00:05Z"), toFake: ["Date"] });
   serve();

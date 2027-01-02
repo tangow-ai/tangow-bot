@@ -36,6 +36,7 @@ export function DetachedVoicePill({
   beside,
   dialog,
   pillRef,
+  view = window,
 }: {
   /** Null while the voice shows in its own conversation's header, or is hidden. */
   voice: LiveVoice | null;
@@ -45,10 +46,12 @@ export function DetachedVoicePill({
   /** The topmost open dialog, which the pill sits above. */
   dialog: OpenDialog | undefined;
   pillRef: Ref<HTMLDivElement>;
+  /** The window it is drawn in: this page's stops once another app covers it. */
+  view?: Window;
 }) {
   const { t } = useLingui();
   const bot = voice?.bot;
-  const card = useVoiceCard(voice?.reads);
+  const card = useVoiceCard(voice?.reads, view);
   const asks = voice?.waiting && !voice.reads;
   const name = (
     <span className="rk-voice-name" dir="auto">

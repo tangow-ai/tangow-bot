@@ -18,6 +18,7 @@ import { DetachedVoicePill, VoiceControls } from "./voice-pill";
 
 const voice = {
   bot: undefined,
+  since: undefined,
   detached: false,
   waiting: false,
   failure: undefined,

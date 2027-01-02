@@ -65,7 +65,7 @@ contextBridge.exposeInMainWorld("tangowDesktop", {
         openMicrophoneSettings: () => ipcRenderer.invoke("desktop.microphoneSettings.open"),
         voicePill: {
           name: () => ipcRenderer.invoke("desktop.voicePill.name"),
-          resize: (width) => ipcRenderer.invoke("desktop.voicePill.resize", width),
+          resize: (width, height) => ipcRenderer.invoke("desktop.voicePill.resize", width, height),
           openApp: () => ipcRenderer.invoke("desktop.voicePill.openApp"),
           onShown: (listener) => {
             const handler = (_event, shown) => listener(shown);

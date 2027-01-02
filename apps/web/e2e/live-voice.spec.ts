@@ -1299,12 +1299,13 @@ async function countFrames(floating: Page) {
     });
 }
 
-test("on the Mac, the pill also floats in a window of its own", async ({ page }, testInfo) => {
+/** The macOS app's part: it opens the pill's window, and shows it when told. */
+async function floatOnMac(page: Page) {
   await page.addInitScript(() => {
-    const widths: number[] = [];
+    const sizes: [number, number][] = [];
     const voicePill = {
       name: async () => "floating-pill",
-      resize: async (width: number) => void widths.push(width),
+      resize: async (...size: [number, number]) => void sizes.push(size),
       openApp: async () => {},
       onShown: (tell: (shown: boolean) => void) => {
         Object.assign(window, { tell });
@@ -1319,16 +1320,26 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
       update: { state: other },
       voicePill,
     };
-    Object.assign(window, { widths, tangowDesktop });
+    Object.assign(window, { sizes, tangowDesktop });
   });
+  return {
+    /** Every size the page asked for its window, in order. */
+    sizes: () => page.evaluate(() => (window as unknown as { sizes: [number, number][] }).sizes),
+    comeToFront: (shown: boolean) =>
+      page.evaluate(
+        (now) => (window as unknown as { tell: (shown: boolean) => void }).tell(now),
+        shown,
+      ),
+  };
+}
+
+const drags = (target: Locator) =>
+  target.evaluate((element) => getComputedStyle(element).getPropertyValue("app-region"));
+
+test("on the Mac, the pill also floats in a window of its own", async ({ page }, testInfo) => {
+  const { sizes, comeToFront } = await floatOnMac(page);
   await signUpWithVoice(page);
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
-  const widths = () => page.evaluate(() => (window as unknown as { widths: number[] }).widths);
-  const comeToFront = (shown: boolean) =>
-    page.evaluate(
-      (now) => (window as unknown as { tell: (shown: boolean) => void }).tell(now),
-      shown,
-    );
   const shown: number[] = [];
   for (const [length, name] of [
     ["short", "Ana"],
@@ -1366,10 +1377,10 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
     const box = (await pill.boundingBox())!;
     expect(box.height).toBe(36);
     expect(box.x + box.width / 2).toBeCloseTo(236, 0);
-    await expect.poll(async () => (await widths()).at(-1)).toBeCloseTo(box.width + 32, 0);
+    await expect
+      .poll(async () => (await sizes()).at(-1)!.map(Math.round))
+      .toEqual([Math.round(box.width + 32), 56]);
     shown.push(box.width);
-    const drags = (target: Locator) =>
-      target.evaluate((element) => getComputedStyle(element).getPropertyValue("app-region"));
     expect(await drags(pill.getByText(name).locator(".."))).toBe("drag");
     expect(await drags(pill.getByRole("button", { name, exact: true }))).toBe("no-drag");
     expect(await drags(pill.getByRole("button", { name: "End voice" }))).toBe("no-drag");
@@ -1383,6 +1394,77 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
   }
   expect(shown[0]).toBeLessThan(shown[1]!);
   expect(shown[1]).toBe(440);
+});
+
+test("on the Mac, a silent bot's reply opens its card over the other apps alone", async ({
+  page,
+}, testInfo) => {
+  await answerScriptedVoice(page);
+  await page.addInitScript(() => localStorage.setItem("tangow:voice-silent", "1"));
+  const { sizes, comeToFront } = await floatOnMac(page);
+  await signup(page, `voice-floats-${Date.now()}@tangow.test`, "password12", "Voice Floats");
+  await completeOnboarding(page);
+  await rpc(page, "voice/connect", { provider: "scripted-relay", apiKey: "fake-relay-voice-key" });
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  await rpc(page, "bots/update", { botId: chief!.id, name: "Dan" });
+  await createNamedBot(page, "Ana");
+  await page.goto(`/app/${chief!.id}`);
+  const opening = page.waitForEvent("popup");
+  await page.getByTestId("open-voice").click();
+  const floating = await opening;
+  await floating.setViewportSize({ width: 472, height: 232 });
+  await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+  await page.locator("aside").first().getByRole("button", { name: "Ana" }).first().click();
+  await hear(page, "silence");
+  const inPage = page.getByTestId("voice-pill").locator("p");
+  const pill = floating.getByTestId("voice-pill");
+  const text = pill.locator("p");
+  await comeToFront(true);
+  await expect(pill.getByTestId("voice-bars")).toBeVisible();
+  // As when another app covers Tangow: its own page gets no more frames.
+  await page.evaluate(() => Object.assign(window, { requestAnimationFrame: () => 0 }));
+
+  const sentence = "Marc can start on Tuesday and needs your go-ahead before Friday evening. ";
+  for (const [length, times, height] of [
+    ["line", 1, 132],
+    ["long", 9, 232],
+  ] as const) {
+    await providerSends(page, [
+      { type: "speech" },
+      { type: "turn", role: "person", turnId: length, text: "And then?" },
+      { type: "saying", text: sentence.repeat(times).trim() },
+    ]);
+    await expect(text).toHaveText(sentence.repeat(times).trim());
+    await expect(inPage).toHaveCount(0);
+    await expect.poll(async () => (await sizes()).at(-1)).toEqual([472, height]);
+    if (length === "line") {
+      const between = (await sizes()).filter(([, asked]) => asked > 56 && asked < height - 4);
+      expect(between, "its room comes before it grows").toEqual([]);
+    }
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(floating.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      await expect(text, "a new theme keeps the card open").toBeVisible();
+      await restingPill(floating);
+      expect((await pill.boundingBox())!.height).toBe(height - 20);
+      await captureScreenshot(
+        floating,
+        testInfo,
+        `floating-card-${length}-${colorScheme}`,
+        "allow",
+      );
+    }
+    await providerSends(page, [{ type: "turn", role: "voice", text: sentence }]);
+  }
+  expect(await drags(text)).toBe("no-drag");
+  expect(await drags(pill.getByText("Dan", { exact: true }).locator(".."))).toBe("drag");
+  await comeToFront(false);
+  await expect(inPage, "back in Tangow, its own pill takes the card").toBeVisible();
+  await comeToFront(true);
+  await expect(inPage).toHaveCount(0);
+  await providerSends(page, [{ type: "speech" }]);
+  await expect(text).toHaveCount(0);
+  await expect.poll(async () => (await sizes()).at(-1)![1]).toBe(56);
 });
 
 test("voice mode holds the microphone while a password is asked", async ({ page }, testInfo) => {
