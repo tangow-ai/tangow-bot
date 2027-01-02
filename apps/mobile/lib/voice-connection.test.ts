@@ -1,3 +1,4 @@
+import { LIVE_VOICE_SIGNAL_TIMEOUT_MS } from "@tangow/core";
 import { expect, it, vi } from "vitest";
 
 const phone = vi.hoisted(() => ({
@@ -61,6 +62,16 @@ it.each([
   expect(onEnd).not.toHaveBeenCalled();
   phone.stop({ id: 1, reason });
   expect(onEnd).toHaveBeenCalledExactlyOnceWith(end);
+});
+
+it("says that an opening voice without any sign from the server could not start", async () => {
+  vi.useFakeTimers();
+  const opening = open();
+  await vi.advanceTimersByTimeAsync(0);
+  const onEnd = await opening;
+  await vi.advanceTimersByTimeAsync(LIVE_VOICE_SIGNAL_TIMEOUT_MS);
+  vi.useRealTimers();
+  expect(onEnd).toHaveBeenCalledExactlyOnceWith("unavailable");
 });
 
 it("tells a microphone the person refused from one that is missing", async () => {
