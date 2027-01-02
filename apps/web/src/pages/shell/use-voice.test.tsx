@@ -976,17 +976,38 @@ describe("voice mode", () => {
       try {
         const say = await startSilent();
         const settle = () => act(async () => vi.advanceTimersByTime(1_000));
-        await say("Seen in the conversation.");
+        await say("Yes.");
         await show({ active: { ...OWN, id: "B" } });
         expect(voice.live?.reads).toBeUndefined();
         await settle();
         await say("The bot will write this.", true);
         await settle();
         expect(markBotUnreadIfAway).not.toHaveBeenCalled();
+        await say("");
         await say("Yes.");
         await settle();
         expect(markBotUnreadIfAway).toHaveBeenCalledExactlyOnceWith("A", "space");
       } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps its words on screen past that time while the keyboard is on their link", async () => {
+      vi.useFakeTimers();
+      const card = document.body.appendChild(document.createElement("div"));
+      try {
+        card.dataset.voiceText = "";
+        const link = card.appendChild(document.createElement("button"));
+        const say = await startSilent();
+        await show({ active: { ...OWN, id: "B" } });
+        await say("Yes.");
+        link.focus();
+        await act(async () => vi.advanceTimersByTime(20_000));
+        expect(voice.live?.reads).toBe("Yes.");
+        await act(async () => link.blur());
+        expect(voice.live?.reads).toBeUndefined();
+      } finally {
+        card.remove();
         vi.useRealTimers();
       }
     });

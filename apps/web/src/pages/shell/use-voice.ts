@@ -228,13 +228,22 @@ export function useVoice({
     const written = !detached && !words?.repeats;
     setRead(written);
     if (!said || written) return;
-    const timer = window.setTimeout(() => setRead(true), readingTime(said));
-    return () => window.clearTimeout(timer);
+    const left = new AbortController();
+    const timer = window.setTimeout(() => {
+      const focused = document.hasFocus() && document.activeElement?.closest("[data-voice-text]");
+      if (!focused) return setRead(true);
+      focused.addEventListener("focusout", () => setRead(true), { signal: left.signal });
+    }, readingTime(said));
+    return () => {
+      window.clearTimeout(timer);
+      left.abort();
+    };
   }, [said]);
 
   const noticed = useRef<string>(undefined);
   useEffect(() => {
-    if (!detached || !silent) noticed.current = said;
+    // Withdrawn words are forgotten: the next reply may be the same.
+    if (!said || !detached || !silent) noticed.current = said;
     if (!liveBot || !said || said === noticed.current || words?.repeats) return;
     const { id, spaceId } = liveBot;
     const timer = window.setTimeout(() => markBotUnreadIfAway(id, spaceId), WORDS_SETTLE_MS);

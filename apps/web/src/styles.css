@@ -161,7 +161,7 @@ html[data-surface="voice-pill"] .rk-voice-pill button {
 /* Out of the flow: it never widens the pill that still grows towards it. */
 .rk-voice-text {
   position: absolute;
-  inset-block-start: calc(var(--size-capsule) + 0.5rem);
+  inset-block-start: calc(var(--size-capsule) + 0.75rem);
   width: calc(var(--voice-card-width) - 0.25rem);
 }
 /* A name too long for the pill runs to the end of its room and fades out there. An ellipsis would
