@@ -121,7 +121,7 @@ export function connectVoice(
     microphone = stream;
     setMicrophone(enabled);
     audioId = audio.start();
-    deadline = startLiveVoiceDeadline((cause) => end(cause === "limit" ? "limit" : "lost"));
+    deadline = startLiveVoiceDeadline((cause) => (cause === "limit" ? end("limit") : lost()));
     const config = { iceServers: [], continualGatheringPolicy: "gather_continually" };
     const connection = new RTCPeerConnection(config);
     peer = connection;
