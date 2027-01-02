@@ -96,6 +96,9 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
         output.enqueue({ type: "saying", text, repeats: repeats || undefined });
         return true;
       },
+      (runId) => {
+        if (!controller.signal.aborted) output.enqueue({ type: "reports", runId });
+      },
     );
     let session: LiveVoiceSession | undefined;
     let opening: NodeJS.Timeout;

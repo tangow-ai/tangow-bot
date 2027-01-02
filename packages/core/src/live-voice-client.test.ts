@@ -2,11 +2,13 @@ import type { LiveVoiceStreamEvent } from "@tangow/contracts";
 import { expect, it, vi } from "vitest";
 import { followLiveVoice } from "./live-voice-client.js";
 
-it("hands over what the voice is saying", async () => {
+it("hands over what the voice is saying, and the run it reports", async () => {
   const saying = vi.fn();
+  const reports = vi.fn();
   const events: LiveVoiceStreamEvent[] = [
     { type: "saying", text: "Three items", repeats: true },
     { type: "saying", text: "" },
+    { type: "reports", runId: "run" },
   ];
   await followLiveVoice({
     events: (async function* () {
@@ -17,6 +19,7 @@ it("hands over what the voice is saying", async () => {
     heard: vi.fn(),
     working: vi.fn(),
     saying,
+    reports,
     answer: vi.fn(),
     end: vi.fn(),
   });
@@ -24,6 +27,7 @@ it("hands over what the voice is saying", async () => {
     ["Three items", true],
     ["", false],
   ]);
+  expect(reports.mock.calls).toEqual([["run"]]);
 });
 
 it("tells why the voice ended even if the server's stream never closes", async () => {

@@ -66,6 +66,8 @@ Older desktops lack the message, and voice works there without this pause. There
 
 While the pill is open, and only then, the page is exempt from Chromium's slowing of hidden pages. A window closed by its red button is not destroyed meanwhile: its usual 15 minutes start when the pill closes.
 
+While the voice is on, the desktop holds back the notifications of what the voice reports, and no others. The server names those runs to the app with `reports`: a run that a spoken request started, one that continues a spoken request left unread, and one whose card took a spoken answer. A routine, another bot's message and a typed request notify as usual. A spoken request that joins a typed run is both said and notified. A silent voice counts only while its card floats over the other apps, and never for a secret.
+
 The message asks. A page that ignores it keeps a microphone it already had, hidden or not, as it could before.
 
 macOS also reports a window covered by another app as hidden, so the main process first checks that the window is really no longer visible.

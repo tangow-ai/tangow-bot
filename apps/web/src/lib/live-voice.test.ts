@@ -106,7 +106,7 @@ function open(relays?: boolean) {
   const onReady = vi.fn();
   const onTurn = vi.fn<(turn: VoiceTurn) => void>();
   const onEnd = vi.fn();
-  const told = { onReady, onTurn, onSaying: vi.fn(), onEnd };
+  const told = { onReady, onTurn, onSaying: vi.fn(), onReports: vi.fn(), onEnd };
   return { ...told, session: openLiveVoice({ botId: "bot", spaceId: "space", relays, ...told }) };
 }
 

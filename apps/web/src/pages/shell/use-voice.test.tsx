@@ -947,18 +947,16 @@ describe("voice mode", () => {
       expect(voice.live).toMatchObject({ writes: "Yes,", speaking: false, thinking: false });
     });
 
-    it("says where the thread ended as the voice came on, and on again", async () => {
-      const ends = (seq: number) =>
-        show({ thread: read([entry(seq, "user.message", { blocks: [], source: "app" })]) });
-      await ends(5);
+    it("reports only the runs that the server names to this voice", async () => {
+      await show();
       const { opened } = await start();
       await act(async () => opened.onReady());
-      await ends(6);
-      expect(voice.live?.since).toBe(5);
+      opened.onReports("run");
+      expect(voice.live?.reports).toEqual(new Set(["run"]));
       await act(async () => opened.onEnd("idle"));
       await act(async () => voice.live?.resume());
       await act(async () => live.open.mock.lastCall?.[0].onReady());
-      expect(voice.live?.since).toBe(6);
+      expect(voice.live?.reports).toEqual(new Set());
     });
 
     it("keeps writing when an older page brings a voice reply of its own", async () => {

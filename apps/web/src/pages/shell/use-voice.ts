@@ -146,10 +146,8 @@ export function useVoice({
   const threadEnd = voiceThreadShown ? (snapshot.entries.at(-1)?.seq ?? -1) : undefined;
   const threadEndRef = useRef(threadEnd);
   threadEndRef.current = threadEnd;
-  /** Where the thread ended as this voice came on: it reports nothing asked of an earlier one. */
-  const since = useRef<number>(undefined);
-  if (mode.kind !== "live" || mode.phase !== "on") since.current = undefined;
-  else since.current ??= threadEnd;
+  /** The runs whose outcome this voice tells. */
+  const reports = useRef<ReadonlySet<string>>(new Set());
   // While the thread is out of reach, what it last said stands until a read says otherwise.
   const [heldAway, setHeldAway] = useState(false);
   const held = threadHeld ?? heldAway;
@@ -202,6 +200,8 @@ export function useVoice({
     setMuted(false);
     setLine(null);
     setMode({ kind: "live", phase: "opening", bot, resumed: mode.kind === "live" });
+    const runs = new Set<string>();
+    reports.current = runs;
     let ended = false;
     const opened = openLiveVoice({
       botId: bot.id,
@@ -211,6 +211,7 @@ export function useVoice({
       onTurn: setTurn,
       onSaying: (text, repeats) =>
         setWords((said) => followVoiceWords(said, { text, repeats }, threadEndRef.current)),
+      onReports: (runId) => runs.add(runId),
       onEnd: (end) => {
         ended = true;
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
@@ -403,7 +404,7 @@ export function useVoice({
             resumed: mode.resumed,
             unexplained: mode.unexplained,
             bot: voiceBot,
-            since: since.current,
+            reports: reports.current,
             detached,
             waiting,
             failure,

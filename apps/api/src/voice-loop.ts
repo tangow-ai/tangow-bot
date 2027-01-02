@@ -178,12 +178,15 @@ export function voiceLoop(
     onWorking: (working: boolean) => void,
     /** Gives the app all that the voice has said in its turn, or tells that it must wait. */
     onSaying: (text: string, repeats: boolean) => boolean,
+    /** Tells the app that the voice says what comes of a run that the person asked aloud. */
+    onReports: (runId: string) => void,
   ) => {
     const id = randomUUID();
     let permit = false;
     const runs = new Map<string, Tracked>();
     // An ended run takes no more requests but counts as work until its last answer is given.
     const watched = new Set<Tracked>();
+    const reported = new Set<string>();
     let sending = false;
     let toldWorking = false;
     const requested = new Set<string>();
@@ -272,6 +275,12 @@ export function voiceLoop(
       onWorking(working);
     }
 
+    function report(runId: string) {
+      if (reported.has(runId)) return;
+      reported.add(runId);
+      onReports(runId);
+    }
+
     function track(runId: string, request: Request, beforePause?: string) {
       const current = runs.get(runId);
       if (current) {
@@ -343,9 +352,10 @@ export function voiceLoop(
       async function refresh() {
         const run = await prisma.run.findUniqueOrThrow({
           where: { id: runId },
-          select: { status: true },
+          select: { status: true, sourceMessage: { select: { payload: true } } },
         });
         if (signal.aborted) return true;
+        if ((run.sourceMessage?.payload as { voice?: true } | undefined)?.voice) report(runId);
         const request = listener(tracked.requests);
         if (!request) {
           runs.delete(runId);
@@ -375,7 +385,11 @@ export function voiceLoop(
                 seq: { in: tracked.requests.flatMap((r) => r.messageSeq ?? []) },
               },
             },
-            select: { runId: true, message: { select: { seq: true } } },
+            select: {
+              runId: true,
+              run: { select: { trigger: true } },
+              message: { select: { seq: true } },
+            },
           });
           if (signal.aborted) return true;
           const staying: Request[] = [];
@@ -383,6 +397,8 @@ export function voiceLoop(
             if (request.settled) continue;
             const row = moved.find((row) => row.message.seq === request.messageSeq);
             const next = row?.runId ? [{ id: row.runId }] : row ? active : [];
+            // Its own source is the last message left unread, which may be a typed one.
+            if (row?.runId && row.run?.trigger === "follow_up") report(row.runId);
             for (const { id } of next) track(id, request);
             if (!next.length) staying.push(request);
           }
@@ -518,6 +534,7 @@ export function voiceLoop(
       markSpoken("repeats");
       settled = { turnId, text };
       if (signal.aborted || !sent.runId) return;
+      if ("refused" in sent || sent.tookCard) report(sent.runId);
       const messageSeq = "seq" in sent ? sent.seq : undefined;
       track(sent.runId, { ...via, arrival: arrivals++, messageSeq, tookCard: true }, beforePause);
       if ("refused" in sent) await via.answer(bounded(subject(block), "You refused it."));
@@ -625,6 +642,7 @@ export function voiceLoop(
       const { runId } = sent;
       if (!("waiting" in sent)) markSpoken("repeats");
       if ("refused" in sent) {
+        report(sent.runId);
         track(
           sent.runId,
           { arrival, tookCard: true, answer, acknowledge, tell },
@@ -649,6 +667,7 @@ export function voiceLoop(
         );
       } else if (runId) {
         const { seq: messageSeq, tookCard } = sent;
+        if (tookCard) report(runId);
         const beforePause = tookCard
           ? (await runMessages(prisma, runId)).findLast(({ seq }) => seq < messageSeq)?.id
           : card?.beforePause;

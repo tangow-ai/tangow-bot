@@ -10,6 +10,7 @@ import {
   appendSessionEntryInTransaction,
   blocksOf,
   createThreadEvents,
+  createThreadMessageInTransaction,
   hiddenPeerRunIds,
   latestRunAsk,
   runMessages,
@@ -220,9 +221,11 @@ async function conversation(
   await reader.read();
   const told: boolean[] = [];
   const shown: [string, "repeats"?][] = [];
+  const reported: string[] = [];
   void (async () => {
     for (let next = await reader.read(); !next.done; next = await reader.read()) {
       if (next.value.type === "working") told.push(next.value.working);
+      if (next.value.type === "reports") reported.push(next.value.runId);
       if (next.value.type !== "saying") continue;
       const { text, repeats } = next.value;
       shown.push(repeats ? [text, "repeats"] : [text]);
@@ -369,6 +372,7 @@ async function conversation(
     working,
     told,
     shown,
+    reported,
     speaks,
     follows: () => follows,
     events: deps.events,
@@ -737,7 +741,8 @@ it.each([
 
 it("refuses a card from before the voice, writes no message and never speaks what preceded it", async () => {
   const data = await conversation();
-  const { owner, bot, request, heard, say, replied, finish, answers, written, prisma } = data;
+  const { owner, bot, request, heard, say, replied, finish, answers, reported, written, prisma } =
+    data;
   const run = await owner.seedRun(bot, { status: "running" });
   await say(run.id, "I am preparing it.", { midTurn: true, toPerson: true });
   await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
@@ -748,6 +753,7 @@ it("refuses a card from before the voice, writes no message and never speaks wha
   heard("no", "No.");
   request("no", "No");
   await vi.waitFor(() => expect(answers[1]).toEqual(["no", "Continue? You refused it."]));
+  expect(reported).toEqual([run.id]);
   replied("You refused it.");
   heard("thanks", "Thanks.");
   replied("Goodbye.");
@@ -914,7 +920,7 @@ it("passes on the words added to a choice that already answered a card", async (
 });
 
 it("speaks the result of a kept no on the request that announced a card from before the voice", async () => {
-  const { owner, bot, request, heard, say, replied, finish, answers, prisma } =
+  const { owner, bot, request, heard, say, replied, finish, answers, reported, prisma } =
     await conversation();
   const run = await owner.seedRun(bot, { status: "waiting_input" });
   await say(run.id, "I am preparing it.", { midTurn: true, toPerson: true });
@@ -925,6 +931,7 @@ it("speaks the result of a kept no on the request that announced a card from bef
   heard("no", "No.");
   replied("It will not be done.");
   await vi.waitFor(() => expect(answers[1]).toEqual(["list", "Continue? You refused it."]));
+  expect(reported).toEqual([run.id]);
   await finish(run.id, []);
   await vi.waitFor(() =>
     expect(answers.slice(2)).toEqual([["list", "The result is in the thread."]]),
@@ -1953,8 +1960,22 @@ it("reports a refused send and accepts the next request without retrying", async
   expect(send).toHaveBeenCalledTimes(2);
 });
 
+it("reports a typed run to the app only once its card took a spoken answer", async () => {
+  const { request, sent, ask, replied, answers, reported, owner, bot } = await conversation();
+  const run = await owner.seedRun(bot, { status: "running" });
+  request("list");
+  await sent();
+  await ask(run.id, { kind: "ask", text: "Which day?" });
+  await vi.waitFor(() => expect(answers).toEqual([["list", "Which day?"]]));
+  expect(reported).toEqual([]);
+  replied("Which day?");
+  request("day", "Tuesday");
+  await vi.waitFor(() => expect(reported).toEqual([run.id]));
+});
+
 it("follows unread steering through finalization and keeps the oldest moved request", async () => {
-  const { request, sent, prisma, owner, events, working, answers, finish } = await conversation();
+  const { request, sent, prisma, owner, events, working, answers, reported, finish } =
+    await conversation();
   request("first");
   const run = await sent();
   await prisma.run.update({
@@ -1965,6 +1986,12 @@ it("follows unread steering through finalization and keeps the oldest moved requ
   request("second", "Also tomorrow");
   request("third", "And Friday");
   await sent(3);
+  const { botId, threadId, userId } = run;
+  await prisma.$transaction(async (tx) => {
+    const blocks: MessageBlock[] = [{ kind: "text", text: "Typed last" }];
+    const { id } = await createThreadMessageInTransaction(tx, { threadId, role: "user", blocks });
+    await tx.steeringMessage.create({ data: { messageId: id, botId, userId, runId: run.id } });
+  });
   const result = await events.finalizeRun({
     spaceId: run.spaceId,
     botId: run.botId,
@@ -1982,10 +2009,12 @@ it("follows unread steering through finalization and keeps the oldest moved requ
   expect(working()).toBe(true);
   await finish(result.continuationRunId, [{ kind: "text", text: "Answer two." }]);
   await vi.waitFor(() => expect(answers[1]).toEqual(["second", "Answer two."]));
+  expect(reported).toEqual([run.id, result.continuationRunId]);
 });
 
 it("follows unread steering to the routine run that will read it, never the ended run", async () => {
-  const { request, sent, prisma, owner, bot, events, ask, answers, finish } = await conversation();
+  const { request, sent, prisma, owner, bot, events, ask, answers, reported, finish } =
+    await conversation();
   const lease = { leaseOwner: "worker", leaseFence: 1 };
   const run = await owner.seedRun(bot, { status: "running" });
   await prisma.run.update({ where: { id: run.id }, data: lease });
@@ -2019,6 +2048,7 @@ it("follows unread steering to the routine run that will read it, never the ende
   expect(await events.claimSteering(claim)).toHaveLength(1);
   await finish(other.id, [{ kind: "text", text: "Your list is empty." }]);
   await vi.waitFor(() => expect(answers).toEqual([card, ["late", "Your list is empty."]]));
+  expect(reported).toEqual([]);
 });
 
 it.each([0, 1])("follows unread steering to whichever of two runs reads it (%i)", async (index) => {
