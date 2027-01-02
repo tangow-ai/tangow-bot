@@ -150,8 +150,8 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   const layout = await pillLayout(page);
   expect(layout).toMatchObject({
     // The bars stand where "Resume" ends, a little wider than they are with the microphone.
-    gaps: [expect.closeTo(24, 0), 12, 12],
-    discs: [32, 32],
+    gaps: [expect.closeTo(24, 0), 12, 12, 12],
+    discs: [32, 32, 32],
     bars: [3, 3, 3, 3, 3],
     sameGlass: true,
   });
@@ -423,7 +423,7 @@ test("the voice follows the person out of its conversation and back", async ({
 
   const pill = page.getByTestId("voice-pill");
   const disc = page.getByTestId("open-voice");
-  const back = pill.getByRole("button", { name });
+  const back = pill.getByRole("button", { name, exact: true });
   const detached = page.locator("[data-voice-detached]");
   const list = page.locator("aside").first();
   const listening = { connection: "connected", microphone: true };
@@ -440,7 +440,7 @@ test("the voice follows the person out of its conversation and back", async ({
   await expect(disc).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Dictate" })).toHaveCount(0);
   await expectPillClear(page, "another bot");
-  expect(await pillLayout(page)).toMatchObject({ gaps: [12, 12, 12], sameGlass: true });
+  expect(await pillLayout(page)).toMatchObject({ gaps: [12, 12, 12, 12], sameGlass: true });
   await captureBothThemes(page, testInfo, "detached-other-bot");
 
   await page.getByTestId("bot-settings-trigger").click();
@@ -616,7 +616,7 @@ test("the pill stays above what covers the conversation, and leads back", async 
   );
 
   const pill = page.getByTestId("voice-pill");
-  const back = pill.getByRole("button", { name });
+  const back = pill.getByRole("button", { name, exact: true });
   const detached = page.locator("[data-voice-detached]");
   const panel = page.getByTestId("side-panel");
   const listening = { connection: "connected", microphone: true };
@@ -880,7 +880,7 @@ test("away from its bot, the pill says the bot waits, and counts what it said as
         await expectNameCut(page, shot !== "short", where);
         const box = (await pill.boundingBox())!;
         expect(box.width, where).toBeLessThanOrEqual(
-          width < 480 ? width - 32 : width < 768 ? 356 : 400,
+          width < 480 ? width - 32 : width < 768 ? 400 : 440,
         );
         await captureBothThemes(page, testInfo, `detached-${state}-${shot}${size}`);
       }
@@ -898,7 +898,7 @@ test("away from its bot, the pill says the bot waits, and counts what it said as
   await expect.poll(unread).toBe(false);
   await capturePill("named", "");
   await rpc(page, "bots/update", { botId: chief!.id, name });
-  await pill.getByRole("button", { name }).click();
+  await pill.getByRole("button", { name, exact: true }).click();
 
   await page.getByPlaceholder(`Message ${name}`).fill("which city should I use?");
   await page.keyboard.press("Enter");
@@ -1132,13 +1132,13 @@ test("the pill travels between its places, closes as the voice ends, only jumps 
   });
   expectOpening(left, "leaving as it opens");
   expectTravel(left, "leaving as it opens");
-  await pill.getByRole("button", { name: chief!.name }).click();
+  await pill.getByRole("button", { name: chief!.name, exact: true }).click();
 
   const leave = async () => {
     if (page.viewportSize()!.width < 768) await page.getByRole("link", { name: "Back" }).click();
     else await page.locator("aside").first().getByRole("button", { name: "Ana" }).first().click();
   };
-  const home = () => pill.getByRole("button", { name: chief!.name }).click();
+  const home = () => pill.getByRole("button", { name: chief!.name, exact: true }).click();
   const open = () => openUserSettings(page);
   const close = () => page.keyboard.press("Escape");
   const moves = [
@@ -1339,7 +1339,7 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
     const opening = page.waitForEvent("popup");
     await page.getByTestId("open-voice").click();
     const floating = await opening;
-    await floating.setViewportSize({ width: 432, height: 56 });
+    await floating.setViewportSize({ width: 472, height: 56 });
     const framesInASecond = await countFrames(floating);
     const pill = floating.getByTestId("voice-pill");
     await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
@@ -1365,13 +1365,13 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
     await page.emulateMedia({ colorScheme: "light" });
     const box = (await pill.boundingBox())!;
     expect(box.height).toBe(36);
-    expect(box.x + box.width / 2).toBeCloseTo(216, 0);
+    expect(box.x + box.width / 2).toBeCloseTo(236, 0);
     await expect.poll(async () => (await widths()).at(-1)).toBeCloseTo(box.width + 32, 0);
     shown.push(box.width);
     const drags = (target: Locator) =>
       target.evaluate((element) => getComputedStyle(element).getPropertyValue("app-region"));
     expect(await drags(pill.getByText(name).locator(".."))).toBe("drag");
-    expect(await drags(pill.getByRole("button", { name }))).toBe("no-drag");
+    expect(await drags(pill.getByRole("button", { name, exact: true }))).toBe("no-drag");
     expect(await drags(pill.getByRole("button", { name: "End voice" }))).toBe("no-drag");
 
     await pill.getByRole("button", { name: "Mute microphone" }).click();
@@ -1382,7 +1382,7 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
     await expect(page.getByTestId("voice-pill")).toHaveCount(0);
   }
   expect(shown[0]).toBeLessThan(shown[1]!);
-  expect(shown[1]).toBe(400);
+  expect(shown[1]).toBe(440);
 });
 
 test("voice mode holds the microphone while a password is asked", async ({ page }, testInfo) => {
@@ -1846,13 +1846,13 @@ test("a silent bot writes what its voice says, until the thread holds it", async
   page,
 }, testInfo) => {
   await answerScriptedVoice(page);
-  await page.addInitScript(() => localStorage.setItem("tangow:voice-silent", "1"));
   await signup(page, `voice-silent-${Date.now()}@tangow.test`, "password12", "Voice Silent");
   await completeOnboarding(page);
   await rpc(page, "voice/connect", { provider: "scripted-relay", apiKey: "fake-relay-voice-key" });
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
   await rpc(page, "bots/update", { botId: chief!.id, name: "Dan" });
   await page.reload();
+  const silence = page.getByRole("button", { name: "Mute Dan" });
   const bubbles = page.getByTestId("message-bot-bubble");
   const asked = page.getByTestId("message-user-bubble");
   const tallestBar = () =>
@@ -1863,6 +1863,10 @@ test("a silent bot writes what its voice says, until the thread holds it", async
       );
   await page.getByTestId("open-voice").click();
   await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
+  expect(await botIsMuted(page)).toBe(false);
+  await captureBothThemes(page, testInfo, "voice-loud");
+  await silence.click();
+  await expect(silence).toHaveAttribute("aria-pressed", "true");
   expect(await botIsMuted(page)).toBe(true);
   await hear(page, "silence");
   const before = await bubbles.count();

@@ -126,7 +126,7 @@ export function ThreadHeader({
             className={cn(
               "app-no-drag flex min-w-0 items-center gap-3",
               liveVoice
-                ? cn(TALL_TARGET, "rounded-full")
+                ? cn(TALL_TARGET, "rounded-full max-md:-me-1 max-md:gap-2")
                 : "-mx-2 rounded-lg px-2 py-1 transition-colors enabled:hover:bg-muted",
             )}
           >
