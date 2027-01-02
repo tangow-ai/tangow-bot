@@ -18,6 +18,7 @@ import {
 } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { runNotificationsEnabled } from "../../../packages/adapters/src/executor.js";
 import { openLiveSession as openGemini } from "../../../packages/adapters/src/gemini-live.js";
 import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
 import { startWorkerRun } from "../../../packages/testkit/src/worker-run-fixture.js";
@@ -2079,6 +2080,33 @@ it("does not report a run from before the pause that it follows only for a later
   await finish(result.continuationRunId, [{ kind: "text", text: "Answer two." }]);
   await vi.waitFor(() => expect(answers).toEqual([["late", "Answer two."]]));
   expect(reported).toEqual([result.continuationRunId]);
+});
+
+it("pushes the result of a request spoken before a pause once the voice resumed, not of a later one", async () => {
+  const data = await setup();
+  const pushes = (runId: string) =>
+    data.prisma.run
+      .findUniqueOrThrow({ where: { id: runId } })
+      .then((run) => runNotificationsEnabled(data.prisma, run));
+  const live = () =>
+    vi.waitFor(async () =>
+      expect(await data.prisma.thread.count({ where: { liveVoiceUntil: { not: null } } })).toBe(1),
+    );
+  const before = await conversation(data);
+  before.request("before");
+  const first = await before.sent();
+  await live();
+  expect(await pushes(first.id)).toBe(false);
+  before.controller.abort();
+  await vi.waitFor(async () => expect(await pushes(first.id)).toBe(true));
+  const resumed = await conversation(data);
+  await live();
+  expect(await pushes(first.id)).toBe(true);
+  await resumed.finish(first.id, []);
+  resumed.request("after");
+  await resumed.sent(2);
+  const second = await data.prisma.run.findFirstOrThrow({ where: { id: { not: first.id } } });
+  expect(await pushes(second.id)).toBe(false);
 });
 
 it("follows unread steering to the routine run that will read it, never the ended run", async () => {
