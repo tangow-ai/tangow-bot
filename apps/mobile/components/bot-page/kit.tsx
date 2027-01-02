@@ -168,7 +168,6 @@ export function Row({
   sublineTone = "muted",
   sublineLines = 1,
   value,
-  valueLines = 1,
   meta,
   chevron,
   expanded,
@@ -190,7 +189,6 @@ export function Row({
   sublineTone?: "muted" | "destructive";
   sublineLines?: number;
   value?: string | null;
-  valueLines?: number;
   meta?: ReactNode;
   chevron?: boolean | "down";
   expanded?: boolean;
@@ -241,7 +239,7 @@ export function Row({
         {meta}
       </View>
       {value ? (
-        <Text style={[styles.value, disabled && styles.dimmed]} numberOfLines={valueLines}>
+        <Text style={[styles.value, disabled && styles.dimmed]} numberOfLines={1}>
           {value}
         </Text>
       ) : null}
