@@ -53,6 +53,7 @@ let props: Props;
 let voice: ReturnType<typeof useVoice>;
 let root: Root;
 const markBotRead = vi.fn(async () => undefined);
+const markBotUnreadIfAway = vi.fn();
 const manuallyUnread = { current: new Set<string>() };
 
 const at = "2026-10-01T08:00:00.000Z";
@@ -136,6 +137,7 @@ function Probe({
     bots: [active],
     spaces: [{ bots: bots.map((id) => ({ ...OWN, id, unread })), pending }],
     markBotRead,
+    markBotUnreadIfAway,
     manuallyUnread,
   } as unknown as Roster;
   const snapshot = useMemo(
@@ -188,6 +190,7 @@ beforeEach(() => {
   });
   speaker.speak.mockClear();
   markBotRead.mockClear();
+  markBotUnreadIfAway.mockClear();
   manuallyUnread.current.clear();
   root = createRoot(document.createElement("div"));
 });
@@ -401,6 +404,15 @@ describe("voice mode", () => {
       await show({ unread: false });
       await show({ unread: true });
       expect(markBotRead).toHaveBeenCalledExactlyOnceWith("A", "space");
+    });
+
+    it("but not a reply of a silent bot, even once its voice is back", async () => {
+      await leave();
+      await act(async () => voice.live?.toggleSilent());
+      await show({ unread: true });
+      await act(async () => voice.live?.toggleSilent());
+      await show({ covered: true });
+      expect(markBotRead).not.toHaveBeenCalled();
     });
 
     it("but not when the person marked it unread by hand", async () => {
@@ -946,6 +958,54 @@ describe("voice mode", () => {
       expect(voice.live?.writes).toBe("Yes.");
       await change();
       expect(voice.live?.writes).toBeUndefined();
+    });
+
+    it("leaves unread what it answers alone away from its conversation, and only that", async () => {
+      vi.useFakeTimers();
+      try {
+        const say = await startSilent();
+        const settle = () => act(async () => vi.advanceTimersByTime(1_000));
+        await say("Seen in the conversation.");
+        await show({ active: { ...OWN, id: "B" } });
+        expect(voice.live?.reads).toBeUndefined();
+        await settle();
+        await say("The bot will write this.", true);
+        await settle();
+        expect(markBotUnreadIfAway).not.toHaveBeenCalled();
+        await say("Yes.");
+        await settle();
+        expect(markBotUnreadIfAway).toHaveBeenCalledExactlyOnceWith("A", "space");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("shows its words away from it for the time to read them, then what it asks", async () => {
+      vi.useFakeTimers();
+      try {
+        const say = await startSilent();
+        await say("I am on it.", true);
+        expect(voice.live).toMatchObject({ writes: undefined, reads: undefined });
+        await show({ active: { ...OWN, id: "B" } });
+        expect(voice.live?.reads).toBe("I am on it.");
+        await act(async () => vi.advanceTimersByTime(3_000));
+        await say("I am on it. One moment.", true);
+        await act(async () => vi.advanceTimersByTime(3_000));
+        expect(voice.live?.reads).toBe("I am on it. One moment.");
+        await act(async () => vi.advanceTimersByTime(3_000));
+        expect(voice.live?.reads).toBeUndefined();
+
+        await show({ pending: [pendingCard("text")] });
+        expect(voice.live?.reads).toBe("Which?");
+        await say("Lisbon or Porto?");
+        expect(voice.live?.reads).toBe("Lisbon or Porto?");
+        await say("");
+        expect(voice.live?.reads).toBe("Which?");
+        await act(async () => voice.live?.toggleSilent());
+        expect(voice.live).toMatchObject({ reads: undefined, waiting: true });
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

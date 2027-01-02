@@ -63,9 +63,13 @@ it("shows nothing for the bot whose voice is on, outside a group", () => {
 });
 
 it.each([
-  ["on", "Ada"],
-  ["opening", undefined],
-  ["paused", undefined],
-] as const)("names the voice's bot only while it is on: %s", (phase, named) => {
-  expect(voiceOnBot({ phase, bot: { id: "Ada" } })).toBe(named);
-});
+  ["on", false, "Ada"],
+  ["on", true, undefined],
+  ["opening", false, undefined],
+  ["paused", false, undefined],
+] as const)(
+  "names the voice's bot only while it is heard: %s, silent %s",
+  (phase, silent, named) => {
+    expect(voiceOnBot({ phase, silent, bot: { id: "Ada" } })).toBe(named);
+  },
+);

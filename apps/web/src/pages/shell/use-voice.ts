@@ -1,4 +1,4 @@
-import type { SpaceBot, VoiceStatus } from "@tangow/contracts";
+import type { PendingItem, SpaceBot, VoiceStatus } from "@tangow/contracts";
 import type { LiveVoiceEnd, ThreadView, VoiceWords } from "@tangow/core";
 import {
   botOf,
@@ -7,9 +7,12 @@ import {
   liveVoiceFailureOf,
   ownThreadCards,
   QUIET_TURN,
+  readingTime,
   rosterWaitsOnSecret,
+  speakable,
   speechFromBlocks,
   unwrittenWords,
+  WORDS_SETTLE_MS,
   waitsOnSecret,
 } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -66,6 +69,9 @@ function keepSilent(silent: boolean) {
   }
 }
 
+const questionOf = (card: PendingItem["card"] | undefined) =>
+  card && speakable(card.questions?.map(({ question }) => question).join("\n") || card.text);
+
 /** The bot's voice: readiness, voice mode, and reading replies aloud. */
 export function useVoice({
   roster,
@@ -85,7 +91,16 @@ export function useVoice({
   /** Another page of the shell stands in the conversation's place. */
   away: boolean;
 }) {
-  const { active, activeBotId, bots, inGroup, spaces, manuallyUnread, markBotRead } = roster;
+  const {
+    active,
+    activeBotId,
+    bots,
+    inGroup,
+    spaces,
+    manuallyUnread,
+    markBotRead,
+    markBotUnreadIfAway,
+  } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
   const [turn, setTurn] = useState(QUIET_TURN);
   const [line, setLine] = useState<VoiceLine | null>(null);
@@ -94,6 +109,9 @@ export function useVoice({
   /** The bot writes what its voice says instead of playing it. Kept on this device. */
   const [silent, setSilent] = useState(readSilent);
   const [words, setWords] = useState<VoiceWords | null>(null);
+  /** The voice's last words came in its open conversation, or have been on screen for the time it
+      takes to read them. */
+  const [read, setRead] = useState(false);
   const liveBot = mode.kind === "live" ? mode.bot : null;
   const voiceBot = botOf(spaces, liveBot?.id) ?? bots.find((bot) => bot.id === liveBot?.id);
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
@@ -105,12 +123,13 @@ export function useVoice({
     conversationShown.current = true;
     setMode({ kind: "off" });
   }
-  const waiting = detached && ownThreadCards(spaces, liveBot.id).length > 0;
-  /** Something came while the voice was opening or paused: a resumed voice never says it. */
+  const [card] = detached ? ownThreadCards(spaces, liveBot.id) : [];
+  const waiting = card !== undefined;
+  /** Something came while the voice was opening, paused or silent: it never says it later. */
   const unheard = useRef(false);
   function markReadWhileOn(bot: SpaceBot | undefined) {
     if (!bot?.unread) unheard.current = false;
-    else if (mode.kind !== "live" || mode.phase !== "on") unheard.current = true;
+    else if (mode.kind !== "live" || mode.phase !== "on" || silent) unheard.current = true;
     else if (detached && !unheard.current && !manuallyUnread.current.has(bot.id))
       void markBotRead(bot.id, bot.spaceId).catch(() => undefined);
   }
@@ -202,6 +221,24 @@ export function useVoice({
   useEffect(() => {
     if (mode.kind === "live") session.current?.setSilent(silent);
   }, [mode, silent]);
+
+  const said = words?.text;
+  useEffect(() => {
+    const written = !detached && !words?.repeats;
+    setRead(written);
+    if (!said || written) return;
+    const timer = window.setTimeout(() => setRead(true), readingTime(said));
+    return () => window.clearTimeout(timer);
+  }, [said]);
+
+  const noticed = useRef<string>(undefined);
+  useEffect(() => {
+    if (!detached || !silent) noticed.current = said;
+    if (!liveBot || !said || said === noticed.current || words?.repeats) return;
+    const { id, spaceId } = liveBot;
+    const timer = window.setTimeout(() => markBotUnreadIfAway(id, spaceId), WORDS_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [said, detached, silent]);
 
   const liveBotId = liveBot?.id;
   const messageSent = useCallback(
@@ -360,6 +397,8 @@ export function useVoice({
             },
             /** What the conversation writes of the voice, until it holds the same thing. */
             writes: silent && !detached ? unwrittenWords(words, voiceReply ?? null) : undefined,
+            /** What the pill shows away from the conversation: its words, then what it asks. */
+            reads: silent && detached ? (!read && said) || questionOf(card?.card) : undefined,
             thinking: turn.thinking && !silent,
             speaking: turn.speaking && !silent,
             levels,

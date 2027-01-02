@@ -145,10 +145,10 @@ export function useRoster({
     [updateBotUnread],
   );
   const markBotUnread = useCallback(
-    async (id: string) => {
+    async (id: string, spaceId?: string) => {
       manuallyUnread.current.add(id);
       try {
-        await rpc.threads.markUnread({ botId: id });
+        await rpc.threads.markUnread({ botId: id }, { context: { spaceId } });
       } catch (err) {
         manuallyUnread.current.delete(id);
         throw err;
@@ -169,6 +169,14 @@ export function useRoster({
       }
     },
     [markBotRead],
+  );
+
+  /** The server saves as read what a voice replies alone: nobody heard a silent one. */
+  const markBotUnreadIfAway = useCallback(
+    (id: string, spaceId: string) => {
+      if (routeBotId.current !== id) void markBotUnread(id, spaceId).catch(() => undefined);
+    },
+    [markBotUnread],
   );
 
   const refreshBots = useCallback(
@@ -534,6 +542,7 @@ export function useRoster({
     manuallyUnread,
     markBotRead,
     markBotUnread,
+    markBotUnreadIfAway,
     markBotReadIfVisible,
     refreshBots,
     switchSpace,

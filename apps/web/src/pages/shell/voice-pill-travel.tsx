@@ -50,9 +50,10 @@ export class VoicePillTravel extends Component<Props> {
     const pill = place === this.props.place || place === "hidden" ? null : shownPill();
     if (!pill) return null;
     const copy = this.props.place === null ? (pill.cloneNode(true) as HTMLElement) : null;
+    const box = pill.getBoundingClientRect();
     return {
       pill,
-      box: pill.getBoundingClientRect(),
+      box: copy && pill.dataset.card ? foldCard(copy, pill, box) : box,
       copy,
       opening: openingOf(pill)?.currentTime ?? null,
     };
@@ -93,6 +94,15 @@ export class VoicePillTravel extends Component<Props> {
   override render() {
     return <div ref={this.layer} className="pointer-events-none fixed inset-0 z-60" />;
   }
+}
+
+/** A card whose voice ends closes as the pill around its first line, which stays where it is. */
+function foldCard(copy: HTMLElement, card: HTMLElement, box: DOMRect) {
+  delete copy.dataset.card;
+  copy.querySelector("[data-voice-text]")?.remove();
+  const face = card.querySelector("[data-voice-line] > button")!.getBoundingClientRect();
+  const inset = face.x - box.x - 2;
+  return new DOMRect(box.x + inset, face.y - 2, box.width - 2 * inset, face.height + 4);
 }
 
 function arrivals(pill: HTMLElement) {
@@ -168,7 +178,7 @@ function close(
 
   const gone = { duration: motion.stepOut, easing: motion.ease, fill: "forwards" } as const;
   const swapped = { ...gone, delay: motion.stepOut, duration: 0 };
-  const [trigger, ...controls] = copy.children;
+  const [trigger, ...controls] = (copy.querySelector("[data-voice-line]") ?? copy).children;
   const [face = copy, ...words] = trigger?.children ?? [];
   for (const control of controls) control.animate({ opacity: 0 }, gone);
   for (const word of words) word.animate({ opacity: 0 }, title ? swapped : gone);
