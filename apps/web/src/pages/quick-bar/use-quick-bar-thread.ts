@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@tangow/contracts";
 import {
+  activeThreadRuns,
   drawsNothing,
   isActive,
   isRunTerminalEvent,
@@ -15,7 +16,6 @@ import { hasRenderableBlock } from "../../lib/message-blocks";
 import { rpc, setWindowSpace } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
 import {
-  activeThreadRuns,
   applyThreadSendReceipt,
   clearActiveThreadRuns,
   isThreadStateEvent,

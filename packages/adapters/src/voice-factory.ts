@@ -13,6 +13,21 @@ import {
   ScriptedVoiceProvider,
 } from "./scripted-voice.js";
 
+type LiveVoices = NonNullable<VoiceCatalogEntry["live"]>["voices"];
+
+const CHATGPT_VOICES: LiveVoices = [
+  { id: "cove", label: "Cove" },
+  { id: "arbor", label: "Arbor" },
+  { id: "breeze", label: "Breeze" },
+  { id: "ember", label: "Ember" },
+  { id: "juniper", label: "Juniper" },
+  { id: "maple", label: "Maple" },
+  { id: "sol", label: "Sol" },
+  { id: "spruce", label: "Spruce" },
+  { id: "vale", label: "Vale" },
+];
+const GEMINI_VOICES: LiveVoices = [{ id: "Fola", label: "Fola" }];
+
 export const VOICE_CATALOG = [
   {
     id: "elevenlabs",
@@ -30,6 +45,7 @@ export const VOICE_CATALOG = [
       company: "OpenAI",
       recommended: true,
       subscription: CODEX_CONNECTION_PROVIDER,
+      voices: CHATGPT_VOICES,
     },
   },
   {
@@ -50,7 +66,7 @@ export const VOICE_CATALOG = [
     description: "Live voice only.",
     transcribe: false,
     synthesize: false,
-    live: { name: "Google Gemini", company: "Google", relay: true },
+    live: { name: "Google Gemini", company: "Google", relay: true, voices: GEMINI_VOICES },
   },
 ] as const;
 

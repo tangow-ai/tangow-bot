@@ -118,12 +118,18 @@ test("the service chosen for voice mode is saved at once, for every space", asyn
   await service("Scripted").press("Enter");
   await expect(chosen).toHaveAccessibleName("Scripted");
   await expect(service("Scripted")).toBeFocused();
+  const voice = settings.getByLabel("Voice", { exact: true });
+  await expect(voice).toHaveValue("ada");
+  const saved = page.waitForResponse("**/rpc/voice/setLive");
+  await voice.selectOption("Ben");
+  await saved;
   await service("Back").press("Enter");
   await expect(service("Voice mode Scripted")).toBeFocused();
 
   await page.reload();
   await openUserSettings(page, "voice");
   await service("Voice mode Scripted").click();
+  await expect(voice).toHaveValue("ben");
   await settings.getByTestId("settings-space-switcher").click();
   await page.getByRole("menuitemradio", { name: "Family" }).click();
   await expect(settings.getByTestId("settings-space-switcher")).toContainText("Family");
@@ -209,7 +215,11 @@ test("the Voice page shows which service runs each use", async ({ page }, testIn
   await captureSpeech("none");
   const connected = { openai: "connected", gemini: "connected" };
   await capture("chatgpt", {
-    status: { liveProvider: "openai", liveConnections: { openai: "connected" } },
+    status: {
+      liveProvider: "openai",
+      liveVoiceId: "cove",
+      liveConnections: { openai: "connected" },
+    },
   });
   await capture("chatgpt-expired", {
     keys: ["gemini"],
@@ -219,6 +229,7 @@ test("the Voice page shows which service runs each use", async ({ page }, testIn
     keys: ["gemini", "elevenlabs"],
     status: {
       liveProvider: "gemini",
+      liveVoiceId: "Fola",
       liveConnections: connected,
       provider: "elevenlabs",
       voiceId: "sarah",

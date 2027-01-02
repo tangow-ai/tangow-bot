@@ -21,7 +21,7 @@ let actor: Actor;
 let botId: string;
 const sdpOffer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
 const heartbeat = { type: "heartbeat" };
-const voice = { provider: "scripted" };
+const voice = { provider: "scripted", voiceId: "fixture-voice" };
 
 beforeAll(async () => {
   db = await openPgliteDatabase();
@@ -66,6 +66,7 @@ function fixture(database?: typeof db.prisma) {
         credential: { kind: "subscription", token: "fixture" },
         sdpOffer: input.sdpOffer,
         instructions: "",
+        voiceId: "fixture-voice",
       },
       context,
     );

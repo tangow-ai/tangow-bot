@@ -15,7 +15,6 @@ const SERVICE = {
   sessions: "wss://api.openai.com/v1/live/",
 };
 const MODEL = "gpt-live-1.1-codex";
-const VOICE = "cove";
 const MAX_ANSWER_BYTES = 256 * 1024;
 const CLOSE_CONFIRMATION_MS = 1_000;
 
@@ -64,7 +63,7 @@ const eventSchema = z.discriminatedUnion("type", [
 ]);
 
 export async function openLiveSession(
-  { credential, sdpOffer, instructions }: LiveVoiceRequest,
+  { credential, sdpOffer, instructions, voiceId }: LiveVoiceRequest,
   signal: AbortSignal,
   service = SERVICE,
 ): Promise<LiveVoiceSession> {
@@ -83,7 +82,7 @@ export async function openLiveSession(
   const session = {
     model: MODEL,
     instructions,
-    audio: { output: { voice: VOICE } },
+    audio: { output: { voice: voiceId } },
     delegation: { type: "client", ack_filler: false },
   };
   const call = await createCall(service.calls, headers, { sdp: sdpOffer, session }, signal);

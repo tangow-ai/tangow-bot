@@ -1,8 +1,8 @@
 import type { LiveVoiceStreamEvent } from "@tangow/contracts";
+import type { VoiceTurn } from "@tangow/core";
 import { LIVE_VOICE_RELAY_MAX_BYTES } from "@tangow/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLiveVoice } from "./live-voice";
-import type { VoiceTurn } from "./live-voice-turn";
 
 const live = vi.hoisted(() => vi.fn());
 const relay = vi.hoisted(() => vi.fn());
