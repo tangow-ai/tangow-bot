@@ -67,7 +67,7 @@ export function lightAt(ms: number, gathered: number) {
     halo: Math.max(
       frame / 2,
       voiceLight.sweep * passing * fading,
-      HALO * soft((share - 0.17) / 0.36) * (1 - soft((share - 0.53) / 0.38)),
+      HALO * soft((share - 0.17) / 0.36) * (1 - soft((share - 0.5) / 0.4)),
     ),
     crownWidth: mix(3, 1, soft((share - 0.35) / 0.65)),
   };

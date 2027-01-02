@@ -21,7 +21,21 @@ import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
 import { pillFillAt } from "../lib/voice-light";
-import { AVATAR, END, GAP, NAME_GAP, pillAt, pillStops, START } from "../lib/voice-pill-shape";
+import {
+  AVATAR,
+  DETACHED_DROP,
+  END,
+  GAP,
+  HEADER_NAME,
+  HEADER_SIDE,
+  mix,
+  NAME_FADE,
+  NAME_FONT_SCALE,
+  NAME_GAP,
+  pillAt,
+  pillStops,
+  START,
+} from "../lib/voice-pill-shape";
 import { BotAvatar } from "./bot-avatar";
 import { GlassBackdrop } from "./glass";
 import { NativeSymbol } from "./native-symbol";
@@ -39,19 +53,14 @@ export type VoiceView = {
   level: SharedValue<number>;
 };
 
-/** A header button, its margin and the air beside it, on each side of the pill. */
-const HEADER_SIDE = 77;
 /** From the pill's end to the controls that the cross comes after. */
 const CROSS_ROOM = GAP + sizes.quickReply + END;
-/** Over how much of its end a name that is cut fades. */
-const FADE = 16;
 /** Longer than any name gets. */
 const MASK = 320;
-/** From the header's row to the one below it, where the pill is once its conversation has left. */
-const DETACHED_DROP = 68;
+/** How long the closed pill stays over the title it gives its place to, which the header draws late. */
+export const HANDBACK_MS = 80;
 /** The share of the page's way out over which the pill goes down. */
-const DROP_SPAN = 0.62;
-const MAX_FONT_SCALE = 1.2;
+export const DROP_SPAN = 0.62;
 
 /**
  * The voice in the bot's name: one pill above the navigation, always centred. It grows out of the
@@ -102,7 +111,7 @@ export function VoicePill({
   const name = nameWidth ?? 0;
   const resume = (resumeWidth ?? 0) + 2 * GAP;
   const stops = useMemo(
-    () => pillStops(name, resume, widest, Math.min(fontScale, MAX_FONT_SCALE)),
+    () => pillStops(name, resume, widest, Math.min(fontScale, NAME_FONT_SCALE)),
     [name, resume, widest, fontScale],
   );
 
@@ -112,8 +121,8 @@ export function VoicePill({
   useEffect(() => {
     if (!view) return;
     const close = () => {
-      setKept(null);
       closed.current?.();
+      setTimeout(() => setKept(null), HANDBACK_MS);
     };
     const go = (to: number, done?: () => void) =>
       withTiming(to, reducedMotion ? { duration: 0 } : SPRING_TIMING, (finished) => {
@@ -132,7 +141,17 @@ export function VoicePill({
   const inset = useDerivedValue(() => (widest - shape.get().width) / 2);
   const drop = useAnimatedStyle(() => {
     const way = Math.min(1, Math.max(0, place.get() / DROP_SPAN));
-    return { transform: [{ translateY: DETACHED_DROP * way * way * (3 - 2 * way) }] };
+    // Away from the header there is no title to close into: it goes out whole.
+    const there = mix(1, shown.get(), way);
+    return reducedMotion
+      ? {
+          opacity: there * Math.abs(2 * way - 1),
+          transform: [{ translateY: DETACHED_DROP * Math.round(way) }],
+        }
+      : {
+          opacity: there,
+          transform: [{ translateY: DETACHED_DROP * way * way * (3 - 2 * way) }],
+        };
   });
   const skin = useAnimatedStyle(() => ({
     left: inset.get(),
@@ -147,20 +166,26 @@ export function VoicePill({
     transform: [{ translateX: inset.get() + START * shape.get().ends }],
   }));
   const cut = useAnimatedStyle(() => {
-    const seen = shape.get().name;
+    const seen = shape.get().name / shape.get().scale;
     // The fade is there as soon as a few points are cut, so that no letter reaches the bars.
     const whole = 1 - Math.min(1, Math.max(0, name - seen) / 4);
-    return { transform: [{ translateX: seen + FADE * whole - MASK }] };
+    return { transform: [{ translateX: seen + NAME_FADE * whole - MASK }] };
   });
+  const sized = useAnimatedStyle(() => ({ transform: [{ scale: shape.get().scale }] }));
+  // As the pill closes, its controls are gone before half of the way.
+  const clear = (seen: number) => {
+    "worklet";
+    return present ? seen : Math.max(0, 2 * seen - 1);
+  };
   const cross = useAnimatedStyle(() => {
     const { ends } = shape.get();
     return {
-      opacity: ends,
+      opacity: clear(ends),
       transform: [{ translateX: END * (1 - ends) - inset.get() }, { scale: ends }],
     };
   });
   const held = useAnimatedStyle(() => ({
-    opacity: open.get(),
+    opacity: clear(open.get()),
     transform: [
       { translateX: CROSS_ROOM * (1 - shape.get().ends) - inset.get() },
       { scale: open.get() },
@@ -177,7 +202,6 @@ export function VoicePill({
   const muted = view.microphone !== "open";
   const ink = tokens.foreground;
   const light = voiceLight.tint[characterById(bot.avatarCharacter).shape][appearance];
-  const title = nativeTextStyle("title", { size: 17, weight: 600 });
   const stop = stops[!present ? "title" : paused ? "paused" : opens ? "talk" : "cross"];
   return (
     <Animated.View pointerEvents="box-none" style={[styles.row, { top: insets.top }, drop]}>
@@ -227,19 +251,21 @@ export function VoicePill({
               size={AVATAR}
               live={!reducedMotion}
             />
-            <MaskedView
-              style={styles.name}
-              maskElement={<Animated.View style={[styles.mask, cut]} />}
-            >
-              <Text
-                numberOfLines={1}
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                onLayout={(event) => setName(event.nativeEvent.layout.width)}
-                style={[title, { color: ink }]}
+            <Animated.View style={[styles.sized, sized]}>
+              <MaskedView
+                style={styles.name}
+                maskElement={<Animated.View style={[styles.mask, cut]} />}
               >
-                {bot.name}
-              </Text>
-            </MaskedView>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={NAME_FONT_SCALE}
+                  onLayout={(event) => setName(event.nativeEvent.layout.width)}
+                  style={[HEADER_NAME, { color: ink }]}
+                >
+                  {bot.name}
+                </Text>
+              </MaskedView>
+            </Animated.View>
           </PressScale>
         </Animated.View>
         <Animated.View
@@ -259,7 +285,7 @@ export function VoicePill({
             >
               <Text
                 numberOfLines={1}
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                maxFontSizeMultiplier={NAME_FONT_SCALE}
                 style={[nativeTextStyle("capsule"), { color: tokens.primaryForeground }]}
               >
                 {t("Resume")}
@@ -272,6 +298,7 @@ export function VoicePill({
             style={[styles.talking, talking]}
           >
             <VoiceBars
+              bar={stops.bar}
               ready={view.phase === "on"}
               open={!muted}
               thinking={view.thinking}
@@ -295,7 +322,7 @@ export function VoicePill({
         {/* Measured apart: the button takes its width from this one. */}
         <View {...hiddenFromReaders(true)} pointerEvents="none" style={styles.measure}>
           <Text
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            maxFontSizeMultiplier={NAME_FONT_SCALE}
             onLayout={(event) => setResume(event.nativeEvent.layout.width)}
             style={nativeTextStyle("capsule")}
           >
@@ -355,7 +382,7 @@ function RoundButton({
       selected={filledIcon ? filled : undefined}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.round, { backgroundColor: tokens.secondary, opacity: disabled ? 0.5 : 1 }]}
+      style={[styles.round, { backgroundColor: tokens.secondary }]}
     >
       <Animated.View style={[styles.icon, off]}>
         <NativeSymbol {...icon} size={16} color={tokens.foreground} />
@@ -409,18 +436,19 @@ const styles = StyleSheet.create({
   row: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   pill: { height: sizes.composerTarget, justifyContent: "center" },
   skin: { position: "absolute", top: 0, bottom: 0, borderRadius: radii.pill },
-  lead: { position: "absolute", start: 0 },
+  lead: { position: "absolute", left: 0 },
   bot: { flexDirection: "row", alignItems: "center", gap: NAME_GAP },
+  sized: { transformOrigin: "left" },
   name: { width: MASK, flexDirection: "row" },
   measure: { position: "absolute", width: MASK, flexDirection: "row", opacity: 0 },
   mask: {
     width: MASK,
     height: "100%",
-    experimental_backgroundImage: `linear-gradient(to right, #000 ${100 * (1 - FADE / MASK)}%, transparent)`,
+    experimental_backgroundImage: `linear-gradient(to right, #000 ${100 * (1 - NAME_FADE / MASK)}%, transparent)`,
   },
   room: {
     position: "absolute",
-    end: CROSS_ROOM,
+    right: CROSS_ROOM,
     alignItems: "flex-end",
     justifyContent: "center",
     transformOrigin: "right",
@@ -432,8 +460,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  talking: { position: "absolute", end: 0, flexDirection: "row", alignItems: "center", gap: GAP },
-  cross: { position: "absolute", end: END, transformOrigin: "right" },
+  talking: { position: "absolute", right: 0, flexDirection: "row", alignItems: "center", gap: GAP },
+  cross: { position: "absolute", right: END, transformOrigin: "right" },
   round: { width: sizes.quickReply, height: sizes.quickReply, borderRadius: radii.pill },
   icon: {
     ...StyleSheet.absoluteFill,

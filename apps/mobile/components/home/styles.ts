@@ -28,6 +28,8 @@ const HEADER_PADDING_BOTTOM = 10;
 export const HEADER_TITLE_INSET = MARGIN + HEADER_BUTTON + 8;
 /** Dynamic Type may grow the space name only this far: it must stay between the two buttons. */
 export const SPACE_NAME_MAX_SCALE = 1.3;
+/** And a tab's large title, which stays whole on one line, above the voice's pill. */
+export const TITLE_MAX_SCALE = 1.4;
 export const PAGE_DOT = 6;
 export const PAGE_DOT_CURRENT = 16;
 

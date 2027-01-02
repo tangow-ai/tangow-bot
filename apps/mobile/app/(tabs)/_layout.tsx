@@ -6,7 +6,9 @@ import { InboxProvider, useInbox } from "../../components/home/inbox-provider";
 import { createHomeStyles } from "../../components/home/styles";
 import { HomeTabBar } from "../../components/home/tab-bar";
 import { native, useThemedStyles } from "../../lib/native";
+import { useRootStack, useVoiceBotId } from "../../lib/phone-voice";
 import {
+  botInTabs,
   chatAction,
   chatRoute,
   clearPendingChat,
@@ -14,6 +16,7 @@ import {
   selectedTab,
   usePendingChat,
 } from "../../lib/tab-navigation";
+import { useVoicePlace } from "../../lib/use-voice-place";
 
 function TabsGate() {
   const styles = useThemedStyles(createHomeStyles);
@@ -22,6 +25,8 @@ function TabsGate() {
   const router = useRouter();
   const pending = usePendingChat();
   const primaryId = primaryBot?.id;
+  const voiceId = useVoiceBotId();
+  useVoicePlace(useRootStack((root) => voiceId !== undefined && botInTabs(root) === voiceId));
   const waiting = pending?.to.pathname === "/thread" && !me;
 
   useLayoutEffect(() => {
