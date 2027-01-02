@@ -560,6 +560,17 @@ describe("a microphone turned off in macOS while the app runs", () => {
     expect(onEnd).toHaveBeenCalledExactlyOnceWith("blocked");
   });
 
+  it.each(["Headset (Bluetooth LE)", "Desk microphone (046d:0825)"])(
+    "ends a voice that %s gives only zeros from the start",
+    async (label) => {
+      silenced = true;
+      track.label = label;
+      const { onEnd } = await openReady();
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(onEnd).toHaveBeenCalledExactlyOnceWith("blocked");
+    },
+  );
+
   it.each([
     "Noise remover (Virtual)",
     "Noise remover and headset (Aggregate)",
