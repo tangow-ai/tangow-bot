@@ -40,14 +40,18 @@ export function forgetPhoneVoice() {
   set(null);
 }
 
+function listen(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function usePhoneVoice() {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => current,
-  );
+  return useSyncExternalStore(listen, () => current);
+}
+
+/** Only whose voice it is, so that a screen does not render again each time the voice changes. */
+export function useVoiceBotId() {
+  return useSyncExternalStore(listen, () => current?.bot.id);
 }
 
 /** Something read from the root stack's state, from any component, each time it changes. */

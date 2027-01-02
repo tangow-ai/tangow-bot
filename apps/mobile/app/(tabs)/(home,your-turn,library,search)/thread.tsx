@@ -267,7 +267,7 @@ import {
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
 import { openingRowCount } from "../../../lib/opening-rows";
-import { usePhoneVoice } from "../../../lib/phone-voice";
+import { useVoiceBotId } from "../../../lib/phone-voice";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import {
   pickDocuments,
@@ -537,7 +537,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     editWidget?: string;
   }>();
   const inGroup = Boolean(groupId);
-  const voiceId = usePhoneVoice()?.bot.id;
+  const voiceId = useVoiceBotId();
   const holdsVoice = !inGroup && voiceId !== undefined && voiceId === botId;
   // Another bot's voice floats on the row below the bar: the oldest messages stop under it.
   const underVoice = voiceId !== undefined && !holdsVoice;
