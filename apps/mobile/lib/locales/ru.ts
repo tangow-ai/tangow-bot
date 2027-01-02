@@ -679,6 +679,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Use this model": "Использовать эту модель",
   Voice: "Голос",
   "End voice": "Завершить голосовой режим",
+  "Voice on": "Голосовой режим включён",
   "Mute microphone": "Выключить микрофон",
   Resume: "Продолжить",
   Webhook: "Вебхук",

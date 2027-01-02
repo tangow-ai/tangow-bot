@@ -99,6 +99,7 @@ export const FR_MESSAGES: Record<string, string> = {
   Computer: "Ordinateur",
   Voice: "Voix",
   "End voice": "Terminer la voix",
+  "Voice on": "Voix activée",
   "Mute microphone": "Couper le micro",
   Resume: "Reprendre",
   Integrations: "Intégrations",

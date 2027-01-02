@@ -150,6 +150,7 @@ import { ComputerCard } from "../../../components/computer-card";
 import { DictationPreview } from "../../../components/dictation-preview";
 import { useReduceTransparency } from "../../../components/glass";
 import { GroupAvatar } from "../../../components/group-avatar";
+import { HeaderName } from "../../../components/header-name";
 import { useInboxNow } from "../../../components/home/inbox-provider";
 import { useTabBarTop } from "../../../components/home/tab-bar";
 import { DrawingPreview } from "../../../components/home-widget-viewer";
@@ -185,6 +186,7 @@ import { ThreadProviders } from "../../../components/thread-providers";
 import { TypingBubble } from "../../../components/typing-bubble";
 import { UserAvatar } from "../../../components/user-avatar";
 import { AgentLabel, UserBubble } from "../../../components/user-bubble";
+import { VoiceBackButton, YieldsToVoice } from "../../../components/voice-layer";
 import { WidgetCard } from "../../../components/widget-card";
 import type {
   MobileBot,
@@ -265,6 +267,7 @@ import {
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
 import { openingRowCount } from "../../../lib/opening-rows";
+import { usePhoneVoice } from "../../../lib/phone-voice";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import {
   pickDocuments,
@@ -292,7 +295,9 @@ import type {
   ThreadComposerOptions,
 } from "../../../lib/use-thread-composer";
 import { useThreadComposer } from "../../../lib/use-thread-composer";
+import { useVoicePlace } from "../../../lib/use-voice-place";
 import { speakText } from "../../../lib/voice";
+import { AVATAR, NAME_GAP, TITLE } from "../../../lib/voice-pill-shape";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
 type ReplyTarget = { message: MobileMessage; messageId: EntryId; artifactId?: string };
@@ -1006,9 +1011,24 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             count: taskCount,
           });
 
+  const voiceId = usePhoneVoice()?.bot.id;
+  const holdsVoice = !inGroup && voiceId !== undefined && voiceId === botId;
+  useVoicePlace(holdsVoice);
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: displayName || t("Thread"),
+      // The system's own back button slides under the pill as the page leaves, and cannot fade.
+      unstable_headerLeftItems:
+        holdsVoice && (navigation.getState()?.index ?? 0) > 0
+          ? () => [
+              {
+                type: "custom",
+                hidesSharedBackground: true,
+                element: <VoiceBackButton onPress={() => navigation.goBack()} />,
+              },
+            ]
+          : undefined,
       // The thread runs under the bar, whose buttons take glass on iOS 26; ThreadScrollEdge keeps the title legible.
       // Under Reduce Transparency the bar stays opaque: iOS hides a thread laid under a transparent one.
       headerTransparent: barTransparent,
@@ -1017,11 +1037,13 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       // opened by a long press; a short press opens the bot's page.
       headerTitle: () => {
         const title = (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 }}>
+          <View
+            style={{ flexDirection: "row", alignItems: "center", gap: NAME_GAP, flexShrink: 1 }}
+          >
             {!inGroup && currentBot ? (
               <BotAvatar
                 character={currentBot.avatarCharacter}
-                size={34}
+                size={AVATAR}
                 status={currentBotStatus}
                 muted={rosterMuted(currentBot)}
                 live
@@ -1035,17 +1057,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 label={groupMemberNames || undefined}
               />
             ) : null}
-            <Text
-              numberOfLines={1}
-              style={{
-                ...nativeTextStyle("title", { size: 17, weight: 600 }),
-                color: tokens.foreground,
-                // A long name truncates rather than running under the task ring.
-                flexShrink: 1,
-              }}
-            >
-              {displayName || t("Thread")}
-            </Text>
+            <HeaderName>{displayName || t("Thread")}</HeaderName>
           </View>
         );
         // The ring joins once the thread has loaded: tasks already running then stand open from
@@ -1058,28 +1070,32 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         ) : (
           title
         );
-        const titleStyle = { alignItems: "center", maxWidth: 240 } as const;
+        const titleStyle = { alignItems: "center", maxWidth: TITLE } as const;
         // A group has no bot actions: a plain title, so iOS never draws it as a disabled control.
         if (inGroup || !botId) {
           return (
-            <View accessible accessibilityLabel={displayName || t("Thread")} style={titleStyle}>
-              {title}
-            </View>
+            <YieldsToVoice>
+              <View accessible accessibilityLabel={displayName || t("Thread")} style={titleStyle}>
+                {title}
+              </View>
+            </YieldsToVoice>
           );
         }
         return (
-          <NativeMenu
-            compact
-            accessibilityLabel={titleLabel}
-            actions={botMenuActions}
-            onPrimaryAction={
-              shared ? undefined : () => router.push({ pathname: "/bot", params: { botId } })
-            }
-            onAndroidOpen={() => setBotActionsOpen(true)}
-            style={titleStyle}
-          >
-            {titleWithTasks}
-          </NativeMenu>
+          <YieldsToVoice botId={botId}>
+            <NativeMenu
+              compact
+              accessibilityLabel={titleLabel}
+              actions={botMenuActions}
+              onPrimaryAction={
+                shared ? undefined : () => router.push({ pathname: "/bot", params: { botId } })
+              }
+              onAndroidOpen={() => setBotActionsOpen(true)}
+              style={titleStyle}
+            >
+              {titleWithTasks}
+            </NativeMenu>
+          </YieldsToVoice>
         );
       },
       headerRight: () =>
@@ -1130,6 +1146,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     groupAvatarItems,
     groupId,
     groupMemberNames,
+    holdsVoice,
     inGroup,
     shared,
     botMenuActions,

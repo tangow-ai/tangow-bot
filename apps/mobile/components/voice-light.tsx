@@ -88,7 +88,7 @@ export function VoiceLight({
     cancelAnimation(clock);
     if (phase === "on" && !reducedMotion) {
       gathered.set(withTiming(GATHER_MS, linear(GATHER_MS), out));
-    } else {
+    } else if (gathered.get() < motion.gather) {
       // Stopped on its way into the pill, the light no longer fills it.
       cancelAnimation(gathered);
       shown.set(

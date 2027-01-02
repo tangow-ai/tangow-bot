@@ -14,8 +14,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { ReanimatedScreenProvider } from "react-native-screens/reanimated";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
 import { CrashScreen } from "../components/crash-screen";
+import { VoiceLayer } from "../components/voice-layer";
 import {
   currentApiBase,
   loadApiBase,
@@ -46,7 +48,16 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export { CrashScreen as ErrorBoundary };
 
-export default function Layout() {
+/** The voice's pill follows the screens' own transitions, which this provider hands out. */
+export default function RootLayout() {
+  return (
+    <ReanimatedScreenProvider>
+      <Layout />
+    </ReanimatedScreenProvider>
+  );
+}
+
+function Layout() {
   const { t } = useI18n();
   const [ready, setReady] = useState(false);
   const resolved = useResolvedAppearance();
@@ -281,6 +292,7 @@ export default function Layout() {
               <Stack.Screen name="computer" options={{ title: t("Computer") }} />
             </Stack>
             <ComputerUpdateProgress />
+            <VoiceLayer />
           </ThemeProvider>
         ) : null}
       </KeyboardProvider>

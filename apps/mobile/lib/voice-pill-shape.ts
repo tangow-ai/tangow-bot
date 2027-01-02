@@ -1,4 +1,5 @@
 import { sizes } from "@tangow/ui-tokens";
+import { nativeTextStyle } from "./typography";
 
 export const AVATAR = 34;
 export const NAME_GAP = 10;
@@ -8,7 +9,12 @@ export const END = 6;
 /** The bars, the microphone and the gap between them. */
 const TALK = 71;
 /** The widest the header's own title gets. */
-const TITLE = 240;
+export const TITLE = 240;
+/** The bot's name, in the header and in the pill alike. */
+export const HEADER_NAME = nativeTextStyle("title", { size: 17, weight: 600 });
+export const NAME_FONT_SCALE = 1.2;
+/** Over how much of its end a name that is cut fades. */
+export const NAME_FADE = 8;
 const HEAD = AVATAR + NAME_GAP;
 /** What the cross adds to the title: itself and the air at both ends. */
 const CROSS = START + GAP + sizes.quickReply + END;

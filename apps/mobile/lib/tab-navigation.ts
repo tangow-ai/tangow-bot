@@ -31,6 +31,13 @@ export function selectedTabRoutes(root: NavState | undefined): NavState["routes"
   return selectedTab(root)?.state?.routes ?? [];
 }
 
+/** The bot whose conversation the tabs show, even under a screen that covers them. */
+export function botInTabs(root: NavState | undefined): string | undefined {
+  const route = selectedTabRoutes(root).at(-1);
+  if (route?.name === "group-thread") return undefined;
+  return (route?.params as { botId?: string } | undefined)?.botId;
+}
+
 type Chat = {
   pathname: "/thread" | "/group-thread";
   params: Record<string, string | undefined>;

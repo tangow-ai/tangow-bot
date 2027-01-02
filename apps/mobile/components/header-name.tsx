@@ -1,0 +1,46 @@
+import MaskedView from "@react-native-masked-view/masked-view";
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useMobileTokens } from "../lib/native";
+import { HEADER_NAME, NAME_FADE, NAME_FONT_SCALE } from "../lib/voice-pill-shape";
+
+/** A conversation's name in its header, cut as the voice's pill cuts it: a short fade, no ellipsis. */
+export function HeaderName({ children }: { children: string }) {
+  const tokens = useMobileTokens();
+  const [room, setRoom] = useState(0);
+  const [name, setName] = useState(0);
+  const cut = name > room + 1;
+  return (
+    <MaskedView
+      style={styles.room}
+      onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
+      maskElement={
+        <View style={styles.mask}>
+          <View style={styles.solid} />
+          <View style={cut ? styles.fade : styles.end} />
+        </View>
+      }
+    >
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="clip"
+        maxFontSizeMultiplier={NAME_FONT_SCALE}
+        onTextLayout={(event) => setName(event.nativeEvent.lines[0]?.width ?? 0)}
+        style={[HEADER_NAME, { color: tokens.foreground }]}
+      >
+        {children}
+      </Text>
+    </MaskedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  room: { flexShrink: 1 },
+  mask: { flex: 1, flexDirection: "row" },
+  solid: { flex: 1, backgroundColor: "#000" },
+  end: { width: NAME_FADE, backgroundColor: "#000" },
+  fade: {
+    width: NAME_FADE,
+    experimental_backgroundImage: "linear-gradient(to right, #000, transparent)",
+  },
+});
