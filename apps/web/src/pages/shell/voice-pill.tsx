@@ -325,7 +325,8 @@ function VoiceBars({
     >
       {voiceArch.map((height, bar) => (
         <span
-          key={bar}
+          // A new bar when the movement stops: the loop it leaves clears the heights it drew.
+          key={`${bar}-${moving}`}
           className="min-h-0.75 w-0.75 rounded-full bg-current"
           style={reducedMotion && clay ? { height: `${height * 100}%` } : undefined}
         />
