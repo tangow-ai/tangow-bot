@@ -305,6 +305,7 @@ import {
   reactToThreadMessage,
   readSessionEntries,
   resolveThreadTarget,
+  runsSentenceReaches,
   sendThreadMessage,
   setThreadUnreadState,
   stopThreadRuns,
@@ -5800,7 +5801,9 @@ async function refuseCard(
   { botId, ...card }: { botId: string; runId: string; messageId: string },
 ) {
   const { threadId } = await resolveThreadTarget(deps.prisma, actor, { botId });
-  const waiting = await deps.prisma.run.count({ where: { threadId, status: "waiting_input" } });
+  const waiting = await deps.prisma.run.count({
+    where: { ...runsSentenceReaches(threadId, botId), status: "waiting_input" },
+  });
   if (waiting !== 1) return false;
   const { spaceId, userId } = actor;
   const answer = { spaceId, threadId, ...card, answeredByUserId: userId, answer: "deny" };
