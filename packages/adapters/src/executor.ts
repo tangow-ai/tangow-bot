@@ -8130,15 +8130,20 @@ export async function runNotificationsEnabled(
       },
     },
   });
-  // A live voice says what comes of the person's own messages, so their runs stay silent while
-  // it is on. A run that started by itself is not spoken and notifies as usual.
+  // A live voice says what comes of what the person asked aloud, so those runs stay silent while
+  // it is on. What they typed, and a run that started by itself, notify as usual.
   const liveUntil = source?.thread.liveVoiceUntil;
-  if (
-    liveUntil &&
-    liveUntil > new Date() &&
-    (run.trigger === "user" || (await followUpSourceRole(prisma, run)) === "user")
-  )
-    return false;
+  if (liveUntil && liveUntil > new Date() && run.sourceMessageId) {
+    const asked = await prisma.sessionEntry.findUnique({
+      where: { id: run.sourceMessageId },
+      select: { type: true, payload: true, seq: true },
+    });
+    if (
+      (asked?.payload as { voice?: true } | undefined)?.voice &&
+      (run.trigger === "user" || (await followUpSourceRole(prisma, run, asked)) === "user")
+    )
+      return false;
+  }
   // A group its person silenced stays quiet, even for a routine they subscribed to.
   return notificationsEnabled({
     groupId: source?.thread.groupId ?? null,
