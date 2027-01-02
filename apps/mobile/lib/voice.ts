@@ -4,13 +4,24 @@ import type { ApiRequestContext } from "./api";
 import { captureApiRequestContext, rpc } from "./api";
 import { t } from "./i18n";
 import { explainedError } from "./server-error";
+import { getPhoneVoice } from "./voice-live";
 
 type SpeechOptions = { voiceId?: string; botId?: string };
 export const VOICE_RESPONSE_TIMEOUT_MS = 70_000;
 export const MAX_VOICE_AUDIO_BYTES = 16 * 1024 * 1024;
 const MAX_VOICE_ERROR_BYTES = 64 * 1024;
 
+const playing = new Set<() => void>();
+let reading = 0;
+
+export function stopReading() {
+  reading++;
+  for (const stop of playing) stop();
+}
+
 export async function speakText(text: string, opts: SpeechOptions = {}): Promise<boolean> {
+  if (getPhoneVoice()?.view) return false;
+  const started = reading;
   const requestContext = await captureApiRequestContext();
   const prepared = await rpc<{ ready: boolean; utterances: string[] }>(
     "voice/prepare",
@@ -19,7 +30,10 @@ export async function speakText(text: string, opts: SpeechOptions = {}): Promise
   );
   if (!prepared.ready) return false;
   for (const utterance of prepared.utterances) {
-    await playMpeg(await renderUtterance(utterance, opts, requestContext));
+    if (started !== reading) break;
+    const bytes = await renderUtterance(utterance, opts, requestContext);
+    if (started !== reading) break;
+    await playMpeg(bytes);
   }
   return true;
 }
@@ -104,12 +118,15 @@ async function playWithHtmlAudio(AudioCtor: typeof Audio, bytes: Uint8Array): Pr
 }
 
 async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
+  const started = reading;
   const { createAudioPlayer, setAudioModeAsync } = await import("expo-audio");
+  if (started !== reading) return;
   await setAudioModeAsync({
     playsInSilentMode: true,
     interruptionMode: "mixWithOthers",
     shouldPlayInBackground: false,
   });
+  if (started !== reading) return;
   const file = new File(Paths.cache, `tangow-voice-${Date.now()}.mp3`);
   file.create({ overwrite: true });
   file.write(bytesToBase64(bytes), { encoding: "base64" });
@@ -122,6 +139,7 @@ async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        playing.delete(finish);
         sub.remove();
         if (error) reject(error);
         else resolve();
@@ -148,6 +166,7 @@ async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
         }
       });
       try {
+        playing.add(finish);
         player.play();
       } catch (error) {
         finish(error instanceof Error ? error : explainedError(t("Could not play that clip.")));

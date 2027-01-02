@@ -4,11 +4,13 @@ import { Alert } from "react-native";
 import { rpc } from "./api";
 import { failureText } from "./failure-text";
 import { t } from "./i18n";
+import { resetPhoneVoice } from "./voice-live";
 
 export function confirmDeleteBot(bot: { id: string; name: string }, onDeleted: () => void) {
   const remove = async (deleteMemories: boolean) => {
     try {
       await rpc("bots/remove", { botId: bot.id, deleteMemories });
+      resetPhoneVoice(bot.id);
       onDeleted();
     } catch (error) {
       Alert.alert(t("Could not delete bot"), failureText(error, t("Try again.")));
@@ -56,7 +58,10 @@ export function clearConversation(botId: string, onCleared?: () => void) {
 
 export function archiveBot(botId: string, onArchived: () => void) {
   void rpc("bots/archive", { botId })
-    .then(onArchived)
+    .then(() => {
+      resetPhoneVoice(botId);
+      onArchived();
+    })
     .catch((error) => Alert.alert(t("Could not archive bot"), failureText(error, t("Try again."))));
 }
 

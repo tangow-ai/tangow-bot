@@ -33,7 +33,12 @@ export function rosterWaitsOnSecret(spaces: Space[], botId: string) {
 
 /** A secret is asked, or a card that cannot be read here waits: what is said must not be heard. */
 export function waitsOnSecret(
-  snapshot: Pick<ThreadSnapshot, "activeRuns" | "run" | "entries"> | null,
+  snapshot:
+    | (Pick<ThreadSnapshot, "entries"> & {
+        activeRuns?: { id: string; status: string }[];
+        run: { id: string; status: string } | null;
+      })
+    | null,
   view: Pick<ThreadView, "open" | "rows">,
 ) {
   const asksSecret = view.open.some(({ itemId }) => {

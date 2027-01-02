@@ -38,6 +38,7 @@ import {
   signIn,
   signOut,
   signUp,
+  streamLiveVoice,
   subscribeThread,
 } from "./api.js";
 import { homeWidgetLibrary } from "./home-widgets.js";
@@ -1603,6 +1604,34 @@ describe("mobile API authentication", () => {
     expect(restartedApi.selectedSpaceId()).toBeNull();
     expect(storage.has("tangow.space_rollback")).toBe(false);
   });
+});
+
+it("keeps the voice on its original space, skips future events and rejects an RPC stream error", async () => {
+  const request = vi.fn(
+    async () =>
+      new Response(
+        'data: {"json":{"type":"future"}}\r\n\r\ndata: {"json":{"type":"heard"}}\r\n\r\n' +
+          'event: error\ndata: {"json":{"code":"INTERNAL_SERVER_ERROR"}}\n\ndata: {"json":{"type":"heard"}}\n\n',
+      ),
+  );
+  vi.stubGlobal("fetch", request);
+  const context = {
+    apiBase: "https://voice.example",
+    headers: { authorization: "Bearer example", "x-tangow-space-id": "home" },
+  };
+  const events = streamLiveVoice(
+    { botId: "bot", sdpOffer: "offer" },
+    context,
+    new AbortController().signal,
+  );
+  await expect(events.next()).resolves.toEqual({ done: false, value: { type: "heard" } });
+  expect(request).toHaveBeenCalledWith(
+    "https://voice.example/rpc/voice/live",
+    expect.objectContaining({
+      headers: expect.objectContaining(context.headers),
+    }),
+  );
+  await expect(events.next()).rejects.toThrow();
 });
 
 describe("mobile thread subscription", () => {

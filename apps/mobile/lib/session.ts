@@ -3,6 +3,7 @@ import { resetHomeWidgets } from "./home-widgets";
 import { stopLiveNotifications } from "./live-notifications";
 import { SESSION_KEY } from "./session-keys";
 import * as SecureStore from "./session-store";
+import { resetPhoneVoice } from "./voice-live";
 
 /** In-memory gate so a failed SecureStore wipe cannot keep sending the old bearer. */
 let sessionInvalidated = false;
@@ -22,6 +23,7 @@ export async function saveSessionToken(token: string) {
 
 /** Clears the session. Returns false only when SecureStore could neither delete nor overwrite. */
 export async function clearSessionToken(): Promise<boolean> {
+  resetPhoneVoice();
   resetBotPage();
   resetHomeWidgets();
   await stopLiveNotifications(true).catch(() => undefined);
