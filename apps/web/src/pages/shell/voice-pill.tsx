@@ -6,7 +6,7 @@ import type { voiceClay } from "@tangow/ui-tokens";
 import { voiceArch, voiceWave } from "@tangow/ui-tokens";
 import type { OpenDialog } from "@tangow/ui-web";
 import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
-import { Mic, MicOff, X } from "lucide-react";
+import { Mic, MicOff, Volume2, X } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLayoutEffect, useRef } from "react";
 import { ignoreHeldKey } from "./ignore-held-key";
@@ -25,6 +25,8 @@ export const pillProps = (label: string) => ({
 export const TALL_TARGET = "relative after:absolute after:inset-x-0 after:-inset-y-1.5";
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
+
+const PRESSED_BUTTON = "aria-pressed:bg-primary aria-pressed:text-primary-foreground";
 
 export function DetachedVoicePill({
   voice,
@@ -93,6 +95,7 @@ export function DetachedVoicePill({
             ref={pillRef}
             {...pillProps(t`Voice`)}
             data-theme={dialog?.theme}
+            data-asks={voice.waiting || undefined}
             className={cn(
               VOICE_PILL,
               dialog ? "rk-glass-list" : "rk-glass-control",
@@ -102,7 +105,10 @@ export function DetachedVoicePill({
             <button
               type="button"
               onClick={() => onReturn(bot)}
-              className={cn(TALL_TARGET, "flex min-w-0 items-center gap-3 rounded-full")}
+              className={cn(
+                TALL_TARGET,
+                "flex min-w-0 items-center gap-3 rounded-full @max-md:in-data-asks:-me-1 @max-md:in-data-asks:gap-2",
+              )}
             >
               <BotAvatar
                 character={bot.avatarCharacter}
@@ -158,20 +164,24 @@ export function VoiceControls({
 }) {
   const { t } = useLingui();
   const open = voice.microphone === "open";
+  const name = voice.bot?.name ?? "";
   const paused = voice.phase === "paused";
   const resumes = paused && !repair;
   const closed = voice.phase === "opening" && !voice.resumed;
   return (
     <>
-      {/* Once open, one width for every state, so that pausing or failing moves nothing. Listening
-          gives back what only "Resume" needs before the name is cut. */}
+      {/* Once open, one width for every state, so that pausing or failing moves nothing. It gives back
+          its spare room before the name is cut, and its bars too on a narrow pill that says the bot
+          waits. */}
       {closed ? null : (
         <span
           className={cn(
-            "grid min-w-17.75 animate-room-in grid-cols-1 items-center *:col-start-1 *:row-start-1",
-            paused ? "shrink-0" : "shrink-9999",
+            "grid min-w-28.75 animate-room-in grid-cols-1 items-center *:col-start-1 *:row-start-1",
+            paused && repair ? "shrink-0" : "shrink-9999",
+            paused ? "max-md:min-w-26" : "@max-md:in-data-asks:min-w-19",
           )}
         >
+          <span className="w-31.75" />
           <Button
             key={resumes ? "resume" : "room"}
             ref={resumes ? focusIfLeftPill : undefined}
@@ -184,7 +194,7 @@ export function VoiceControls({
             className={cn(
               TALL_TARGET,
               "app-no-drag border-0",
-              resumes ? "animate-arrive" : "invisible",
+              resumes ? "animate-arrive justify-self-end" : "invisible",
             )}
           >
             {t`Resume`}
@@ -218,6 +228,22 @@ export function VoiceControls({
                 levels={voice.levels}
               />
               <Button
+                variant="roundIconSecondary"
+                size="roundIcon"
+                aria-label={t`Mute ${name}`}
+                title={t`Mute ${name}`}
+                aria-pressed={voice.silent}
+                onClick={voice.toggleSilent}
+                onKeyDown={ignoreHeldKey}
+                className={cn(PILL_BUTTON, PRESSED_BUTTON)}
+              >
+                {voice.silent ? (
+                  <SilentSpeaker />
+                ) : (
+                  <Volume2 size={16} strokeWidth={1.8} aria-hidden="true" />
+                )}
+              </Button>
+              <Button
                 ref={focusIfLost}
                 variant="roundIconSecondary"
                 size="roundIcon"
@@ -227,10 +253,7 @@ export function VoiceControls({
                 focusableWhenDisabled
                 onClick={voice.toggleMicrophone}
                 onKeyDown={ignoreHeldKey}
-                className={cn(
-                  PILL_BUTTON,
-                  "aria-pressed:bg-primary aria-pressed:text-primary-foreground",
-                )}
+                className={cn(PILL_BUTTON, PRESSED_BUTTON)}
               >
                 {open ? (
                   <Mic size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -253,6 +276,27 @@ export function VoiceControls({
         <X size={16} strokeWidth={1.8} aria-hidden="true" />
       </Button>
     </>
+  );
+}
+
+/** Filled, without waves: in outline, a struck speaker reads as an "N" at this size. */
+function SilentSpeaker() {
+  const strike = "M2.6 2.6 21.4 21.4";
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-4 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]"
+      aria-hidden="true"
+    >
+      <path
+        className="fill-current"
+        transform="translate(1.5 -1.2) scale(1.1)"
+        strokeWidth="1.7"
+        d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"
+      />
+      <path d={strike} className="stroke-primary" strokeWidth="4.2" />
+      <path d={strike} strokeWidth="2" />
+    </svg>
   );
 }
 
@@ -319,7 +363,7 @@ function VoiceBars({
       data-testid="voice-bars"
       aria-hidden="true"
       className={cn(
-        "flex h-5 shrink-0 items-center gap-0.75 motion-safe:transition-colors motion-safe:duration-(--duration-arrive) motion-safe:ease-quiet",
+        "flex h-5 shrink-0 items-center gap-0.75 @max-md:in-data-asks:hidden motion-safe:transition-colors motion-safe:duration-(--duration-arrive) motion-safe:ease-quiet",
         open ? "text-foreground" : "text-muted-foreground",
         !ready && "invisible",
       )}

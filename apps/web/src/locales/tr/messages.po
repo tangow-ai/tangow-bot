@@ -357,7 +357,7 @@ msgstr "{name} başarısız oldu"
 msgid "{name} finished"
 msgstr "{name} çalışmasını tamamladı"
 
-#: src/pages/shell/voice-pill.tsx:115
+#: src/pages/shell/voice-pill.tsx:121
 msgid "{name} is waiting for you"
 msgstr "{name} sizi bekliyor"
 
@@ -405,7 +405,7 @@ msgid "{what} · paused"
 msgstr "{what} · duraklatıldı"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:496
+#: src/pages/shell/transcript.tsx:523
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} çalışıyor"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "Erişim belirteci"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:383
+#: src/pages/Shell.tsx:384
 msgid "Account"
 msgstr "Hesap"
 
@@ -717,7 +717,7 @@ msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kont
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:212
+#: src/pages/VoicePage.tsx:206
 msgid "API key"
 msgstr "API anahtarı"
 
@@ -1054,7 +1054,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Botlar varsayılan olarak sormadan hareket eder. Yalnızca belirli bir işlem türünü önce incelemek istediğinde istisna ekle."
 
-#: src/pages/shell/transcript.tsx:497
+#: src/pages/shell/transcript.tsx:524
 msgid "Bots are working"
 msgstr "Botlar çalışıyor"
 
@@ -1226,7 +1226,7 @@ msgstr "Denetleniyor…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "Checkout'ta yerel değişiklikler var. Güncellemeden önce temizleyin."
 
-#: src/pages/VoicePage.tsx:156
+#: src/pages/VoicePage.tsx:153
 msgid "Choose"
 msgstr "Seç"
 
@@ -1234,7 +1234,7 @@ msgstr "Seç"
 msgid "Choose a bot…"
 msgstr "Bir bot seçin…"
 
-#: src/pages/VoicePage.tsx:203
+#: src/pages/VoicePage.tsx:199
 msgid "Choose a service to talk to {botName}"
 msgstr "{botName} ile konuşmak için bir hizmet seçin"
 
@@ -1887,7 +1887,7 @@ msgstr "Rutin çalıştırılamadı"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:88
+#: src/pages/VoicePage.tsx:89
 msgid "Could not save"
 msgstr "Kaydedilemedi"
 
@@ -2312,7 +2312,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:176
+#: src/pages/VoicePage.tsx:172
 msgid "Dictation and read aloud"
 msgstr "Dikte ve sesli okuma"
 
@@ -2416,7 +2416,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Taslak beceri"
 
-#: src/pages/shell/shell-main.tsx:244
+#: src/pages/shell/shell-main.tsx:250
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2483,7 +2483,7 @@ msgstr "E-posta"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:249
+#: src/pages/shell/voice-pill.tsx:272
 msgid "End voice"
 msgstr "Sesi sonlandır"
 
@@ -2855,7 +2855,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender} tarafından gönderilen görsel"
 
-#: src/pages/shell/shell-main.tsx:247
+#: src/pages/shell/shell-main.tsx:253
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3056,7 +3056,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:542
+#: src/pages/shell/transcript.tsx:569
 msgid "Load earlier messages"
 msgstr "Önceki mesajları yükle"
 
@@ -3085,7 +3085,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:542
+#: src/pages/shell/transcript.tsx:569
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
@@ -3332,7 +3332,12 @@ msgstr "Bunları ortak hafızana taşı."
 msgid "Move to"
 msgstr "Taşı"
 
-#: src/pages/shell/voice-pill.tsx:224
+#: src/pages/shell/voice-pill.tsx:233
+#: src/pages/shell/voice-pill.tsx:234
+msgid "Mute {name}"
+msgstr ""
+
+#: src/pages/shell/voice-pill.tsx:250
 msgid "Mute microphone"
 msgstr "Mikrofonu sessize al"
 
@@ -3545,7 +3550,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "Kullanım hakkı bitti"
 
-#: src/pages/shell/shell-main.tsx:269
+#: src/pages/shell/shell-main.tsx:275
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3913,7 +3918,7 @@ msgid "Reasoning effort"
 msgstr "Akıl yürütme düzeyi"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:223
+#: src/pages/VoicePage.tsx:217
 msgid "Recommended"
 msgstr ""
 
@@ -3925,8 +3930,8 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:58
-#: src/pages/VoicePage.tsx:142
+#: src/pages/shell/voice-pill.tsx:60
+#: src/pages/VoicePage.tsx:139
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
 
@@ -4203,7 +4208,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:190
+#: src/pages/shell/voice-pill.tsx:200
 msgid "Resume"
 msgstr "Devam et"
 
@@ -4446,7 +4451,7 @@ msgstr "Aranıyor…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:64
+#: src/pages/shell/voice-pill.tsx:66
 msgid "See why"
 msgstr ""
 
@@ -4782,7 +4787,7 @@ msgstr ""
 msgid "Submit"
 msgstr "Gönder"
 
-#: src/pages/VoicePage.tsx:212
+#: src/pages/VoicePage.tsx:206
 msgid "Subscription"
 msgstr "Abonelik"
 
@@ -4821,7 +4826,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Görev öğret"
 
-#: src/pages/shell/shell-main.tsx:366
+#: src/pages/shell/shell-main.tsx:374
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Öğretme sürüyor. Yeni mesaj göndermeden önce öğretmeyi durdur."
 
@@ -4982,7 +4987,7 @@ msgstr "Tetikleyici"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:60
+#: src/pages/shell/voice-pill.tsx:62
 msgid "Try again"
 msgstr "Tekrar dene"
 
@@ -5165,7 +5170,7 @@ msgstr "Sohbette göster"
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
-#: src/pages/shell/voice-pill.tsx:94
+#: src/pages/shell/voice-pill.tsx:96
 msgid "Voice"
 msgstr "Ses"
 
@@ -5176,7 +5181,7 @@ msgstr "Ses ve yanıtlar"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:167
+#: src/pages/VoicePage.tsx:163
 msgid "Voice mode"
 msgstr "Ses modu"
 
@@ -5320,7 +5325,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "Yok artık, ekran çöktü"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:326
+#: src/pages/Shell.tsx:327
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
@@ -5365,6 +5370,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:335
+#: src/pages/shell/shell-main.tsx:341
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Sesiniz ve {name} yanıtları {company} üzerinden geçer."

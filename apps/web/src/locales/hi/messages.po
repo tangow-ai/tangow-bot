@@ -357,7 +357,7 @@ msgstr "{name} विफल रहा"
 msgid "{name} finished"
 msgstr "{name} पूरा हुआ"
 
-#: src/pages/shell/voice-pill.tsx:115
+#: src/pages/shell/voice-pill.tsx:121
 msgid "{name} is waiting for you"
 msgstr "{name} को आपका इंतज़ार है"
 
@@ -405,7 +405,7 @@ msgid "{what} · paused"
 msgstr "{what} · रोका गया"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:496
+#: src/pages/shell/transcript.tsx:523
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} काम कर रहा है"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "ऐक्सेस टोकन"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:383
+#: src/pages/Shell.tsx:384
 msgid "Account"
 msgstr "खाता"
 
@@ -717,7 +717,7 @@ msgstr "API वापस आ गया है, लेकिन अपडेट �
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:212
+#: src/pages/VoicePage.tsx:206
 msgid "API key"
 msgstr "API कुंजी"
 
@@ -1054,7 +1054,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "बॉट डिफ़ॉल्ट रूप से बिना पूछे कार्रवाई करते हैं। अपवाद तभी जोड़ें जब आप किसी प्रकार की कार्रवाई की पहले समीक्षा करना चाहते हों।"
 
-#: src/pages/shell/transcript.tsx:497
+#: src/pages/shell/transcript.tsx:524
 msgid "Bots are working"
 msgstr "बॉट काम कर रहे हैं"
 
@@ -1226,7 +1226,7 @@ msgstr "जाँच हो रही है…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "चेकआउट में स्थानीय बदलाव हैं। अपडेट से पहले उन्हें साफ़ करें।"
 
-#: src/pages/VoicePage.tsx:156
+#: src/pages/VoicePage.tsx:153
 msgid "Choose"
 msgstr "चुनें"
 
@@ -1234,7 +1234,7 @@ msgstr "चुनें"
 msgid "Choose a bot…"
 msgstr "एक बॉट चुनें…"
 
-#: src/pages/VoicePage.tsx:203
+#: src/pages/VoicePage.tsx:199
 msgid "Choose a service to talk to {botName}"
 msgstr "{botName} से बात करने के लिए कोई सेवा चुनें"
 
@@ -1887,7 +1887,7 @@ msgstr "रूटीन चलाया नहीं जा सका"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:88
+#: src/pages/VoicePage.tsx:89
 msgid "Could not save"
 msgstr "सहेजा नहीं जा सका"
 
@@ -2312,7 +2312,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:176
+#: src/pages/VoicePage.tsx:172
 msgid "Dictation and read aloud"
 msgstr "डिक्टेशन और पढ़कर सुनाना"
 
@@ -2416,7 +2416,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "ड्राफ़्ट स्किल"
 
-#: src/pages/shell/shell-main.tsx:244
+#: src/pages/shell/shell-main.tsx:250
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2483,7 +2483,7 @@ msgstr "ईमेल"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:249
+#: src/pages/shell/voice-pill.tsx:272
 msgid "End voice"
 msgstr "आवाज़ बंद करें"
 
@@ -2855,7 +2855,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender} की इमेज"
 
-#: src/pages/shell/shell-main.tsx:247
+#: src/pages/shell/shell-main.tsx:253
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3056,7 +3056,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:542
+#: src/pages/shell/transcript.tsx:569
 msgid "Load earlier messages"
 msgstr "पुराने संदेश लोड करें"
 
@@ -3085,7 +3085,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:542
+#: src/pages/shell/transcript.tsx:569
 msgid "Loading…"
 msgstr "लोड हो रहा है…"
 
@@ -3332,7 +3332,12 @@ msgstr "उन्हें अपनी साझा मेमोरी मे�
 msgid "Move to"
 msgstr "यहां ले जाएं"
 
-#: src/pages/shell/voice-pill.tsx:224
+#: src/pages/shell/voice-pill.tsx:233
+#: src/pages/shell/voice-pill.tsx:234
+msgid "Mute {name}"
+msgstr ""
+
+#: src/pages/shell/voice-pill.tsx:250
 msgid "Mute microphone"
 msgstr "माइक्रोफ़ोन म्यूट करें"
 
@@ -3545,7 +3550,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "लिमिट खत्म"
 
-#: src/pages/shell/shell-main.tsx:269
+#: src/pages/shell/shell-main.tsx:275
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3913,7 +3918,7 @@ msgid "Reasoning effort"
 msgstr "रीज़निंग प्रयास"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:223
+#: src/pages/VoicePage.tsx:217
 msgid "Recommended"
 msgstr ""
 
@@ -3925,8 +3930,8 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:58
-#: src/pages/VoicePage.tsx:142
+#: src/pages/shell/voice-pill.tsx:60
+#: src/pages/VoicePage.tsx:139
 msgid "Reconnect"
 msgstr "फिर से कनेक्ट करें"
 
@@ -4203,7 +4208,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:190
+#: src/pages/shell/voice-pill.tsx:200
 msgid "Resume"
 msgstr "फिर शुरू करें"
 
@@ -4446,7 +4451,7 @@ msgstr "खोजा जा रहा है…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:64
+#: src/pages/shell/voice-pill.tsx:66
 msgid "See why"
 msgstr ""
 
@@ -4782,7 +4787,7 @@ msgstr ""
 msgid "Submit"
 msgstr "सबमिट करें"
 
-#: src/pages/VoicePage.tsx:212
+#: src/pages/VoicePage.tsx:206
 msgid "Subscription"
 msgstr "सब्सक्रिप्शन"
 
@@ -4821,7 +4826,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "कोई कार्य सिखाएं"
 
-#: src/pages/shell/shell-main.tsx:366
+#: src/pages/shell/shell-main.tsx:374
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "सिखाना जारी है। नया संदेश भेजने से पहले सिखाना रोकें।"
 
@@ -4982,7 +4987,7 @@ msgstr "ट्रिगर"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:60
+#: src/pages/shell/voice-pill.tsx:62
 msgid "Try again"
 msgstr "फिर से कोशिश करें"
 
@@ -5165,7 +5170,7 @@ msgstr "बातचीत में देखें"
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
-#: src/pages/shell/voice-pill.tsx:94
+#: src/pages/shell/voice-pill.tsx:96
 msgid "Voice"
 msgstr "आवाज़"
 
@@ -5176,7 +5181,7 @@ msgstr "आवाज़ और जवाब"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:167
+#: src/pages/VoicePage.tsx:163
 msgid "Voice mode"
 msgstr "वॉइस मोड"
 
@@ -5320,7 +5325,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "गई भैंस पानी में, स्क्रीन क्रैश हो गई"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:326
+#: src/pages/Shell.tsx:327
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
@@ -5365,6 +5370,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:335
+#: src/pages/shell/shell-main.tsx:341
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "आपकी आवाज़ और {name} के जवाब {company} से होकर जाते हैं।"

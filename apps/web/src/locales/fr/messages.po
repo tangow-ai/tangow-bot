@@ -357,7 +357,7 @@ msgstr "{name} a échoué"
 msgid "{name} finished"
 msgstr "{name} a terminé"
 
-#: src/pages/shell/voice-pill.tsx:115
+#: src/pages/shell/voice-pill.tsx:121
 msgid "{name} is waiting for you"
 msgstr "{name} vous attend"
 
@@ -405,7 +405,7 @@ msgid "{what} · paused"
 msgstr "{what} · en pause"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:496
+#: src/pages/shell/transcript.tsx:523
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} travaille"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "Jeton d'accès"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:383
+#: src/pages/Shell.tsx:384
 msgid "Account"
 msgstr "Compte"
 
@@ -717,7 +717,7 @@ msgstr "L'API répond à nouveau, mais la mise à jour n'a pas abouti. Consultez
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:212
+#: src/pages/VoicePage.tsx:206
 msgid "API key"
 msgstr "Clé API"
 
@@ -1054,7 +1054,7 @@ msgstr "Bots"
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Par défaut, les bots agissent sans demander. Ajoutez une exception seulement si vous voulez valider un type d'action au préalable."
 
-#: src/pages/shell/transcript.tsx:497
+#: src/pages/shell/transcript.tsx:524
 msgid "Bots are working"
 msgstr "Les bots travaillent"
 
@@ -1226,7 +1226,7 @@ msgstr "Vérification…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "La copie locale contient des modifications. Nettoyez-la avant de mettre à jour."
 
-#: src/pages/VoicePage.tsx:156
+#: src/pages/VoicePage.tsx:153
 msgid "Choose"
 msgstr "Choisir"
 
@@ -1234,7 +1234,7 @@ msgstr "Choisir"
 msgid "Choose a bot…"
 msgstr "Choisir un bot…"
 
-#: src/pages/VoicePage.tsx:203
+#: src/pages/VoicePage.tsx:199
 msgid "Choose a service to talk to {botName}"
 msgstr "Choisissez un service pour parler à {botName}"
 
@@ -1887,7 +1887,7 @@ msgstr "Impossible d'exécuter la routine"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:88
+#: src/pages/VoicePage.tsx:89
 msgid "Could not save"
 msgstr "Impossible d'enregistrer"
 
@@ -2312,7 +2312,7 @@ msgstr "Dictée en cours"
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:176
+#: src/pages/VoicePage.tsx:172
 msgid "Dictation and read aloud"
 msgstr "Dictée et lecture"
 
@@ -2416,7 +2416,7 @@ msgstr "Téléchargement…"
 msgid "Draft skill"
 msgstr "Brouillon de compétence"
 
-#: src/pages/shell/shell-main.tsx:244
+#: src/pages/shell/shell-main.tsx:250
 msgid "Drop files to attach"
 msgstr "Déposez des fichiers pour les joindre"
 
@@ -2483,7 +2483,7 @@ msgstr "E-mail"
 msgid "Emails to invite"
 msgstr "E-mails à inviter"
 
-#: src/pages/shell/voice-pill.tsx:249
+#: src/pages/shell/voice-pill.tsx:272
 msgid "End voice"
 msgstr "Terminer la voix"
 
@@ -2855,7 +2855,7 @@ msgstr "Image {n} sur {total}, de {sender}"
 msgid "Image, from {sender}"
 msgstr "Image, de {sender}"
 
-#: src/pages/shell/shell-main.tsx:247
+#: src/pages/shell/shell-main.tsx:253
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr "Images, PDF, texte, CSV ou JSON, jusqu'à {ATTACHMENT_MAX_MB} Mo chacun"
 
@@ -3056,7 +3056,7 @@ msgstr "Écouter"
 msgid "Listening"
 msgstr "Écoute"
 
-#: src/pages/shell/transcript.tsx:542
+#: src/pages/shell/transcript.tsx:569
 msgid "Load earlier messages"
 msgstr "Charger les messages précédents"
 
@@ -3085,7 +3085,7 @@ msgstr "Chargement des outils…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:542
+#: src/pages/shell/transcript.tsx:569
 msgid "Loading…"
 msgstr "Chargement…"
 
@@ -3332,7 +3332,12 @@ msgstr "Déplacez-les vers votre mémoire partagée."
 msgid "Move to"
 msgstr "Déplacer vers"
 
-#: src/pages/shell/voice-pill.tsx:224
+#: src/pages/shell/voice-pill.tsx:233
+#: src/pages/shell/voice-pill.tsx:234
+msgid "Mute {name}"
+msgstr "Couper la voix de {name}"
+
+#: src/pages/shell/voice-pill.tsx:250
 msgid "Mute microphone"
 msgstr "Couper le micro"
 
@@ -3545,7 +3550,7 @@ msgstr "Aucune utilisation sur cette période."
 msgid "No usage left"
 msgstr "Limite atteinte"
 
-#: src/pages/shell/shell-main.tsx:269
+#: src/pages/shell/shell-main.tsx:275
 msgid "Nobody works here. Yet."
 msgstr "Personne ne bosse ici. Pour l'instant."
 
@@ -3913,7 +3918,7 @@ msgid "Reasoning effort"
 msgstr "Effort de raisonnement"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:223
+#: src/pages/VoicePage.tsx:217
 msgid "Recommended"
 msgstr "Recommandé"
 
@@ -3925,8 +3930,8 @@ msgstr "Recommandé · {description}"
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:58
-#: src/pages/VoicePage.tsx:142
+#: src/pages/shell/voice-pill.tsx:60
+#: src/pages/VoicePage.tsx:139
 msgid "Reconnect"
 msgstr "Reconnecter"
 
@@ -4203,7 +4208,7 @@ msgstr "Restauration de votre espace de travail"
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/shell/voice-pill.tsx:190
+#: src/pages/shell/voice-pill.tsx:200
 msgid "Resume"
 msgstr "Reprendre"
 
@@ -4446,7 +4451,7 @@ msgstr "Recherche…"
 msgid "Section"
 msgstr "Section"
 
-#: src/pages/shell/voice-pill.tsx:64
+#: src/pages/shell/voice-pill.tsx:66
 msgid "See why"
 msgstr "Voir pourquoi"
 
@@ -4782,7 +4787,7 @@ msgstr "Objet"
 msgid "Submit"
 msgstr "Valider"
 
-#: src/pages/VoicePage.tsx:212
+#: src/pages/VoicePage.tsx:206
 msgid "Subscription"
 msgstr "Abonnement"
 
@@ -4821,7 +4826,7 @@ msgstr "Prendre la main"
 msgid "Teach a task"
 msgstr "Apprendre une tâche"
 
-#: src/pages/shell/shell-main.tsx:366
+#: src/pages/shell/shell-main.tsx:374
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Apprentissage en cours. Arrêtez l'apprentissage avant d'envoyer un nouveau message."
 
@@ -4982,7 +4987,7 @@ msgstr "Déclencheur"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:60
+#: src/pages/shell/voice-pill.tsx:62
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -5165,7 +5170,7 @@ msgstr "Voir dans la conversation"
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
-#: src/pages/shell/voice-pill.tsx:94
+#: src/pages/shell/voice-pill.tsx:96
 msgid "Voice"
 msgstr "Voix"
 
@@ -5176,7 +5181,7 @@ msgstr "Voix et réponses"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:167
+#: src/pages/VoicePage.tsx:163
 msgid "Voice mode"
 msgstr "Mode voix"
 
@@ -5320,7 +5325,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "Oh la boulette, l'affichage a planté"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:326
+#: src/pages/Shell.tsx:327
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
@@ -5365,6 +5370,6 @@ msgstr "À toi"
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
 
-#: src/pages/shell/shell-main.tsx:335
+#: src/pages/shell/shell-main.tsx:341
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Votre voix et les réponses de {name} passent par {company}."

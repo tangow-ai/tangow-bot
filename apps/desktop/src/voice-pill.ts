@@ -3,7 +3,7 @@ import type { BrowserWindowConstructorOptions, Display, Rectangle } from "electr
 import { QUICK_BAR_WINDOW_OPTIONS } from "./quick-bar.js";
 
 /** The widest pill, and 16 px on each side for its shadow. */
-export const VOICE_PILL_MAX_WIDTH = 432;
+export const VOICE_PILL_MAX_WIDTH = 472;
 const MIN_WIDTH = 96;
 const HEIGHT = 56;
 /** How long macOS has to put the pill on the screen once Tangow is hidden. */

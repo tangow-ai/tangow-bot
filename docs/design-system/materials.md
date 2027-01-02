@@ -183,7 +183,7 @@ passing under it.
   are `rounded-row`.
 - Header: no band. The avatar and the name sit on the ambient light; the
   actions sit in a 36 px `control` capsule. Chrome icons are full ink.
-- Voice away from its bot: the header's 36 px pill, 400 wide at most (356 in a window under 768, or where the
+- Voice away from its bot: the header's 36 px pill, 440 wide at most (400 in a window under 768, or where the
   header's row has just room for it; 16 from each edge on a phone, and the row's width where
   that is under 448), on
   the same `rk-glass-control`, at one place on every page of the shell. It is centred in the
@@ -199,14 +199,17 @@ passing under it.
   thread it crosses is already in place. When the voice ends, an inert copy of it, on that
   same fill, closes on the face, behind the title in the header. What it covers takes no press
   until it is gone, and no hover until the pointer moves. While a first voice opens the pill is
-  closed, without bars, microphone or room for them. They come when the person can speak. A resumed
+  closed, without bars, speaker, microphone or room for them. They come when the person can speak. A resumed
   voice keeps the open pill, so that its cross never comes under the finger that pressed "Resume".
-  A pill that travels or ends while it opens starts from the width it had. Pausing moves neither its edges nor its cross: the bars and the
-  microphone share the width of "Resume". When "Resume" fails, one link stands centred in its place,
+  A pill that travels or ends while it opens starts from the width it had. Pausing moves neither its edges nor its cross: the bars, the
+  speaker and the microphone share the width of "Resume". When "Resume" fails, one link stands centred in its place,
   in ink with a 35% underline, solid on hover: "Reconnect" opens the service's connection, "See why"
   leads back to the bot's conversation for a spent limit or a microphone, "Try again" resumes in
   place. It is always an action, never a state. Back in that conversation the pill closes, and its
   [line](thread.md#why-the-voice-did-not-open-or-stopped) says the rest.
+- Silent bot: the speaker between the bars and the microphone mutes its voice. Grey with waves, the
+  bot speaks; on ink, filled and struck, it writes, its bars at rest. In its conversation the words
+  join the [thread](thread.md#a-voice-reply-in-the-conversation).
 - Composer: `control`, at least 48 high, radius 24, the column's width,
   floating 20 above the window's bottom edge. iPhone: a 48 pill beside a
   separate 48 × 48 attach button, 34 above the bottom. The mic stays in it.
@@ -246,7 +249,7 @@ passing under it.
   opened pad 16 and 20 and scroll past `max-h-quick-bar-thread` under the scroll
   edge; a `tertiary` **Open in Tangow** sits at the bottom end.
 - Voice over other apps (macOS): while another app is in front or Tangow is hidden, the same pill
-  also floats in a transparent window, 400 wide at most with 16 at each end for its shadow. Nothing
+  also floats in a transparent window, 440 wide at most with 16 at each end for its shadow. Nothing
   there can be blurred, so it takes the `list` fill and keeps the `control` edge. Its name and its
   bars drag it; its head brings Tangow to the front.
 - Desktop window: the system's opaque window; the glass blurs the app's own

@@ -12,7 +12,7 @@ import {
 
 const laptop = { id: 1, workArea: { x: 0, y: 25, width: 1512, height: 920 } };
 const external = { id: 2, workArea: { x: 1512, y: -200, width: 2560, height: 1415 } };
-const topCentre = { x: 540, y: 30, width: VOICE_PILL_MAX_WIDTH, height: 56 };
+const topCentre = { x: 520, y: 30, width: VOICE_PILL_MAX_WIDTH, height: 56 };
 
 /** `refused`: macOS never puts it on the screen, whatever Electron says of it. */
 function fakeWindow(moved = () => {}, refused = false) {
@@ -119,13 +119,13 @@ describe("VoicePill", () => {
     pill.resize(200);
     expect(win.getBounds()).toEqual({ ...topCentre, x: 656, width: 200 });
     desktop.app = external;
-    expect(open().getBounds()).toEqual({ ...topCentre, x: 2576, y: -200 });
+    expect(open().getBounds()).toEqual({ ...topCentre, x: 2556, y: -200 });
   });
 
   it("follows Tangow from one display to the other as long as nobody drags it", () => {
     const { desktop, open } = openPill();
     desktop.app = external;
-    expect(open().getBounds()).toEqual({ ...topCentre, x: 2576, y: -200 });
+    expect(open().getBounds()).toEqual({ ...topCentre, x: 2556, y: -200 });
     desktop.app = laptop;
     expect(open().getBounds()).toEqual(topCentre);
   });
