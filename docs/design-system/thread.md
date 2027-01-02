@@ -105,7 +105,9 @@ key names the service and offers "Reconnect", which opens its connection in
 Settings. A spent limit offers "Change service", which opens Settings > Voice >
 Voice mode and starts no voice. A blocked microphone names Tangow in the desktop
 app, and on a Mac offers "Open Mac settings", which opens the microphone page of
-System Settings; in a browser its sentence says what to allow. A missing
+System Settings; in a browser its sentence says what to allow. The Mac app shows
+the same line when the voice opens on a microphone that only gives zeros for
+2 seconds, as macOS does once the setting is turned off while Tangow runs. A missing
 microphone and any other failure have no button: the voice button is back in the
 field just below.
 
