@@ -1051,4 +1051,9 @@ export const FR_MESSAGES: Record<string, string> = {
     "Ce que vos bots préparent pour vous arrivera ici.",
   Pinned: "Épinglées",
   "Edit section": "Modifier la section",
+  "Voice mode": "Mode voix",
+  Choose: "Choisir",
+  Subscription: "Abonnement",
+  "Manage {name}": "Gérer {name}",
+  "Dictation and read aloud": "Dictée et lecture",
 };

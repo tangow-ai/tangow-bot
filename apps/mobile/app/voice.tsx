@@ -1,13 +1,16 @@
-import { speakingVoices } from "@tangow/core";
+import { liveVoiceSummary, speakingVoices } from "@tangow/core";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Group, Row } from "../components/bot-page/kit";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
+import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
 import { speakText } from "../lib/voice";
+import { VOICE_MODE_ON_PHONE } from "../lib/voice-live";
 
 type VoiceCatalogEntry = {
   id: string;
@@ -116,16 +119,17 @@ export default function VoiceSettings() {
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        {loading ? <ActivityIndicator color={native.secondaryLabel} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {VOICE_MODE_ON_PHONE ? <VoiceModeRow /> : null}
+        {loading ? <ActivityIndicator color={native.secondaryLabel} /> : null}
         {!loading && !credentials.length ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/providers")}
-            style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-          >
-            <Text style={styles.buttonLabel}>{t("Connect a voice provider")}</Text>
-          </Pressable>
+          <Group>
+            <Row
+              label={t("Connect a voice provider")}
+              chevron
+              onPress={() => router.push("/providers")}
+            />
+          </Group>
         ) : null}
         {connectedCatalog.length > 1
           ? connectedCatalog.map((entry) => (
@@ -191,11 +195,34 @@ export default function VoiceSettings() {
   );
 }
 
+function VoiceModeRow() {
+  const styles = useThemedStyles(createVoiceStyles);
+  const { t } = useI18n();
+  const router = useRouter();
+  const { setup } = useLiveVoiceSetup();
+  if (!setup) return null;
+  const { name, reconnect } = liveVoiceSummary(setup.catalog, setup.status);
+  return (
+    <>
+      <Group>
+        <Row
+          label={t("Voice mode")}
+          subline={reconnect ? name : null}
+          value={reconnect ? t("Reconnect") : (name ?? t("Choose"))}
+          chevron
+          onPress={() => router.push("/voice-live")}
+        />
+      </Group>
+      <Text style={styles.sectionLabel}>{t("Dictation and read aloud")}</Text>
+    </>
+  );
+}
+
 function createVoiceStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 20, gap: 10 },
+    content: { padding: 16, paddingTop: 24, gap: 10 },
     error: { color: tokens.destructive, marginBottom: 8 },
     card: {
       borderRadius: 14,
@@ -206,17 +233,9 @@ function createVoiceStyles() {
     },
     cardActive: { borderColor: tokens.ring, backgroundColor: tokens.muted },
     cardTitle: { color: native.label, fontSize: 16 },
+    sectionLabel: { color: native.secondaryLabel, fontSize: 14, marginTop: 14, marginBottom: -4 },
     cardMeta: { color: native.tertiaryLabel, marginTop: 4, fontSize: 12 },
-    button: {
-      marginTop: 8,
-      backgroundColor: tokens.primary,
-      borderRadius: 12,
-      paddingVertical: 12,
-      alignItems: "center",
-    },
     disabled: { opacity: 0.4 },
-    pressed: { opacity: 0.7 },
-    buttonLabel: { color: tokens.primaryForeground, fontWeight: "600" },
     voices: { marginTop: 12, borderRadius: 12, borderWidth: 1, borderColor: tokens.border },
     voiceRow: {
       flexDirection: "row",

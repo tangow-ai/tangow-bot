@@ -1113,4 +1113,9 @@ export const RU_MESSAGES: Record<string, string> = {
     "Здесь появится всё, что боты подготовят для вас.",
   Pinned: "Закреплённые",
   "Edit section": "Изменить раздел",
+  "Voice mode": "Голосовой режим",
+  Choose: "Выбрать",
+  Subscription: "Подписка",
+  "Manage {name}": "Управление {name}",
+  "Dictation and read aloud": "Диктовка и чтение вслух",
 };
