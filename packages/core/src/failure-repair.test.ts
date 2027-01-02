@@ -1,6 +1,6 @@
 import type { RunFailureKind } from "@tangow/contracts";
 import { expect, it } from "vitest";
-import { failureRepair } from "./failure-repair";
+import { failureRepair } from "./failure-repair.js";
 
 it.each<[RunFailureKind, ReturnType<typeof failureRepair>]>([
   ["missing_model", "connections"],

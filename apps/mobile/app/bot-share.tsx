@@ -20,10 +20,10 @@ import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import type { ShareSheet } from "../lib/bot-share";
 import { readShareableApps, readShareSheet, saveSharing } from "../lib/bot-share";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
 import { useThemedStyles } from "../lib/native";
-import { serverMessage } from "../lib/server-error";
 import { nativeTextStyle } from "../lib/typography";
 
 /**
@@ -93,7 +93,7 @@ export default function BotShareScreen() {
     } catch (failure) {
       setSheet((current) => current && { ...current, sharing: previous });
       // A refusal the API explains, such as a bot still running, says why.
-      setError(serverMessage(failure) || t("Could not save"));
+      setError(failureText(failure, t("Could not save")));
     } finally {
       setPending(false);
     }

@@ -45,6 +45,7 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "list_files",
   "list_secrets",
   "read_contact",
+  "list_home_widgets",
   "read_file",
   "grep",
   "request_takeover",

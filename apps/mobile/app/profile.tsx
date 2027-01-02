@@ -34,6 +34,7 @@ import {
 } from "../lib/appearance";
 import { explicitSignInRoute } from "../lib/auth-routing";
 import { setDebugMode, useDebugMode } from "../lib/debug-mode";
+import { failureText } from "../lib/failure-text";
 import { setUiLocale, useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
 import { native, useThemedStyles } from "../lib/native";
@@ -77,7 +78,7 @@ export default function Profile() {
       router.dismissAll();
       router.replace(explicitSignInRoute);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not sign out"));
+      setError(failureText(err, t("Could not sign out")));
       setPending(false);
     }
   }
@@ -120,7 +121,7 @@ export default function Profile() {
       router.dismissAll();
       router.replace("/sign-in");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not delete account"));
+      setError(failureText(err, t("Could not delete account")));
     } finally {
       setPending(false);
     }
@@ -344,7 +345,7 @@ function ProfilePhoto({ initials }: { initials: string }) {
       await updateProfileImage(image);
       setProfilePhoto(image);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("Could not update your photo"));
+      setError(failureText(cause, t("Could not update your photo")));
     } finally {
       setPending(false);
     }

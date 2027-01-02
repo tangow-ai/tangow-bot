@@ -1828,6 +1828,7 @@ export async function messageHelper(
     threadId: string;
     botId: string;
     userId: string;
+    externalAgentRunId?: string | null;
     helperId: string;
     text: string;
     trustedSender?: boolean;
@@ -2250,7 +2251,7 @@ async function finalizeRunOnce(
     if (terminal.count !== 1) return null;
     const ended = await tx.run.findUniqueOrThrow({
       where: { id: input.runId },
-      select: { trigger: true, helper: true, historyThroughSeq: true },
+      select: { trigger: true, routineId: true, helper: true, historyThroughSeq: true },
     });
     // A background helper's end is news for its parent only, never for the person.
     const background = ended.trigger === "helper";
@@ -2406,8 +2407,13 @@ async function finalizeRunOnce(
       });
     }
     const continuationRunId = await createSteeringContinuation(tx, input);
-    // A run with nothing to say leaves the bot's row time on its last visible activity.
-    if (!background && (input.outcome === "failed" || input.markUnread !== false)) {
+    // A silent routine leaves the row time alone. Other turns can post a file or a
+    // message before completion, independently of whether the final blocks mark unread.
+    const silentRoutine =
+      input.outcome === "completed" &&
+      input.result === "" &&
+      (ended.trigger === "routine" || (ended.trigger === "webhook" && ended.routineId != null));
+    if (!background && !silentRoutine) {
       await tx.bot.update({ where: { id: input.botId }, data: { updatedAt: now } });
     }
     return { threadId: lastEvent.threadId, seq: lastEvent.seq, continuationRunId };

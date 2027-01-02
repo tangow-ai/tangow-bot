@@ -15,6 +15,7 @@ import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
+import { CrashScreen } from "../components/crash-screen";
 import {
   currentApiBase,
   loadApiBase,
@@ -42,6 +43,8 @@ configureForegroundNotifications();
 
 // Keep the native splash up until the app is ready (see `Layout`).
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+export { CrashScreen as ErrorBoundary };
 
 export default function Layout() {
   const { t } = useI18n();

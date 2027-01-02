@@ -3,6 +3,7 @@ import type { ActionAutoReviewSettings, SpaceDecisionConfig } from "@tangow/cont
 import { Label, Switch } from "@tangow/ui-web";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 
 export function AutoReviewSettings({ onOpenDecisionModel }: { onOpenDecisionModel?: () => void }) {
@@ -22,8 +23,7 @@ export function AutoReviewSettings({ onOpenDecisionModel }: { onOpenDecisionMode
         if (!cancelled) setAutoReview(next);
       })
       .catch((err) => {
-        if (!cancelled)
-          setError(err instanceof Error ? err.message : t`Could not load Auto Review`);
+        if (!cancelled) setError(failureText(err, t`Could not load Auto Review`));
       });
     rpc.decision
       .providerConfig()
@@ -43,7 +43,7 @@ export function AutoReviewSettings({ onOpenDecisionModel }: { onOpenDecisionMode
     try {
       setAutoReview(await rpc.autoReview.set({ enabled }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save Auto Review`);
+      setError(failureText(err, t`Could not save Auto Review`));
     } finally {
       setSaving(false);
     }

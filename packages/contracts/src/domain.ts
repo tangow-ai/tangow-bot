@@ -14,7 +14,7 @@ import {
 } from "./ids.js";
 import { McpHeadersSchema, McpRemoteEndpointSchema, McpTransportSchema } from "./mcp.js";
 import { ModelCategorySchema } from "./model-routing.js";
-import { EntryId, ThreadEntrySchema } from "./session-log.js";
+import { EntryId, ReplyQuestionSchema, ThreadEntrySchema } from "./session-log.js";
 
 export const ComputerModeSchema = z.enum(["team", "dedicated"]);
 export type ComputerMode = z.infer<typeof ComputerModeSchema>;
@@ -377,6 +377,11 @@ export const PendingItemSchema = z.object({
 });
 export type PendingItem = z.infer<typeof PendingItemSchema>;
 
+export const ReplyRequestSchema = PendingItemSchema.omit({ card: true }).extend({
+  request: ReplyQuestionSchema,
+});
+export type ReplyRequest = z.infer<typeof ReplyRequestSchema>;
+
 export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),
@@ -394,6 +399,7 @@ export const SpaceSchema = z.object({
   directMessages: DirectMessagesPlacementSchema,
   /** What waits on the person in this space, oldest first. */
   pending: z.array(PendingItemSchema),
+  replyRequests: z.array(ReplyRequestSchema).optional(),
 });
 export type Space = z.infer<typeof SpaceSchema>;
 

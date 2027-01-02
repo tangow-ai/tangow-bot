@@ -46,7 +46,9 @@ import {
   listBackgroundTasks,
   lockGroupForPerson,
   logCancelledRunsInTransaction,
+  openReplyQuestions,
   progressSinceLastEntry,
+  resolveReplyRequest,
   resumeAskWithComposerTextInTransaction,
   runsOfMessage,
   sessionEntryFromRow,
@@ -800,6 +802,27 @@ function mapRun(run: {
   };
 }
 
+type QuestionReply = { id: string; botId: string; question: string };
+
+export async function questionReply(
+  prisma: PrismaClient,
+  actor: Actor,
+  target: ThreadTarget,
+  id: string,
+): Promise<QuestionReply> {
+  const [entry] = await openReplyQuestions(
+    prisma,
+    {
+      threadId: target.threadId,
+      userId: actor.userId,
+      botId: target.kind === "bot" ? target.botId : undefined,
+    },
+    id,
+  );
+  if (!entry) throw new ORPCError("CONFLICT", { message: "This question is no longer waiting." });
+  return { id, botId: entry.botId, question: entry.request.question };
+}
+
 async function groupSendTargets(
   tx: Prisma.TransactionClient,
   actor: Actor,
@@ -808,9 +831,16 @@ async function groupSendTargets(
     leadBotId?: string | null;
     usableBotIds: ReadonlySet<string>;
   },
-  input: { text?: string; mentions?: MentionTargetInput[] },
+  input: { text?: string; mentions?: MentionTargetInput[]; answering?: QuestionReply },
 ) {
   const mentionTargets = splitMentionTargets(input.mentions);
+  if (input.answering) {
+    const { botId } = input.answering;
+    // Every person in the channel can reply, but only a bot they may use can wake.
+    const canWake =
+      group.usableBotIds.has(botId) && group.members.some((member) => member.botId === botId);
+    return { targetBotIds: canWake ? [botId] : [], mentionTargets, groupNames: [] };
+  }
   const groupNames = await resolveMentionedGroupNames(tx, actor, mentionTargets.groupMentionIds);
   // Each woken bot runs as the sender, so only a bot they can use wakes. A mentioned group's
   // name is only a reference: it never wakes a bot whose name it starts with.
@@ -830,7 +860,7 @@ export async function groupSendBots(
   prisma: PrismaClient,
   actor: Actor,
   target: Extract<ThreadTarget, { kind: "group" }>,
-  input: { text?: string; mentions?: MentionTargetInput[] },
+  input: { text?: string; mentions?: MentionTargetInput[]; answering?: QuestionReply },
 ) {
   const { targetBotIds } = await groupSendTargets(
     prisma,
@@ -868,6 +898,7 @@ export async function sendThreadMessage(
     clientNonce?: string;
     linkPreview?: false;
     draft?: DraftLeft;
+    answering?: QuestionReply;
   },
 ) {
   const existing = await replayExistingSend(deps, target.threadId, input.clientNonce);
@@ -880,6 +911,18 @@ export async function sendThreadMessage(
     throw new ORPCError("BAD_REQUEST", { message: "replyQuote requires replyToMessageId." });
   }
 
+  const { answering } = input;
+  async function closeQuestion(tx: Prisma.TransactionClient) {
+    if (!answering) return;
+    const closed = await resolveReplyRequest(
+      tx,
+      answering.id,
+      { threadId: target.threadId, userId: actor.userId, botId: answering.botId },
+      "answered",
+    );
+    if (!closed)
+      throw new ORPCError("CONFLICT", { message: "This question is no longer waiting." });
+  }
   const commit = () =>
     deps.prisma.$transaction(async (tx) => {
       if (input.replyToMessageId) {
@@ -933,6 +976,8 @@ export async function sendThreadMessage(
         const waitingRun = soleActiveRun?.status === "waiting_input" ? soleActiveRun : undefined;
         // A card the bot proposed on its own is put away by the reply, which then steers the run;
         // when a tap answered it first, the reply steers the run that tap resumed.
+        if (answering && waitingRun)
+          throw new ORPCError("CONFLICT", { message: "Answer the pending ask first." });
         const putAway =
           waitingRun &&
           (await dismissProposalWithTextInTransaction(tx, {
@@ -946,10 +991,11 @@ export async function sendThreadMessage(
           threadId: target.threadId,
           role: "user",
           blocks,
-          replyToMessageId: input.replyToMessageId,
-          replyQuote,
+          replyToMessageId: answering?.id ?? input.replyToMessageId,
+          replyQuote: answering?.question ?? replyQuote,
           clientNonce: input.clientNonce,
         });
+        await closeQuestion(tx);
 
         // Refused only while a card still waits that the text cannot replace.
         if (input.draft && waitingRun && (!putAway || putAway.outcome === "keep")) {
@@ -1098,6 +1144,8 @@ export async function sendThreadMessage(
         if (botRuns) botRuns.push(run);
         else activeRunsByBotId.set(run.botId, [run]);
       }
+      if (answering && activeRuns.some((run) => run.status === "waiting_input"))
+        throw new ORPCError("CONFLICT", { message: "Answer the pending ask first." });
       const putAwayStatuses = new Map<string, string>();
       for (const botId of targetBotIds) {
         const botRuns = activeRunsByBotId.get(botId) ?? [];
@@ -1117,13 +1165,14 @@ export async function sendThreadMessage(
         threadId: target.threadId,
         role: "user",
         blocks,
-        replyToMessageId: input.replyToMessageId,
-        replyQuote,
+        replyToMessageId: answering?.id ?? input.replyToMessageId,
+        replyQuote: answering?.question ?? replyQuote,
         clientNonce: input.clientNonce,
         feedBotId: eventBotId,
         targets: targetBotIds,
         authorId: actor.userId,
       });
+      await closeQuestion(tx);
       // Dispatch per bot in this one transaction (spec ask-answer-via-composer, PR 1): each
       // targeted bot is resolved on its own state — an ask_user run resolves, a steerable run
       // gets steered, an idle bot gets a new run — so one bot's pending ask never blocks the

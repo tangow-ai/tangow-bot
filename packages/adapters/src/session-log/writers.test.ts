@@ -45,12 +45,12 @@ import { PostgresSessionLog } from "./postgres.js";
 const SPACE = "space_writers";
 const USER = "user_writers";
 
-async function seedBot(prisma: PrismaClient, name: string) {
+async function seedBot(prisma: PrismaClient, name: string, userId = USER) {
   const bot = await prisma.bot.create({
-    data: { spaceId: SPACE, userId: USER, name, color: "#00C46A" },
+    data: { spaceId: SPACE, userId, name, color: "#00C46A" },
   });
   const thread = await prisma.thread.create({
-    data: { spaceId: SPACE, userId: USER, botId: bot.id },
+    data: { spaceId: SPACE, userId, botId: bot.id },
   });
   return { bot, threadId: thread.id, sessionId: thread.sessionId as SessionId };
 }
@@ -225,6 +225,7 @@ describe("session log writers", () => {
     } as unknown as Parameters<typeof messageBot>[0];
     const request = { bot_id: helper.bot.id, message: "Chart Q3", deliveryKey: "call-1" };
 
+    await prisma.thread.update({ where: { id: asker.threadId }, data: { unread: true } });
     await messageBot(deps, askerRun, asker.bot, request);
     const replayed = await messageBot(deps, askerRun, asker.bot, request);
     const helperRun = await prisma.run.findFirstOrThrow({ where: { botId: helper.bot.id } });
@@ -236,6 +237,9 @@ describe("session log writers", () => {
       deliveryKey: "call-2",
     });
 
+    expect(await prisma.thread.findUniqueOrThrow({ where: { id: asker.threadId } })).toMatchObject({
+      unread: true,
+    });
     const askerLog = await log.readTail(asker.sessionId);
     const helperLog = await log.readTail(helper.sessionId);
     const [requestSent, resultReceived] = askerLog;
@@ -305,14 +309,17 @@ describe("session log writers", () => {
   it("names a connected agent from another owner as an agent peer on both sides", async () => {
     const { prisma } = database;
     const asker = await seedBot(prisma, "Concierge");
-    const helper = await seedBot(prisma, "Partner");
+    const owner = await prisma.user.create({
+      data: { id: "partner", name: "Partner", email: "partner@tangow.test" },
+    });
+    const helper = await seedBot(prisma, "Partner", owner.id);
     const askerRun = await seedRun(prisma, asker.bot.id, asker.threadId);
     for (const [bot, address] of [
       [asker.bot, "+15550000001"],
       [helper.bot, "+15550000002"],
     ] as const) {
       await prisma.messagingIdentity.create({
-        data: { provider: "sendblue", address, userId: USER, spaceId: SPACE, botId: bot.id },
+        data: { provider: "sendblue", address, userId: bot.userId, spaceId: SPACE, botId: bot.id },
       });
     }
     await prisma.agentConnection.create({
@@ -330,6 +337,11 @@ describe("session log writers", () => {
       deliveryKey: "call-agent",
     });
 
+    expect(
+      await prisma.thread.count({
+        where: { id: { in: [asker.threadId, helper.threadId] }, unread: true },
+      }),
+    ).toBe(0);
     const [sent] = await log.readTail(asker.sessionId);
     const [received] = await log.readTail(helper.sessionId);
     expect([sent!, received!].map(shape)).toEqual([
@@ -732,6 +744,33 @@ describe("session log writers", () => {
     },
   );
 
+  it("keeps a routine’s question in the main conversation where a reply can quote it", async () => {
+    const { prisma } = database;
+    const owner = await seedBot(prisma, "Delivery");
+    const { run, routineSessionId } = await routineRun(prisma, owner, "Delivery check");
+    const id = randomUUID();
+    const question = "Where should I send the package?";
+    await prisma.$transaction((tx) =>
+      appendRunBlocksInTransaction(
+        tx,
+        {
+          id,
+          runId: run.id,
+          botId: owner.bot.id,
+          toPerson: true,
+          midTurn: true,
+          yourTurn: { question },
+        },
+        [{ kind: "text", text: question }],
+      ),
+    );
+    expect((await log.readTail(owner.sessionId)).at(-1)).toMatchObject({
+      id,
+      type: "assistant.text",
+      payload: { yourTurn: { question }, originSessionId: routineSessionId },
+    });
+  });
+
   it("shows the card of a peer run the thread hides", async () => {
     const { prisma } = database;
     const ida = await seedBot(prisma, "Ida");
@@ -1115,6 +1154,9 @@ describe("session log writers", () => {
           ? { effect: { id: "effect-cancelled", kind: "spawn_bot", proposal: { name: "Scout" } } }
           : {}),
       });
+      expect(
+        await prisma.thread.findUniqueOrThrow({ where: { id: owner.threadId } }),
+      ).toMatchObject({ unread: true });
       const before = projectThreadView(await log.readTail(owner.sessionId));
       expect(before.waiting).toEqual({
         runId: run.id,

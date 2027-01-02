@@ -17,8 +17,12 @@ export function coversTabs(root: NavState | undefined): boolean {
   return root.routes[root.index ?? root.routes.length - 1]?.name !== TABS;
 }
 
+function tabsOf(root: NavState | undefined) {
+  return root?.routes.findLast((route) => route.name === TABS)?.state;
+}
+
 export function selectedTab(root: NavState | undefined) {
-  const tabs = root?.routes.findLast((route) => route.name === TABS)?.state;
+  const tabs = tabsOf(root);
   return tabs?.routes[tabs.index ?? 0];
 }
 
@@ -68,13 +72,17 @@ export function nextJump() {
   return String(++lastJump);
 }
 
+function isChat(route: NavState["routes"][number] | undefined, to: Chat) {
+  const key = to.pathname === "/thread" ? "botId" : "groupId";
+  return (
+    route?.name === to.pathname.slice(1) &&
+    (route.params as Chat["params"] | undefined)?.[key] === to.params[key]
+  );
+}
+
 /** A link stacks over another conversation, which keeps its draft. */
 export function chatAction(root: NavState | undefined, to: Chat, via: ChatAction): ChatAction {
-  const top = selectedTabRoutes(root).at(-1);
-  const key = to.pathname === "/thread" ? "botId" : "groupId";
-  const open =
-    top?.name === to.pathname.slice(1) &&
-    (top.params as Chat["params"] | undefined)?.[key] === to.params[key];
+  const open = isChat(selectedTabRoutes(root).at(-1), to);
   return via === "navigate" && !open ? "push" : via;
 }
 
@@ -95,11 +103,21 @@ export function chatRoute(root: NavState | undefined, to: Chat, primaryId?: stri
   }
   const tab = selectedTab(root)?.name;
   if (!tab || tab === "(primary)") {
+    const home = tabsOf(root)?.routes.find((route) => route.name === "(home)")?.state?.routes;
+    const routes = home?.length ? [...home] : [{ name: "index" }];
+    // A route that keeps its key stays mounted, and its chat keeps its draft.
+    const open = isChat(routes.at(-1), to) ? routes.pop() : undefined;
+    const { spaceId, messageId } = to.params;
+    const params = open
+      ? {
+          ...to.params,
+          spaceId: spaceId ?? (open.params as Chat["params"]).spaceId,
+          ...(messageId && { jumpId: nextJump() }),
+        }
+      : to.params;
     return {
       screen: "(home)",
-      params: {
-        state: { routes: [{ name: "index" }, { name: to.pathname.slice(1), params: to.params }] },
-      },
+      params: { state: { routes: [...routes, { ...open, name: to.pathname.slice(1), params }] } },
     };
   }
   // An unqualified path from a sheet that is closing would land in Home.

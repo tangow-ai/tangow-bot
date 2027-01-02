@@ -44,13 +44,13 @@ classified by the core, never the raw error. Web renders the message in
 `apps/web/src/pages/shell/routine-run-line.tsx`, with `lucide-react`'s
 `CircleX`.
 
-On web and desktop the failure's repair, when it has one, is the same button as
-on a failed run's line, under the routine's name.
+The failure's repair, when it has one, is the same button as on a failed run's
+line, under the routine's name.
 
 ## Failed run line
 
-On web and desktop, a run that failed leaves a line where its reply would have
-ended, and it stays there: `CircleX` in `destructive`, one sentence in `rowName`
+A run that failed leaves a line where its reply would have ended, and it stays
+there: `CircleX` (`xmark.circle.fill` on mobile) in `destructive`, one sentence in `rowName`
 500, then under it, aligned on the sentence, the `quickReply` button that repairs
 it. A spent or unavailable model opens that bot's model choice, an expired
 sign-in and a missing model open Connections, and nothing else has a button. A
@@ -67,7 +67,9 @@ Debug mode adds "Details" under the line: the original error, whole, in a `mono`
 block that scrolls past about ten lines, with Copy on the same row. A screen
 reader hears the sentence when the failure arrives, never when a conversation
 opens. `packages/core` decides `settled` and `cutsReply` on the row;
-`apps/web/src/pages/shell/run-failure-line.tsx` draws it.
+`apps/web/src/pages/shell/run-failure-line.tsx` and
+`apps/mobile/components/run-failure-line.tsx` draw it, and `failureRepair` in
+`packages/core` picks the button.
 
 ## A skill in the conversation
 

@@ -26,6 +26,7 @@ import { SectionIcon } from "../components/section-icon";
 import type { MobileMe, MobileSpaceNavigation } from "../lib/api";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import type { InboxSpaceItem } from "../lib/inbox-spaces";
 import { spaceInboxItems } from "../lib/inbox-spaces";
@@ -40,7 +41,7 @@ type DirectMessages = Space["directMessages"];
 type Chats = Pick<MobileSpaceNavigation["current"], "id" | "bots" | "groups">;
 
 function errorMessage(reason: unknown, fallback: string) {
-  return reason instanceof Error && reason.message ? reason.message : fallback;
+  return failureText(reason, fallback);
 }
 
 /**

@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useMobileTokens, useThemedStyles } from "../lib/native";
 import type { SpawnBotEditTarget } from "../lib/spawn-bot-edit";
@@ -79,7 +80,7 @@ export default function EditBotProposal() {
       if (mounted.current) close();
     } catch (cause) {
       if (mounted.current) {
-        setError(cause instanceof Error ? cause.message : t("Could not create bot"));
+        setError(failureText(cause, t("Could not create bot")));
       }
     } finally {
       submitting.current = false;

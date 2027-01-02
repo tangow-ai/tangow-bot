@@ -16,9 +16,10 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { FileText, Link, MessageSquare, Repeat } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { rpc } from "../../lib/rpc";
 import { userInitials } from "../../lib/user-initials";
+import { CouldNotLoad } from "../bot-page/page-kit";
 import type { SettingsSection } from "../settings-sections";
 import {
   accountSettingsSections,
@@ -72,16 +73,24 @@ export function CommandPalette({
   const { t } = useLingui();
   const [search, setSearch] = useState("");
   // Hits remember their query, so a finished search never shows under a newer one.
-  const [found, setFound] = useState<{ query: string; hits: SearchHit[] }>({ query: "", hits: [] });
+  const [found, setFound] = useState<{ query: string; hits: SearchHit[]; failed?: boolean }>({
+    query: "",
+    hits: [],
+  });
+  const [attempt, setAttempt] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const modKey = commandModifierKey();
   const query = search.trim();
   const needle = query.toLowerCase();
   const allHits = useMemo(() => (found.query === query ? found.hits : []), [found, query]);
+  const failed = Boolean(found.failed) && found.query === query && !loading;
   const hits = allHits.filter((hit) => hit.kind !== "conversation");
 
   useEffect(() => {
-    if (!open) setSearch("");
+    if (open) return;
+    setSearch("");
+    setFound({ query: "", hits: [] });
   }, [open]);
 
   const chats = useMemo(() => {
@@ -122,7 +131,7 @@ export function CommandPalette({
           }
         })
         .catch(() => {
-          if (!abort.signal.aborted) setFound({ query, hits: [] });
+          if (!abort.signal.aborted) setFound({ query, hits: [], failed: true });
         })
         .finally(() => {
           if (!abort.signal.aborted) setLoading(false);
@@ -132,7 +141,7 @@ export function CommandPalette({
       abort.abort();
       window.clearTimeout(timer);
     };
-  }, [open, query]);
+  }, [open, query, attempt]);
 
   const allBots = useMemo(
     () =>
@@ -228,15 +237,18 @@ export function CommandPalette({
         data-testid="command-palette"
       >
         <CommandInput
+          ref={input}
           value={search}
           onValueChange={setSearch}
           placeholder={t`Search bots, chats, settings`}
           data-testid="command-palette-search"
         />
         <CommandList className="max-h-[min(24rem,50svh)]" data-testid="command-palette-list">
-          <CommandEmpty>
-            {loading ? <Trans>Searching…</Trans> : <Trans>No results</Trans>}
-          </CommandEmpty>
+          {failed ? null : (
+            <CommandEmpty>
+              {loading ? <Trans>Searching…</Trans> : <Trans>No results</Trans>}
+            </CommandEmpty>
+          )}
           {chats.bots.length > 0 ? (
             <CommandGroup heading={t`Bots`}>{chats.bots.map(chatRow)}</CommandGroup>
           ) : null}
@@ -294,6 +306,23 @@ export function CommandPalette({
             </CommandGroup>
           ) : null}
         </CommandList>
+        {failed ? (
+          // The list takes every Enter as a choice of its own, even one pressed on Retry.
+          <div
+            role="alert"
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.stopPropagation();
+            }}
+          >
+            <CouldNotLoad
+              onRetry={() => {
+                setAttempt((count) => count + 1);
+                input.current?.focus();
+              }}
+              className="py-6 text-center text-meta"
+            />
+          </div>
+        ) : null}
       </Command>
     </CommandDialog>
   );

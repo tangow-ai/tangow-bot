@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { redirectSystemPath } from "../app/+native-intent";
+import type { NavState } from "./tab-navigation";
 import {
   chatAction,
   chatRoute,
@@ -76,12 +77,41 @@ describe("tab navigation state", () => {
   it.each([
     { pathname: "/thread", params: { botId: "other" } },
     { pathname: "/group-thread", params: { groupId: "channel", botId: "chief" } },
-  ] as const)("opens $pathname from the primary tab over just the Home list", (to) => {
-    const root = { routes: [tabs(3, [["index", "thread"], ["your-turn"], ["search"], ["index"]])] };
-    expect(chatRoute(root, to, "chief")).toEqual({
+  ] as const)("opens $pathname from the primary tab over Home's own chats, only once", (to) => {
+    const home = [
+      { name: "index", key: "list" },
+      { name: "thread", key: "draft", params: { botId: "writer" } },
+    ];
+    const from = (routes: NavState["routes"]) => ({
+      routes: [
+        {
+          name: "(tabs)",
+          state: {
+            index: 1,
+            routes: [{ name: "(home)", state: { routes } }, { name: "(primary)" }],
+          },
+        },
+      ],
+    });
+    const name = to.pathname.slice(1);
+    // The same keys keep Home's chats mounted, drafts included.
+    expect(chatRoute(from(home), to, "chief")).toEqual({
+      screen: "(home)",
+      params: { state: { routes: [...home, { name, params: to.params }] } },
+    });
+    // The same message again is a new jump, in the space the chat already had.
+    const message = { ...to, params: { ...to.params, messageId: "source" } };
+    const params = { ...message.params, spaceId: "work", jumpId: "earlier" };
+    const open = { name, key: "open", params };
+    expect(chatRoute(from([...home, open]), message, "chief")).toEqual({
       screen: "(home)",
       params: {
-        state: { routes: [{ name: "index" }, { name: to.pathname.slice(1), params: to.params }] },
+        state: {
+          routes: [
+            ...home,
+            { ...open, params: { ...params, jumpId: expect.not.stringMatching("earlier") } },
+          ],
+        },
       },
     });
   });

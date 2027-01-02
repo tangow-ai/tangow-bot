@@ -18,6 +18,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Fragment, useId, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { approvalActionLabel } from "../lib/approval-labels";
+import { failureText } from "../lib/failure-text";
 import { QuestionCard } from "./ask/QuestionCard";
 import { DraftCard } from "./DraftCard";
 
@@ -304,7 +305,9 @@ export function AskCard({
       await (edits ? onAnswer(submitValue, edits) : onAnswer(submitValue));
     } catch (err) {
       setError(
-        !secretInput && err instanceof Error ? err.message : t`Could not submit this answer`,
+        secretInput
+          ? t`Could not submit this answer`
+          : failureText(err, t`Could not submit this answer`),
       );
     } finally {
       setPendingAction(null);
