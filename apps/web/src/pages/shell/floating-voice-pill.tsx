@@ -61,7 +61,8 @@ export function FloatingVoicePill({
   if (!bridge || !view || !on || !shown) return null;
   return createPortal(
     <DetachedVoicePill
-      voice={voice}
+      // Its window holds the pill alone: a card would be cut there.
+      voice={{ ...voice, reads: undefined }}
       onReturn={(bot) => {
         bridge.openApp().then(() => onReturn(bot), ignore);
       }}

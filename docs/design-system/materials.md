@@ -207,9 +207,18 @@ passing under it.
   leads back to the bot's conversation for a spent limit or a microphone, "Try again" resumes in
   place. It is always an action, never a state. Back in that conversation the pill closes, and its
   [line](thread.md#why-the-voice-did-not-open-or-stopped) says the rest.
-- Silent bot: the speaker between the bars and the microphone mutes its voice. Grey with waves, the
-  bot speaks; on ink, filled and struck, it writes, its bars at rest. In its conversation the words
-  join the [thread](thread.md#a-voice-reply-in-the-conversation).
+- Silent bot: the speaker between the bars and the microphone mutes its voice. Grey with waves,
+  the bot speaks; on ink, filled and struck, it writes, its bars at rest. In its conversation the
+  words join the [thread](thread.md#a-voice-reply-in-the-conversation). Away from it the pill
+  grows into a card, 440 wide on `surface` with the `menu` edge, radius 20 (`VoiceCardText`): the
+  face, the name and the text share one inner edge at 16, the buttons stand 16 from the other. Six
+  lines show whole; a longer text shows five and an ellipsis, then "Open the conversation with"
+  the bot, a 44 px row in medium ink with a 35% underline. It grows in `pivot`, when a pointer
+  presses nothing in it, and at once under reduced motion. The page makes room for it
+  (`--voice-card`). It leaves once read (`readingTime`) and the keyboard is off its link, or as
+  soon as the person speaks, and the conversation stays unread. A reply written in the open
+  conversation does not come back in a card. A question stays until it is answered, under the name
+  alone.
 - Composer: `control`, at least 48 high, radius 24, the column's width,
   floating 20 above the window's bottom edge. iPhone: a 48 pill beside a
   separate 48 × 48 attach button, 34 above the bottom. The mic stays in it.

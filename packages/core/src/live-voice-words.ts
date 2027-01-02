@@ -44,6 +44,12 @@ export function unwrittenWords(words: VoiceWords | null, reply: VoiceReply | nul
   return saved ? undefined : words.text;
 }
 
+/** Words that have not changed for this long are taken as whole. */
+export const WORDS_SETTLE_MS = 1_000;
+
+/** How long words stay where nothing else keeps them, from the last one. */
+export const readingTime = (text: string) => Math.min(20_000, 3_000 + 60 * text.length);
+
 /** The voice's words as the answer being written that ends the thread. */
 export function voiceWordsRow(botId: string, text: string): ThreadRow {
   return {

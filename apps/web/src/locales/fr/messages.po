@@ -357,7 +357,7 @@ msgstr "{name} a échoué"
 msgid "{name} finished"
 msgstr "{name} a terminé"
 
-#: src/pages/shell/voice-pill.tsx:121
+#: src/pages/shell/voice-pill.tsx:134
 msgid "{name} is waiting for you"
 msgstr "{name} vous attend"
 
@@ -2483,7 +2483,7 @@ msgstr "E-mail"
 msgid "Emails to invite"
 msgstr "E-mails à inviter"
 
-#: src/pages/shell/voice-pill.tsx:272
+#: src/pages/shell/voice-pill.tsx:297
 msgid "End voice"
 msgstr "Terminer la voix"
 
@@ -3332,12 +3332,12 @@ msgstr "Déplacez-les vers votre mémoire partagée."
 msgid "Move to"
 msgstr "Déplacer vers"
 
-#: src/pages/shell/voice-pill.tsx:233
-#: src/pages/shell/voice-pill.tsx:234
+#: src/pages/shell/voice-pill.tsx:258
+#: src/pages/shell/voice-pill.tsx:259
 msgid "Mute {name}"
 msgstr "Couper la voix de {name}"
 
-#: src/pages/shell/voice-pill.tsx:250
+#: src/pages/shell/voice-pill.tsx:275
 msgid "Mute microphone"
 msgstr "Couper le micro"
 
@@ -3694,6 +3694,7 @@ msgstr "Ouvrir dans Tangow"
 msgid "Open Mac settings"
 msgstr "Ouvrir les réglages du Mac"
 
+#: src/pages/shell/voice-card.tsx:101
 #: src/pages/shell/your-turn.tsx:333
 msgid "Open the conversation with {where}"
 msgstr "Ouvrir la conversation avec {where}"
@@ -3930,7 +3931,7 @@ msgstr "Recommandé · {description}"
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:60
+#: src/pages/shell/voice-pill.tsx:63
 #: src/pages/VoicePage.tsx:139
 msgid "Reconnect"
 msgstr "Reconnecter"
@@ -4208,7 +4209,7 @@ msgstr "Restauration de votre espace de travail"
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/shell/voice-pill.tsx:200
+#: src/pages/shell/voice-pill.tsx:225
 msgid "Resume"
 msgstr "Reprendre"
 
@@ -4451,7 +4452,7 @@ msgstr "Recherche…"
 msgid "Section"
 msgstr "Section"
 
-#: src/pages/shell/voice-pill.tsx:66
+#: src/pages/shell/voice-pill.tsx:69
 msgid "See why"
 msgstr "Voir pourquoi"
 
@@ -4987,7 +4988,7 @@ msgstr "Déclencheur"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:62
+#: src/pages/shell/voice-pill.tsx:65
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -5170,7 +5171,7 @@ msgstr "Voir dans la conversation"
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
-#: src/pages/shell/voice-pill.tsx:96
+#: src/pages/shell/voice-pill.tsx:99
 msgid "Voice"
 msgstr "Voix"
 

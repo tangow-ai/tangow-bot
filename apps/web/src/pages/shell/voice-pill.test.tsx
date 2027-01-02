@@ -30,6 +30,7 @@ const voice = {
   silent: false,
   toggleSilent: vi.fn(),
   writes: undefined,
+  reads: undefined,
   speaking: false,
   thinking: false,
   levels: () => [],
@@ -47,6 +48,13 @@ beforeEach(() => {
     addEventListener() {},
     removeEventListener() {},
   }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -181,6 +189,36 @@ describe("away from a voice that could not resume", () => {
     [...container.querySelectorAll<HTMLButtonElement>('[data-slot="button"]')].filter(
       (button) => button.textContent && !button.disabled,
     );
+
+  it("ignores a pointer, not a key, while its card opens, and announces the whole text once", async () => {
+    vi.useFakeTimers();
+    try {
+      voice.toggleMicrophone.mockClear();
+      const press = (detail: number) =>
+        act(() => {
+          const mute = container.querySelector('[aria-label="Mute microphone"]')!;
+          mute.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }));
+        });
+      const announced = () => container.querySelector('[role="status"]')?.textContent;
+      await pill({ microphone: "open" });
+      await pill({ microphone: "open", reads: "Yes," });
+      press(1);
+      expect(voice.toggleMicrophone).not.toHaveBeenCalled();
+      press(0);
+      expect(voice.toggleMicrophone).toHaveBeenCalledOnce();
+      await act(async () => vi.advanceTimersByTime(600));
+      press(1);
+      expect(voice.toggleMicrophone).toHaveBeenCalledTimes(2);
+
+      await pill({ microphone: "open", reads: "Yes, last night." });
+      await act(async () => vi.advanceTimersByTime(600));
+      expect(announced()).toBe("");
+      await act(async () => vi.advanceTimersByTime(600));
+      expect(announced()).toBe("Yes, last night.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it.each([
     ["refused", "Reconnect", onReconnect],

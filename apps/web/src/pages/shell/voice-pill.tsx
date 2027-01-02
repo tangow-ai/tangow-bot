@@ -12,6 +12,7 @@ import { useLayoutEffect, useRef } from "react";
 import { ignoreHeldKey } from "./ignore-held-key";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
+import { useVoiceCard, VoiceCardText } from "./voice-card";
 import { focusIfLeftPill, focusIfLost, focusPillIfLost } from "./voice-pill-focus";
 
 export const VOICE_PILL = "rk-voice-pill relative h-capsule gap-3 rounded-full p-0.5";
@@ -47,6 +48,8 @@ export function DetachedVoicePill({
 }) {
   const { t } = useLingui();
   const bot = voice?.bot;
+  const card = useVoiceCard(voice?.reads);
+  const asks = voice?.waiting && !voice.reads;
   const name = (
     <span className="rk-voice-name" dir="auto">
       {bot?.name}
@@ -89,49 +92,71 @@ export function DetachedVoicePill({
       )}
     >
       {voice && bot ? (
-        <div className="rk-voice-place @container flex h-header items-center justify-center px-4 pt-1.5">
+        <div className="rk-voice-place @container flex h-header items-start justify-center px-4 pt-3.25">
           <TabStop onFocus={dialog && (() => dialog.focus("end"))} />
           <div
             ref={pillRef}
             {...pillProps(t`Voice`)}
             data-theme={dialog?.theme}
-            data-asks={voice.waiting || undefined}
+            data-card={card.state}
+            onClickCapture={card.holdPress}
             className={cn(
               VOICE_PILL,
-              dialog ? "rk-glass-list" : "rk-glass-control",
-              "app-no-drag pointer-events-auto flex min-w-0 items-center motion-safe:transition-[background-color,box-shadow] motion-safe:duration-(--duration-arrive) motion-safe:ease-quiet @md:max-w-(--voice-pill)",
+              card.state === "open"
+                ? "rk-glass-menu bg-surface"
+                : dialog
+                  ? "rk-glass-list"
+                  : "rk-glass-control",
+              "app-no-drag rk-voice-grows group/pill pointer-events-auto min-w-0 rounded-pane data-card:overflow-hidden data-[card=open]:rounded-bubble @md:max-w-(--voice-pill)",
             )}
           >
-            <button
-              type="button"
-              onClick={() => onReturn(bot)}
-              className={cn(
-                TALL_TARGET,
-                "flex min-w-0 items-center gap-3 rounded-full @max-md:in-data-asks:-me-1 @max-md:in-data-asks:gap-2",
-              )}
+            <div
+              data-voice-line
+              data-asks={asks || undefined}
+              className="flex w-full min-w-0 items-center gap-3 group-data-[card=open]/pill:px-3.5 group-data-[card=open]/pill:pt-2.5 motion-safe:transition-[padding] motion-safe:duration-(--duration-pivot) motion-safe:ease-quiet"
             >
-              <BotAvatar
-                character={bot.avatarCharacter}
-                status={bot.status}
-                size={32}
-                live
-                className={VOICE_PILL_AVATAR}
+              <button
+                type="button"
+                onClick={() => onReturn(bot)}
+                className={cn(
+                  TALL_TARGET,
+                  "me-auto flex min-w-0 items-center gap-3 rounded-full @max-md:in-data-asks:-me-1 @max-md:in-data-asks:gap-2",
+                )}
+              >
+                <BotAvatar
+                  character={bot.avatarCharacter}
+                  status={bot.status}
+                  size={32}
+                  live
+                  className={VOICE_PILL_AVATAR}
+                />
+                <span className="flex min-w-0 whitespace-pre text-title text-foreground">
+                  {asks ? <Trans>{name} is waiting for you</Trans> : name}
+                </span>
+              </button>
+              <VoiceControls
+                voice={{
+                  ...voice,
+                  end: () => {
+                    dialog?.focus();
+                    voice.end();
+                  },
+                }}
+                onResume={voice.resume}
+                repair={repair()}
               />
-              <span className="flex min-w-0 whitespace-pre text-title text-foreground">
-                {voice.waiting ? <Trans>{name} is waiting for you</Trans> : name}
-              </span>
-            </button>
-            <VoiceControls
-              voice={{
-                ...voice,
-                end: () => {
-                  dialog?.focus();
-                  voice.end();
-                },
-              }}
-              onResume={voice.resume}
-              repair={repair()}
-            />
+            </div>
+            {card.text && card.state ? (
+              <VoiceCardText
+                text={card.text}
+                open={card.state === "open"}
+                where={bot.name}
+                onOpen={() => onReturn(bot)}
+              />
+            ) : null}
+            <span role="status" className="sr-only">
+              {card.settled}
+            </span>
           </div>
           <TabStop onFocus={dialog && (() => dialog.focus())} />
         </div>

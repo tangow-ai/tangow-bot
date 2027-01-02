@@ -315,7 +315,7 @@ async function expectNameCut(page: Page, cut: boolean, where: string) {
         extra: rest ? at(1, 2).left - box.right - at(3, 4).width : 0,
       };
     });
-  await expect.poll(async () => (await read()).fade, where).toBe(cut ? "16px" : "0px");
+  await expect.poll(async () => (await read()).fade, where).toBe(cut ? "24px" : "0px");
   const seen = await read();
   expect(seen.ellipsis, where).toBe(false);
   if (cut) expect(seen.hidden, where).toBeGreaterThan(1);
@@ -1842,16 +1842,18 @@ test("the first voice says where it goes, until the bot's first reply", async ({
   expect(sent.filter((body) => /go through|passent par/.test(body))).toEqual([]);
 });
 
-test("a silent bot writes what its voice says, until the thread holds it", async ({
+test("a silent bot writes what its voice says, in its conversation and away from it", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(180_000);
   await answerScriptedVoice(page);
   await signup(page, `voice-silent-${Date.now()}@tangow.test`, "password12", "Voice Silent");
   await completeOnboarding(page);
   await rpc(page, "voice/connect", { provider: "scripted-relay", apiKey: "fake-relay-voice-key" });
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
   await rpc(page, "bots/update", { botId: chief!.id, name: "Dan" });
-  await page.reload();
+  await createNamedBot(page, "Ana");
+  await page.goto(`/app/${chief!.id}`);
   const silence = page.getByRole("button", { name: "Mute Dan" });
   const bubbles = page.getByTestId("message-bot-bubble");
   const asked = page.getByTestId("message-user-bubble");
@@ -1894,6 +1896,59 @@ test("a silent bot writes what its voice says, until the thread holds it", async
   await expect(bubbles).toHaveCount(before + 1);
   await expect(bubbles.last()).toHaveText(answer);
   await captureBothThemes(page, testInfo, "voice-silent-saved");
+
+  const pill = page.getByTestId("voice-pill");
+  const list = page.locator("aside").first();
+  const wider = pill.getByRole("button", { name: "Open the conversation with Dan" });
+  const sizes = [
+    ["", 1280, 720],
+    ["-phone", 390, 844],
+  ] as const;
+  async function reads(text: string, shot: string, long = false) {
+    for (const [size, width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await providerSends(page, [
+        { type: "speech" },
+        { type: "turn", role: "person", turnId: `${shot}${size}`, text: "And then?" },
+        { type: "saying", text },
+      ]);
+      await expect(pill.locator("p")).toHaveText(text);
+      await expect(wider).toHaveCount(long ? 1 : 0);
+      await captureBothThemes(page, testInfo, `voice-card-${shot}${size}`);
+      await providerSends(page, [{ type: "turn", role: "voice", text }]);
+    }
+  }
+  await list.getByRole("button", { name: "Ana" }).first().click();
+  await captureBothThemes(page, testInfo, "voice-silent-away");
+  await expect(pill.locator("p"), "it was read in its conversation").toHaveCount(0);
+  await reads("Done. It is in your notes.", "line");
+  const unread = async () =>
+    (await rpc<Bot[]>(page, "bots/list", undefined)).find((bot) => bot.id === chief!.id)!.unread;
+  await expect.poll(unread).toBe(true);
+  const sentence = "Marc can start on Tuesday and needs your go-ahead before Friday evening. ";
+  await reads(sentence.repeat(4).trim(), "lines");
+  await reads(sentence.repeat(9).trim(), "long", true);
+  await providerSends(page, [{ type: "speech" }]);
+  await expect(pill.locator("p")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await pill.getByRole("button", { name: "Dan", exact: true }).click();
+  await page.getByPlaceholder("Message Dan").fill("which city should I use?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByPlaceholder("Type your answer")).toBeVisible({ timeout: 30_000 });
+  await list.getByRole("button", { name: "Ana" }).first().click();
+  await expect(pill.locator("p")).toHaveText(/city/);
+  for (const [name, shot] of [
+    ["Dan", "question"],
+    ["Mammoth Workshop of Wommelgem and Beyond", "question-long-name"],
+  ] as const) {
+    await rpc(page, "bots/update", { botId: chief!.id, name });
+    await expect(pill.getByRole("button", { name, exact: true })).toBeVisible();
+    for (const [size, width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await captureBothThemes(page, testInfo, `voice-card-${shot}${size}`);
+    }
+  }
 });
 
 test("the conversation says why the voice stopped by itself, until the next message", async ({
