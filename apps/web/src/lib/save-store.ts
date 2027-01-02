@@ -1,7 +1,13 @@
 import { fallbackORPCErrorMessage, ORPCError } from "@orpc/client";
 import { createSaveStore } from "@tangow/core";
 
-const EXPLAINED = new Set(["BAD_REQUEST", "CONFLICT", "FORBIDDEN", "NOT_FOUND"]);
+const EXPLAINED = new Set([
+  "BAD_REQUEST",
+  "CONFLICT",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "TOO_MANY_REQUESTS",
+]);
 
 /**
  * The API writes its own message for the refusals it explains. Anything else,

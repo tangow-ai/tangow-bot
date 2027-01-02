@@ -9,6 +9,7 @@ it("shows the message the API wrote for a refusal it explains", () => {
   expect(reason("CONFLICT")).toBe("Add a run time for this one-shot.");
   expect(reason("FORBIDDEN")).toBe("Add a run time for this one-shot.");
   expect(reason("NOT_FOUND")).toBe("Add a run time for this one-shot.");
+  expect(reason("TOO_MANY_REQUESTS")).toBe("Add a run time for this one-shot.");
 });
 
 it("falls back to the translated label for oRPC's own English messages", () => {
