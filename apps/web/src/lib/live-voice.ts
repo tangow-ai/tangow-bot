@@ -171,19 +171,27 @@ function listen(stream: MediaStream) {
 
 /**
  * macOS gives an app exact zeros, not an error, once its microphone is turned off while the app runs.
- * A live microphone gives noise even in a quiet room, so the first sound ends the watch: zeros after
- * it may come from a headset muted by its own button, which looks the same.
+ * A live microphone gives noise even in a quiet room. Once heard, only the Mac's own one is still
+ * watched: a headset muted by its own button looks the same. A virtual one may give zeros between
+ * two sentences.
  */
 function watchSilence(stream: MediaStream, meter: ReturnType<typeof listen>, onSilent: () => void) {
   const track: CountedTrack | undefined = stream.getTracks()[0];
+  // Chromium ends a Mac microphone's name with the way it is connected.
+  if (!track || track.label.endsWith("(Virtual)")) return;
+  const builtIn = track.label.endsWith("(Built-in)");
   let silentSamples = 0;
   let delivered = 0;
   const timer = setInterval(() => {
-    if (!meter.microphone.silent()) return clearInterval(timer);
+    if (!meter.microphone.silent()) {
+      silentSamples = 0;
+      if (!builtIn) clearInterval(timer);
+      return;
+    }
     const before = delivered;
-    delivered = track?.stats?.deliveredFrames ?? 0;
+    delivered = track.stats?.deliveredFrames ?? 0;
     // A Bluetooth microphone gives no frame at all while it wakes.
-    const listening = track?.enabled && !track.muted && meter.context.state === "running";
+    const listening = track.enabled && !track.muted && meter.context.state === "running";
     if (listening && delivered > before) silentSamples += 1;
     if (silentSamples >= SILENT_SAMPLES) onSilent();
   }, SILENCE_SAMPLE_MS);

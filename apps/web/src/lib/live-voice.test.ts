@@ -11,6 +11,7 @@ vi.mock("./rpc", () => ({ rpc: { voice: { live, relay } } }));
 class FakeTrack extends EventTarget {
   enabled = true;
   muted = false;
+  label = "Headset (Bluetooth)";
   delivers = true;
   get stats() {
     return { deliveredFrames: this.delivers ? Math.floor(performance.now() * 48) : 0 };
@@ -533,6 +534,23 @@ describe("a microphone turned off in macOS while the app runs", () => {
     const { onEnd } = await openReady();
     await vi.advanceTimersByTimeAsync(100);
     silenced = true;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it("ends a voice under way when the Mac's own microphone goes silent", async () => {
+    silenced = false;
+    track.label = "MacBook Pro Microphone (Built-in)";
+    const { onEnd } = await openReady();
+    await vi.advanceTimersByTimeAsync(5_000);
+    silenced = true;
+    await vi.advanceTimersByTimeAsync(2_200);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("blocked");
+  });
+
+  it("keeps a virtual microphone, which may give zeros until the person speaks", async () => {
+    track.label = "Noise remover (Virtual)";
+    const { onEnd } = await openReady();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(onEnd).not.toHaveBeenCalled();
   });
