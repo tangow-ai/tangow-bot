@@ -30,13 +30,18 @@ const secrets = [token, "fixture-account", "fixture-session", "fixture-offer", "
 type Frame = { type: string; [field: string]: unknown };
 
 const said = (text: string) => ({ type: "input_transcript.added", item: { text } });
+const spoken = (text: string) => ({ type: "output_transcript.added", item: { text } });
+const began = (id: string, transcript: string) => ({
+  type: "turn.created",
+  turn: { id, role: "assistant", transcript },
+});
 const asked = (id: string, turn: string, text: string) => ({
   type: "delegation.created",
   item: { id, content: [{ type: "input_text", text }], user_bidi_turn_id: turn },
 });
-const spoke = (role: "user" | "assistant", transcript: string) => ({
+const spoke = (role: "user" | "assistant", transcript: string, id = "turn-1") => ({
   type: "turn.done",
-  turn: { id: "turn-1", role, transcript },
+  turn: { id, role, transcript },
 });
 
 afterEach(() => {
@@ -135,6 +140,7 @@ liveVoiceConformance("OpenAI live voice", async (signal) => {
   const session = await provider.open(signal);
   function push(event: LiveVoiceEvent) {
     if (event.type === "speech") provider.push(said(" Check"));
+    if (event.type === "saying") provider.push(spoken(event.text));
     if (event.type === "request") provider.push(asked(event.id, "turn-1", event.text));
     if (event.type === "turn")
       provider.push(spoke(event.role === "person" ? "user" : "assistant", event.text));
@@ -253,6 +259,7 @@ describe("events", () => {
       { type: "speech" },
       { type: "request", id: "request-1", turnId: "turn-1", text: "Water the ferns" },
       { type: "turn", role: "person", turnId: "turn-1", text: "Water the ferns." },
+      { type: "saying", text: "Looking" },
       { type: "turn", role: "voice", text: "Looking into it." },
       { type: "ended", reason: "finished" },
     ]);
@@ -285,6 +292,31 @@ describe("events", () => {
     );
   });
 
+  it("gives the words of each reply so far, even when an interrupted one ends late", async () => {
+    const { open, push } = await fakeProvider();
+    const session = await open();
+    push(spoken(" Three"));
+    push(began("a", " Three"));
+    push(spoken(" items"));
+    push(said(" Stop"));
+    push(spoken(" Okay"));
+    push(began("b", " Okay"));
+    push(spoke("assistant", " Three items", "a"));
+    push(spoken(", stopped."));
+    push(spoke("assistant", " Okay, stopped.", "b"));
+    push(spoken(" Bye"));
+    push({ type: "session.closed" });
+    const events = await collect(session);
+    expect(events.flatMap((event) => (event.type === "saying" ? [event.text] : []))).toEqual([
+      "Three",
+      "Three items",
+      "Three items Okay",
+      "Okay",
+      "Okay, stopped.",
+      "Bye",
+    ]);
+  });
+
   it("ignores blank turns, wordless sound, audio and frames it cannot read", async () => {
     const { open, push } = await fakeProvider();
     const session = await open();
@@ -292,6 +324,7 @@ describe("events", () => {
     onTestFinished(() => parse.mockRestore());
     push(spoke("assistant", "\n\n"));
     push(said(" ."));
+    push(spoken(" ."));
     push({ type: "session.input_audio.append", audio: "fixture-audio" });
     push({ type: "session.output_audio.delta", delta: "fixture-audio" });
     push("not json");

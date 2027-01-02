@@ -226,6 +226,20 @@ it.each([
   },
 );
 
+it("ends at two idle minutes even while the voice speaks", async () => {
+  const { start, push } = fixture();
+  fakeClock();
+  const reader = await start();
+  await reader.read();
+  await vi.advanceTimersByTimeAsync(60_000);
+  push({ type: "saying", text: "Three items" });
+  await vi.advanceTimersByTimeAsync(60_000);
+  const seen: unknown[] = [];
+  for (let next = await reader.read(); !next.done; next = await reader.read())
+    seen.push(next.value);
+  expect(seen.at(-1)).toEqual({ type: "ended", reason: "idle" });
+});
+
 it("keeps a working run alive only until the hard cap", async () => {
   const { start } = fixture();
   fakeClock();

@@ -18,6 +18,8 @@ const MODEL = "gpt-live-1.1-codex";
 const MAX_ANSWER_BYTES = 256 * 1024;
 const CLOSE_CONFIRMATION_MS = 1_000;
 
+const hasWords = (text: string) => /[\p{L}\p{N}]/u.test(text);
+
 /** The provider copies the whole conversation's sound to this socket, already carried by WebRTC. */
 const AUDIO_FRAME = /^\{"type":"session\.(input|output)_audio\./;
 
@@ -30,6 +32,18 @@ const eventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("input_transcript.added"),
     item: z.object({ text: z.string() }),
+  }),
+  z.object({
+    type: z.literal("output_transcript.added"),
+    item: z.object({ text: z.string() }),
+  }),
+  z.object({
+    type: z.literal("turn.created"),
+    turn: z.object({
+      id: z.string(),
+      role: z.enum(["user", "assistant"]),
+      transcript: z.string(),
+    }),
   }),
   z.object({
     type: z.literal("delegation.created"),
@@ -134,6 +148,7 @@ async function attach(
   let refusal: number | undefined;
   let personTurn: { endMs: number | undefined } | undefined;
   let firstReply = true;
+  let reply: { turnId?: string; text: string } | undefined;
 
   function finish(reason?: "finished" | "unavailable") {
     if (ended) return;
@@ -149,6 +164,10 @@ async function attach(
     // The provider keeps the app's sound connected when only this socket drops.
     socket.send(JSON.stringify({ type: "session.close" }));
     confirmation = setTimeout(() => socket.terminate(), CLOSE_CONFIRMATION_MS);
+  }
+
+  function say(text: string) {
+    if (hasWords(text)) output.enqueue({ type: "saying", text: text.trim() });
   }
 
   function timeReply(startMs: number | undefined) {
@@ -168,7 +187,19 @@ async function attach(
     }
     if (ended) return;
     if (event.type === "input_transcript.added") {
-      if (/[\p{L}\p{N}]/u.test(event.item.text)) output.enqueue({ type: "speech" });
+      if (hasWords(event.item.text)) output.enqueue({ type: "speech" });
+    } else if (event.type === "output_transcript.added") {
+      reply = { ...reply, text: (reply?.text ?? "") + event.item.text };
+      say(reply.text);
+    } else if (event.type === "turn.created") {
+      const { id: turnId, role, transcript } = event.turn;
+      if (role === "user") return;
+      // A turn is announced after its first words. An interrupted one can still be open by then.
+      if (reply && !reply.turnId) reply.turnId = turnId;
+      else {
+        reply = { turnId, text: transcript };
+        say(transcript);
+      }
     } else if (event.type === "delegation.created") {
       const { id, content, user_bidi_turn_id: turnId } = event.item;
       const heard = content.map((part) => part.text).join(" ");
@@ -178,6 +209,7 @@ async function attach(
     } else if (event.type === "turn.done") {
       const { id: turnId, role, transcript, start_ms, end_ms } = event.turn;
       const text = transcript.trim();
+      if (role === "assistant" && (reply?.turnId ?? turnId) === turnId) reply = undefined;
       if (!text) return;
       if (role === "user") {
         personTurn = { endMs: end_ms };

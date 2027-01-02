@@ -77,15 +77,12 @@ liveVoiceConformance(
         answers.push([call_id, result.answer]);
       }
     })();
-    let turns = 0;
     function pushEvent(event: LiveVoiceEvent) {
       if (event.type === "request") push(session, called(event.id));
       if (event.type === "turn" && event.role === "person")
         push(session, ...said(event.turnId, event.text));
-      if (event.type === "turn" && event.role === "voice") {
-        const id = `said-${++turns}`;
-        push(session, started("model", id), added(id, event.text), stopped(id));
-      }
+      if (event.type === "saying") push(session, started("model", "x"), added("x", event.text));
+      if (event.type === "turn" && event.role === "voice") push(session, stopped("x"));
       if (event.type === "ended") push(session, completed);
     }
     const disconnected = async () => expect(remove).toHaveBeenCalledOnce();
@@ -104,9 +101,12 @@ describe("events", () => {
     expect(await collect(session)).toEqual([
       { type: "speech" },
       { type: "turn", role: "person", turnId: "heard-1", text: "How are ferns green?" },
+      { type: "saying", text: "Their leaves hold" },
+      { type: "saying", text: "Their leaves hold chlorophyll." },
       { type: "turn", role: "voice", text: "Their leaves hold chlorophyll." },
       { type: "speech" },
       { type: "turn", role: "person", turnId: "heard-2", text: "Water the ferns." },
+      { type: "saying", text: "Looking into it." },
       { type: "request", id: "call-1", turnId: "heard-2", text: "Water the ferns." },
       { type: "ended", reason: "finished" },
     ]);
@@ -216,6 +216,52 @@ describe("events", () => {
         return [`${event.role === "person" ? event.turnId : "voice"}: ${event.text}`];
       }),
     ).toEqual(expected);
+  });
+
+  it.each([
+    [
+      "adds the words being said to the phrases held back",
+      [...said("a", "Hello."), ...replied("x", "Hello."), ...replied("y", "How are you?")],
+      ["Hello.", "Hello. How are you?"],
+    ],
+    [
+      "starts again after a reply that no call can follow",
+      [...replied("x", "Three items."), ...replied("y", "Anything else?")],
+      ["Three items.", "Anything else?"],
+    ],
+    [
+      "drops an interrupted reply, with the phrases held back",
+      [
+        ...said("a", "Hello."),
+        ...replied("x", "Hello."),
+        started("model", "y"),
+        { event_type: "output.interrupted" },
+        ...replied("z", "Yes?"),
+      ],
+      ["Hello.", "", "Yes?"],
+    ],
+    [
+      "drops the words that a call without new words cuts off",
+      [started("model", "x"), added("x", "Let me"), called("1")],
+      ["Let me", ""],
+    ],
+  ])("%s", async (_, frames, texts) => {
+    const { session } = await open();
+    push(session, ...frames, completed);
+    const events = await collect(session);
+    expect(events.flatMap((event) => (event.type === "saying" ? [event.text] : []))).toEqual(texts);
+  });
+
+  it("keeps the session open when the voice speaks at length during a slow send", async () => {
+    const { session, remove } = await open();
+    push(session, started("model", "x"), ...Array(500).fill(added("x", " fern")), stopped("x"));
+    expect(remove).not.toHaveBeenCalled();
+    push(session, completed);
+    expect(await collect(session)).toContainEqual({
+      type: "turn",
+      role: "voice",
+      text: Array(500).fill("fern").join(" "),
+    });
   });
 
   it("bounds the text that a modified app can make it keep", async () => {

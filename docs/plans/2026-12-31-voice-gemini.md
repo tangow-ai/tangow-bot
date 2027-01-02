@@ -35,10 +35,11 @@ The token travels in the URL, because the provider defines it that way. The adap
 | Provider event | Ours |
 | --- | --- |
 | Person's transcript ends, with a letter or digit in it | `speech`, then `turn`, person |
+| Voice's transcript grows | `saying`, with the phrases held back and the words so far. It is never held. |
 | Voice's transcript ends | `turn`, voice. It is held while a call can still follow the person's words. |
 | `function_call` | `request` with the last finished sentence. The waiting phrase is dropped, even if it is still being said. Without a new finished sentence, a fixed answer goes back and nothing is sent. |
 | `interaction.status_update` with `idle` | the held reply, as one `turn` |
-| `output.interrupted` | nothing. The held reply and the sentence that was cut off are dropped. |
+| `output.interrupted` | an empty `saying`. The held reply and the sentence that was cut off are dropped. |
 | `interaction.completed` | `ended`, `finished` |
 | `interaction.requires_reconnection` | `ended`, `unavailable` |
 | Everything else, `error` included | nothing. An error code is logged under the same rule as OpenAI's. |
