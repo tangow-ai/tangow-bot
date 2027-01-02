@@ -55,9 +55,20 @@ Rejected: the session inside a React effect (its resources would follow renders,
 
 ## The desktop window
 
-The main process sends one message on the window's `hide` and `minimize`, and when the computer is locked, goes to sleep or switches to another user (`lock-screen`, `suspend`, `user-did-resign-active`); the preload exposes it as the optional `window.onHidden`. Older desktops lack it, and voice works there without this pause. There is no message for the return.
+No pill, no voice. On macOS, the voice goes on while the window is hidden, minimized or closed by its red button, as long as the pill floats over the other apps. The main process is the judge, never the page: it shows the pill, and counts it as shown only once macOS says it is on the screen. It pauses the voice, by one message that the preload exposes as the optional `window.onHidden`:
 
-macOS also reports a window covered by another app as hidden. So on `hide`, the main process first checks that the window is really no longer visible.
+- at once, when the window is hidden and no pill is open. That is every case on Windows and Linux;
+- after two seconds without the pill on the screen, which it then closes;
+- after 31 minutes hidden. A voice ends by itself at 30, so this only stops a page that would claim a voice to keep its window. A hidden page cannot open another pill;
+- when the computer is locked, goes to sleep or switches to another user (`lock-screen`, `suspend`, `user-did-resign-active`).
+
+Older desktops lack the message, and voice works there without this pause. There is no message for the return. Changing server closes the pill, so it pauses too.
+
+While the pill is open, and only then, the page is exempt from Chromium's slowing of hidden pages. A window closed by its red button is not destroyed meanwhile: its usual 15 minutes start when the pill closes.
+
+The message asks. A page that ignores it keeps a microphone it already had, hidden or not, as it could before.
+
+macOS also reports a window covered by another app as hidden, so the main process first checks that the window is really no longer visible.
 
 ## Tests
 
@@ -77,7 +88,7 @@ Accessible names "Voice" (existing), "Mute microphone" and "End voice", since ic
 
 ## Still open
 
-- **On a real Mac**: whether the voice pauses on Hide Tangow, on closing the window and on minimizing it, and stays on when another app covers it or when it is on another Space. Also whether it pauses on a locked screen, on sleep and on a switch to another user. No automated test covers the window's own events.
+- **On a real Mac**: whether the pill comes up, and the voice goes on, after Hide Tangow, minimizing and the red button, and whether its head brings the window back from each. Also whether the voice pauses on a locked screen, on sleep and on a switch to another user. No automated test covers the system's own events.
 - **Echo**: only a real computer with speakers can judge it.
 - **ICE without trickle**: the API takes one offer, so a VPN or many network interfaces can delay opening, by one second at most.
 - **After the first hand test**: the bot's colour on the bars, tuning on real speech, the working arc around the avatar.

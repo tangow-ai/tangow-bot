@@ -1090,4 +1090,9 @@ export const ZH_MESSAGES: Record<string, string> = {
   "What your bots prepare for you will show up here.": "Bot 为你准备的内容会出现在这里。",
   Pinned: "已置顶",
   "Edit section": "编辑分组",
+  "Voice mode": "语音模式",
+  Choose: "选择",
+  Subscription: "订阅",
+  "Manage {name}": "管理 {name}",
+  "Dictation and read aloud": "听写和朗读",
 };

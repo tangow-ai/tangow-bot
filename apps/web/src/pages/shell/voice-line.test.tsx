@@ -54,7 +54,13 @@ const gemini = { key: "voice:gemini", title: "Google Gemini" };
 it.each([
   ["refused", "openai", "Argh, ChatGPT is no longer connected", "Reconnect", chatGpt],
   ["refused", "gemini", "Argh, Google Gemini is no longer connected", "Reconnect", gemini],
-  ["quota", "openai", "Argh, you've hit your ChatGPT voice limit", "Change service", undefined],
+  [
+    "quota",
+    "openai",
+    "Argh, you've hit your ChatGPT voice limit",
+    "Change service",
+    "voiceSettings",
+  ],
 ] as const)("names the service and repairs %s on %s", async (end, provider, text, label, opens) => {
   await show(end, provider);
   expect(sentence()).toBe(text);
@@ -67,12 +73,21 @@ it.each([
   ["unavailable", "a browser", "Argh, voice couldn't start"],
   ["noMicrophone", "a browser", "Argh, no microphone found"],
   ["blocked", "a browser", "Argh, allow the microphone in your browser"],
-  ["blocked", "the desktop app", "Argh, the microphone is blocked for Tangow"],
+  ["blocked", "an older desktop app", "Argh, the microphone is blocked for Tangow"],
 ] as const)("says %s in %s, without a button", async (end, where, text) => {
-  if (where === "the desktop app") vi.stubGlobal("tangowDesktop", {});
+  if (where === "an older desktop app") vi.stubGlobal("tangowDesktop", {});
   await show(end, "openai");
   expect(sentence()).toBe(text);
   expect(button()).toBeNull();
+});
+
+it("leads a blocked microphone to the Mac's settings when the app can open them", async () => {
+  vi.stubGlobal("tangowDesktop", { openMicrophoneSettings: vi.fn() });
+  await show("blocked", "openai");
+  expect(sentence()).toBe("Argh, the microphone is blocked for Tangow");
+  expect(button()?.textContent).toBe("Open Mac settings");
+  await act(async () => button()?.click());
+  expect(onFix).toHaveBeenCalledExactlyOnceWith("microphoneSettings");
 });
 
 it.each([
