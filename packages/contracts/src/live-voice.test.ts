@@ -19,6 +19,7 @@ describe("live voice stream", () => {
       { type: "working", working: true },
       { type: "saying", text: "Hello", repeats: true },
       { type: "saying", text: "" },
+      { type: "reports", runId: "run" },
       { type: "ended", reason: "idle" },
       { type: "ended", reason: "failure", cause: "refused" },
     ]) {

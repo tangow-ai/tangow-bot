@@ -28,10 +28,11 @@ import { createLiveVoiceSessions } from "./voice-live.js";
 const sdpOffer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
 const ended = { type: "ended", reason: "failure" };
 
-/** The next event that is not about whose turn it is. */
+/** The next event that tells neither whose turn it is nor what the voice reports. */
 async function nextOf(stream: AsyncIterator<LiveVoiceStreamEvent>) {
   let next = await stream.next();
-  while (!next.done && ["heard", "working"].includes(next.value.type)) next = await stream.next();
+  while (!next.done && ["heard", "working", "reports"].includes(next.value.type))
+    next = await stream.next();
   return next.value;
 }
 

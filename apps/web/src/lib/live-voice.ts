@@ -28,6 +28,7 @@ export function openLiveVoice({
   onReady,
   onTurn,
   onSaying,
+  onReports,
   onEnd,
 }: {
   botId: string;
@@ -37,6 +38,8 @@ export function openLiveVoice({
   onReady: () => void;
   onTurn: (turn: VoiceTurn) => void;
   onSaying: (text: string, repeats: boolean) => void;
+  /** The voice tells what comes of this run. */
+  onReports: (runId: string) => void;
   onEnd: (end: LiveVoiceEnd) => void;
 }) {
   const abort = new AbortController();
@@ -133,6 +136,7 @@ export function openLiveVoice({
       heard: () => turn?.heard(),
       working: (working) => turn?.setWorking(working),
       saying: onSaying,
+      reports: onReports,
       answer: (sdp) => peer.setRemoteDescription({ type: "answer", sdp }),
       end,
     });

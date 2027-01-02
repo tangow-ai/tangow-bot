@@ -1,12 +1,11 @@
-import type { Bot, ProductEvent, Run } from "@tangow/contracts";
-import { answersSpokenRequest, botWordsOf, isSecretAskBlock } from "@tangow/core";
+import type { Bot, ProductEvent } from "@tangow/contracts";
+import { botWordsOf, isSecretAskBlock } from "@tangow/core";
 import type { RefObject } from "react";
 import { useCallback, useRef } from "react";
 import {
   deliverBrowserNotification as deliverNativeBrowserNotification,
   shouldNotifyBrowser,
 } from "../../lib/browser-notifications";
-import type { ThreadState } from "../../lib/thread-events";
 import type { LiveVoice } from "./use-voice";
 
 type PendingBrowserNotification = {
@@ -16,18 +15,16 @@ type PendingBrowserNotification = {
   groupNotification: boolean;
 };
 
-/** The bot whose desktop notifications a live voice replaces: none while it opens or is paused, and
-    a silent one only while its card floats over the other apps, for what was asked `since`, and
-    while no secret is awaited: its card then hides what it says. */
-export function voiceOnBot(
-  live:
-    | (Pick<LiveVoice, "phase" | "silent" | "since" | "microphone"> & { bot?: { id: string } })
-    | null,
+/** The voice whose reports replace desktop notifications: none while it opens or is paused, and a
+    silent one only while its card floats over the other apps and no secret is awaited: its card
+    then hides what it says. */
+export function reportingVoice(
+  live: Pick<LiveVoice, "phase" | "silent" | "reports" | "microphone"> | null,
   afloat: boolean,
 ) {
-  if (live?.phase !== "on" || !live.bot) return undefined;
+  if (live?.phase !== "on") return undefined;
   if (live.silent && (!afloat || live.microphone === "held")) return undefined;
-  return { id: live.bot.id, silent: live.silent, since: live.since };
+  return { silent: live.silent, reports: live.reports };
 }
 
 /**
@@ -36,26 +33,16 @@ export function voiceOnBot(
  */
 export function useBrowserNotifications(
   botsRef: RefObject<Bot[]>,
-  snapshotRef: RefObject<ThreadState | null>,
-  voiceOnBotRef: RefObject<ReturnType<typeof voiceOnBot>>,
+  voiceRef: RefObject<ReturnType<typeof reportingVoice>>,
 ) {
-  /** The open thread's runs as they started: its state drops a run as it ends. */
-  const startedRuns = useRef(new Map<string, { trigger: Run["trigger"]; startedAt: string }>());
   const voiceReports = useCallback((event: ProductEvent): boolean => {
-    const { run, entries = [] } = snapshotRef.current ?? {};
-    if (run?.startedAt && !startedRuns.current.has(run.id))
-      startedRuns.current.set(run.id, { trigger: run.trigger, startedAt: run.startedAt });
-    const voice = voiceOnBotRef.current;
-    if (!voice || event.botId !== voice.id) return false;
-    if (!voice.silent) return true;
+    const voice = voiceRef.current;
     const words = botWordsOf(event);
-    if (words.some((said) => said.type === "assistant.ask" && isSecretAskBlock(said.payload.block)))
-      return false;
-    const started = startedRuns.current.get(words[0]?.runId ?? event.runId ?? "");
-    return (
-      started !== undefined &&
-      voice.since !== undefined &&
-      answersSpokenRequest(started, entries, voice.since)
+    const runId = words[0]?.runId ?? event.runId;
+    if (!voice || !runId || !voice.reports.has(runId)) return false;
+    return !(
+      voice.silent &&
+      words.some((said) => said.type === "assistant.ask" && isSecretAskBlock(said.payload.block))
     );
   }, []);
   const notifiedBrowserEvents = useRef(new Set<string>());
@@ -96,7 +83,7 @@ export function useBrowserNotifications(
     ) => {
       const botId = event.botId;
       if (typeof botId !== "string") return;
-      if (!groupNotification && voiceReports(event)) return;
+      if (voiceReports(event)) return;
       const eligible = shouldNotifyBrowser(event, {
         subscribedThreadId: subscribedThreadId ?? "",
         initialCursor,

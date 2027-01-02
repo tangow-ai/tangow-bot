@@ -1412,6 +1412,8 @@ export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
    * bot's own words, or will.
    */
   z.object({ type: z.literal("saying"), text: z.string(), repeats: z.boolean().optional() }),
+  /** The voice tells what comes of this run, which the person asked aloud. */
+  z.object({ type: z.literal("reports"), runId: Id }),
   z.object({
     type: z.literal("ended"),
     reason: z.enum(["idle", "limit", "replaced", "failure"]),
