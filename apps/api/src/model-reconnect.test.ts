@@ -1,7 +1,7 @@
 import { createRouterClient } from "@orpc/server";
 import { EncryptedSecretStore, PiOAuthLogins } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
-import { bootstrapUserSpace } from "@tangow/db";
+import { bootstrapUserSpace, createSpaceForMember } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { expect, it, onTestFinished } from "vitest";
 import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
@@ -167,4 +167,37 @@ it("replaces the key of the model server that the form shows, and keeps the othe
     expect.objectContaining({ id: used.id, baseUrl: "http://localhost:1111/v1" }),
     expect.objectContaining({ id: "other", baseUrl: "http://localhost:2222/v1" }),
   ]);
+
+  await elsewhere.setDefault({ provider, modelId: "other-2" });
+  expect((await elsewhere.credentials())[0]).toMatchObject({
+    id: "other",
+    baseUrl: "http://localhost:2222/v1",
+    modelId: "other-2",
+    isDefault: true,
+  });
+
+  // A new space copies every preference with one date.
+  await prisma.spaceModelPreference.update({
+    where: { spaceId_userId_credentialId: { spaceId, userId, credentialId: used.id } },
+    data: { isDefault: false },
+  });
+  await prisma.spaceModelPreference.create({
+    data: { spaceId, userId, credentialId: "other", modelId: "other" },
+  });
+  const { id: newSpaceId } = await createSpaceForMember(prisma, {
+    currentSpaceId: spaceId,
+    userId,
+    name: "New",
+  });
+  const copied = client(prisma, { userId, spaceId: newSpaceId, email }).models;
+  const [first] = await copied.credentials();
+  await copied.connect({
+    provider,
+    baseUrl: first!.baseUrl,
+    modelId: first!.modelId,
+    apiKey: "test-copied",
+  });
+  expect(new Set((await copied.credentials()).map(({ baseUrl }) => baseUrl))).toEqual(
+    new Set(["http://localhost:1111/v1", "http://localhost:2222/v1"]),
+  );
 }, 60_000);

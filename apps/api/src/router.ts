@@ -183,6 +183,7 @@ import {
   listSpaceMembers,
   lockGroupForPerson,
   markHomeWidgetShown,
+  modelPreferenceOrder,
   NotBotOwnerError,
   NotSpaceMemberError,
   NotSpaceOwnerError,
@@ -1239,9 +1240,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const ciphertextById = new Map(secrets.map((secret) => [secret.id, secret.ciphertext]));
         // Settings show a provider's first connection, so it must be the one that a new sign-in or
         // key goes to: the order of findModelCredential.
-        const rank = ({ preferences: [own] }: (typeof rows)[number]) =>
-          own ? (own.isDefault ? Number.MAX_SAFE_INTEGER : own.updatedAt.getTime()) : 0;
-        rows.sort((a, b) => rank(b) - rank(a));
+        const preferred = await deps.prisma.spaceModelPreference.findMany({
+          where: { userId: context.actor.userId, spaceId: context.actor.spaceId },
+          orderBy: modelPreferenceOrder,
+          select: { credentialId: true },
+        });
+        const position = new Map(preferred.map((row, index) => [row.credentialId, index]));
+        const rank = (row: { id: string }) => position.get(row.id) ?? preferred.length;
+        rows.sort((a, b) => rank(a) - rank(b));
         return rows.flatMap((row) => {
           const preference = row.preferences[0];
           const selected = {
@@ -1428,10 +1434,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         await withSerializableRetry(() =>
           deps.prisma.$transaction(
             async (tx) => {
-              const credential = await tx.userModelCredential.findFirst({
-                where: { userId: context.actor.userId, provider: input.provider },
-                orderBy: newestModelCredentialOrder,
-              });
+              // A custom model lives on one server: the one Settings show, not the newest.
+              const credential =
+                input.provider === OPENAI_COMPATIBLE_PROVIDER_ID
+                  ? await findModelCredential(tx, context.actor, input.provider, input.modelId)
+                  : await tx.userModelCredential.findFirst({
+                      where: { userId: context.actor.userId, provider: input.provider },
+                      orderBy: newestModelCredentialOrder,
+                    });
               if (!credential) {
                 throw new ORPCError("NOT_FOUND", {
                   message: `No model credential is connected for ${input.provider}.`,
