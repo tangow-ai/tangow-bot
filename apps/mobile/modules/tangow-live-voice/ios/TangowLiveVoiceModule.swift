@@ -34,7 +34,7 @@ public class TangowLiveVoiceModule: Module {
         self.arm()
         timer.resume()
         DispatchQueue.main.async {
-          guard UIApplication.shared.applicationState == .active else {
+          guard UIApplication.shared.applicationState != .background else {
             self.stop("background", id: id)
             return
           }
@@ -152,6 +152,6 @@ public class TangowLiveVoiceModule: Module {
       }
     }
     on(AVAudioSession.mediaServicesWereResetNotification) { [weak self] _ in self?.stop("reset") }
-    on(UIApplication.willResignActiveNotification) { [weak self] _ in self?.stop("background") }
+    on(UIApplication.didEnterBackgroundNotification) { [weak self] _ in self?.stop("background") }
   }
 }
