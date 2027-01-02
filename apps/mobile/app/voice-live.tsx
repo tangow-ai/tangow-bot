@@ -6,7 +6,7 @@ import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
 import type { LiveServiceRow } from "../lib/voice-live";
-import { liveServiceRows } from "../lib/voice-live";
+import { liveServiceRows, liveVoiceChoice } from "../lib/voice-live";
 
 /** The service that runs voice mode, in every space; a tap on a connected one chooses it. */
 export default function VoiceModeScreen() {
@@ -60,6 +60,8 @@ export default function VoiceModeScreen() {
     );
   }
 
+  const voice = setup ? liveVoiceChoice(setup.catalog, setup.status) : null;
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: tokens.background }}
@@ -73,6 +75,17 @@ export default function VoiceModeScreen() {
       ) : (
         <LoadingRows />
       )}
+      {voice ? (
+        <Group>
+          <Row
+            label={t("Voice")}
+            value={voice.selected.label}
+            chevron
+            disabled={saving}
+            onPress={() => router.push("/voice-live-voice")}
+          />
+        </Group>
+      ) : null}
     </ScrollView>
   );
 }

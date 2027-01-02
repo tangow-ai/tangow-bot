@@ -40,3 +40,13 @@ export function liveServiceSummary(catalog: VoiceCatalogEntry[], status: VoiceSt
   const reconnect = status.liveConnections?.[status.liveProvider ?? ""] === "reconnect";
   return { name, reconnect };
 }
+
+/** The chosen service's voices, when there is a choice to make and the service can be used. */
+export function liveVoiceChoice(catalog: VoiceCatalogEntry[], status: VoiceStatus) {
+  const provider = status.liveProvider;
+  const voices = catalog.find((entry) => entry.id === provider)?.live?.voices;
+  if (!provider || !voices || voices.length < 2) return null;
+  if (status.liveConnections?.[provider] !== "connected") return null;
+  const selected = voices.find((voice) => voice.id === status.liveVoiceId) ?? voices[0];
+  return { provider, voices, selected };
+}

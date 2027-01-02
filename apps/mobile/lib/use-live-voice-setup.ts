@@ -38,17 +38,19 @@ export function useLiveVoiceSetup() {
     }, [load]),
   );
 
-  async function choose(provider: string) {
-    if (saving) return;
+  async function choose(provider: string, voiceId?: string) {
+    if (saving) return false;
     setSaving(true);
     setError(null);
     try {
-      const status = await rpc<VoiceStatus>("voice/setLive", { provider });
+      const status = await rpc<VoiceStatus>("voice/setLive", { provider, voiceId });
       latestRead.current++;
       setSetup((current) => current && { ...current, status });
+      return true;
     } catch (err) {
       await load();
       setError(failureText(err, t("Could not save")));
+      return false;
     } finally {
       setSaving(false);
     }

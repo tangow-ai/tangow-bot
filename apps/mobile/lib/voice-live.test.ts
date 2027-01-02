@@ -1,6 +1,6 @@
 import type { VoiceCatalogEntry, VoiceStatus } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { liveServiceRows, liveServiceSummary } from "./voice-live";
+import { liveServiceRows, liveServiceSummary, liveVoiceChoice } from "./voice-live";
 
 const entry = (id: string, live?: VoiceCatalogEntry["live"]): VoiceCatalogEntry => ({
   id,
@@ -10,10 +10,20 @@ const entry = (id: string, live?: VoiceCatalogEntry["live"]): VoiceCatalogEntry 
   live,
 });
 
+const voices: NonNullable<VoiceCatalogEntry["live"]>["voices"] = [
+  { id: "first", label: "First" },
+  { id: "second", label: "Second" },
+];
+
 const catalog = [
   entry("speech-only"),
-  entry("signed", { name: "Signed", recommended: true, subscription: "model-account" }),
-  entry("keyed", { name: "Keyed" }),
+  entry("signed", {
+    name: "Signed",
+    recommended: true,
+    subscription: "model-account",
+    voices,
+  }),
+  entry("keyed", { name: "Keyed", voices: [{ id: "only", label: "Only" }] }),
 ];
 
 const status = (patch: Partial<VoiceStatus> = {}): VoiceStatus => ({
@@ -63,5 +73,27 @@ describe("liveServiceSummary", () => {
         status({ liveProvider: "signed", liveConnections: { signed: "reconnect" } }),
       ),
     ).toEqual({ name: "Signed", reconnect: true });
+  });
+});
+
+describe("liveVoiceChoice", () => {
+  const chosen = (provider: string, connection: "connected" | "reconnect", voiceId?: string) =>
+    liveVoiceChoice(
+      catalog,
+      status({
+        liveProvider: provider,
+        liveVoiceId: voiceId,
+        liveConnections: { [provider]: connection },
+      }),
+    );
+
+  it("offers the chosen service's voices, the first one by default", () => {
+    expect(chosen("signed", "connected")?.selected.id).toBe("first");
+    expect(chosen("signed", "connected", "second")?.selected.id).toBe("second");
+  });
+
+  it("offers nothing for a single voice or a sign-in to renew", () => {
+    expect(chosen("keyed", "connected")).toBeNull();
+    expect(chosen("signed", "reconnect")).toBeNull();
   });
 });
