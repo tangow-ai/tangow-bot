@@ -1,7 +1,6 @@
+import { SOUND_FLOOR } from "@tangow/core";
 import { voiceWave } from "@tangow/ui-tokens";
 
-/** Over the faint noise of a silent line, under quiet speech. */
-const SOUND_FLOOR = 0.2;
 /** The phone reads one loudness about fifteen times a second: each bar takes its share of it. */
 const SHARE = [0.62, 1, 1.25, 0.92, 0.58];
 const LOUDER_MS = 40;
