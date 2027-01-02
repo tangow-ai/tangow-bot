@@ -75,6 +75,7 @@ import {
   truncateSlashDescription,
   unshownRunReport,
   waitingAnswerTarget,
+  waitsOnSecret,
   withEntriesAround,
 } from "@tangow/core";
 import { botAccentOn, motion, radii, sizes } from "@tangow/ui-tokens";
@@ -186,6 +187,7 @@ import { ThreadProviders } from "../../../components/thread-providers";
 import { TypingBubble } from "../../../components/typing-bubble";
 import { UserAvatar } from "../../../components/user-avatar";
 import { AgentLabel, UserBubble } from "../../../components/user-bubble";
+import { VoiceDisc } from "../../../components/voice-disc";
 import { VoiceBackButton, YieldsToVoice } from "../../../components/voice-layer";
 import { WidgetCard } from "../../../components/widget-card";
 import type {
@@ -297,7 +299,9 @@ import type {
 import { useThreadComposer } from "../../../lib/use-thread-composer";
 import { useVoicePlace } from "../../../lib/use-voice-place";
 import { speakText } from "../../../lib/voice";
+import { getPhoneVoice, VOICE_MODE_ON_PHONE } from "../../../lib/voice-live";
 import { AVATAR, DETACHED_DROP, NAME_GAP, TITLE } from "../../../lib/voice-pill-shape";
+import { startPhoneVoice } from "../../../lib/voice-session";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
 type ReplyTarget = { message: MobileMessage; messageId: EntryId; artifactId?: string };
@@ -706,6 +710,17 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   // the system hid as the zoom's source, leaving a hole. So the thread keeps the view it had until
   // the viewer is gone; what arrived meanwhile then comes in as new.
   const viewerHoldsThread = useThreadHeldByImageViewer();
+  const voiceBot =
+    VOICE_MODE_ON_PHONE && Platform.OS === "ios" && !inGroup && snap?.botId === botId;
+  const secret = voiceBot && waitsOnSecret(snap, liveView);
+  useFocusEffect(
+    useCallback(() => {
+      if (!holdsVoice || !voiceBot) return;
+      const voice = getPhoneVoice();
+      voice?.showThread(secret);
+      return () => voice?.showThread(undefined);
+    }, [holdsVoice, voiceBot, secret]),
+  );
   const heldView = useRef<ThreadView | null>(null);
   if (!viewerHoldsThread) heldView.current = null;
   else heldView.current ??= liveView;
@@ -2082,7 +2097,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               },
             ]
           : []),
-        ...(message.role === "bot" && blockText(message)
+        ...(voiceId === undefined && message.role === "bot" && blockText(message)
           ? [
               {
                 name: "speak",
@@ -2963,6 +2978,15 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                           color={tokens.foreground}
                         />
                       </ComposerButton>
+                    ) : null}
+                    {voiceBot &&
+                    currentBot?.isOwner &&
+                    !currentBot.isShared &&
+                    !canSend &&
+                    !stoppable &&
+                    !sending &&
+                    !voiceId ? (
+                      <VoiceDisc onPress={() => startPhoneVoice(currentBot, secret)} />
                     ) : null}
                     {canSend ? (
                       <ComposerButton

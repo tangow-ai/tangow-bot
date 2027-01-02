@@ -57,6 +57,7 @@ import {
 } from "./session";
 import { ENDPOINT_KEY, SPACE_KEY } from "./session-keys";
 import * as SecureStore from "./session-store";
+import { resetPhoneVoice } from "./voice-live";
 
 const SPACE_ROLLBACK_KEY = "tangow.space_rollback";
 const RPC_TIMEOUT_MS = 8_000;
@@ -619,6 +620,7 @@ async function fetchMobileJson<T>(
 }
 
 export async function signOut() {
+  resetPhoneVoice();
   await rpc("notifications/unregisterPush").catch(() => undefined);
   const headers = await authHeaders();
   const controller = new AbortController();

@@ -5,6 +5,7 @@ import {
   playMpeg,
   speakText,
   speakUtterance,
+  stopReading,
   VOICE_RESPONSE_TIMEOUT_MS,
 } from "./voice";
 
@@ -76,6 +77,19 @@ describe("mobile speech", () => {
       expect(url).toBe("https://support.example/api/voice/speak");
       expect(init?.headers).toMatchObject(requestContext.headers);
     }
+  });
+
+  it("discards a clip that finishes downloading after live voice stops reading", async () => {
+    const play = vi.spyOn(FakeAudio.prototype, "play");
+    vi.mocked(fetch).mockImplementationOnce(async () => {
+      stopReading();
+      return new Response(new Uint8Array([1, 2, 3]));
+    });
+
+    await speakText("Read this");
+
+    expect(play).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it("listens for an HTML audio clip ending before playback starts", async () => {

@@ -1,5 +1,6 @@
 import MaskedView from "@react-native-masked-view/masked-view";
 import { characterById } from "@tangow/contracts";
+import type { LiveVoiceEnd } from "@tangow/core";
 import { materials, motion, radii, sizes, voiceLight } from "@tangow/ui-tokens";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -46,6 +47,7 @@ export type VoiceView = {
   phase: "opening" | "on" | "paused";
   /** Opening again after a pause: the pill stays open. */
   resumed?: boolean;
+  reason?: LiveVoiceEnd;
   microphone: "open" | "muted" | "held";
   thinking: boolean;
   speaking: boolean;

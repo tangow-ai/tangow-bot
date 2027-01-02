@@ -8,6 +8,7 @@ import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
+import { useVoiceBotId } from "../lib/phone-voice";
 import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
 import { speakText } from "../lib/voice";
 import { VOICE_MODE_ON_PHONE } from "../lib/voice-live";
@@ -35,6 +36,7 @@ type VoiceInfo = { id: string; label: string; description?: string };
 /** The space's voice choice; keys are connected once in Connections. */
 export default function VoiceSettings() {
   const styles = useThemedStyles(createVoiceStyles);
+  const liveBotId = useVoiceBotId();
   const { t } = useI18n();
   const router = useRouter();
   const [catalog, setCatalog] = useState<VoiceCatalogEntry[]>([]);
@@ -179,7 +181,7 @@ export default function VoiceSettings() {
                 ))}
               </View>
             ) : null}
-            {status?.ready ? (
+            {status?.ready && !liveBotId ? (
               <Pressable
                 disabled={pending !== null}
                 onPress={() => void testVoice()}

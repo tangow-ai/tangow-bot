@@ -1,7 +1,5 @@
-import type { ThreadSnapshot } from "@tangow/contracts";
-
-export function activeThreadRuns(
-  thread: Pick<ThreadSnapshot, "activeRuns" | "run"> | null,
-): NonNullable<ThreadSnapshot["activeRuns"]> {
+export function activeThreadRuns<T extends { id: string; status: string }>(
+  thread: { activeRuns?: T[]; run: T | null } | null,
+): T[] {
   return thread?.activeRuns ?? (thread?.run ? [thread.run] : []);
 }
