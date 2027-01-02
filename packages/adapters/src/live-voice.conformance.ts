@@ -44,9 +44,12 @@ export function liveVoiceConformance(name: string, open: Open, { turnFirst = fal
         ["a", "Three items"],
       ];
       await vi.waitFor(() => expect(answers).toEqual(both));
+      const saying = { type: "saying", text: "Three." } as const;
       const reply = { type: "turn", role: "voice", text: "Three." } as const;
+      push(saying);
+      expect((await waiting).value).toEqual(saying);
       push(reply);
-      expect((await waiting).value).toEqual(reply);
+      expect((await events.next()).value).toEqual(reply);
       await session.close();
       await disconnected();
       expect(answers).toEqual(both);

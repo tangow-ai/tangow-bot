@@ -284,10 +284,12 @@ function VoiceBars({
   useLayoutEffect(() => {
     if (!moving) return;
     const bars = [...(barsRef.current?.children ?? [])] as HTMLElement[];
+    // Over other apps the pill has a window of its own, whose frames go on when the page's stop.
+    const view = barsRef.current?.ownerDocument.defaultView ?? window;
     // A pill drawn anew where it travels goes on with the wave, on the document's clock.
     let wave = thinkingRef.current ? 1 : 0;
     const { holdMs, holdFadeMs } = voiceWave;
-    let drawnAt = performance.now();
+    let drawnAt = view.performance.now();
     let soundAt = Number.NEGATIVE_INFINITY;
     let frame = 0;
     function draw(now: number) {
@@ -303,11 +305,11 @@ function VoiceBars({
         const height = Math.max(heard[index] ?? 0, held, wave * waveHeight(index, now));
         bar.style.height = `${height * 100}%`;
       });
-      frame = requestAnimationFrame(draw);
+      frame = view.requestAnimationFrame(draw);
     }
     draw(drawnAt);
     return () => {
-      cancelAnimationFrame(frame);
+      view.cancelAnimationFrame(frame);
       for (const bar of bars) bar.style.height = "";
     };
   }, [moving, levels]);
