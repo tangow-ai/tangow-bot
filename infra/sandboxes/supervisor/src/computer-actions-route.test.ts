@@ -1,4 +1,4 @@
-import { Readable } from "node:stream";
+import { Duplex } from "node:stream";
 import { resolveSupervisorToken } from "@tangow/core";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -18,7 +18,15 @@ vi.mock("dockerode", () => ({
           },
         }),
         exec: async () => ({
-          start: async () => Readable.from([Buffer.from("")]),
+          start: async () =>
+            new Duplex({
+              read() {
+                this.push(null);
+              },
+              write(_chunk, _encoding, callback) {
+                callback();
+              },
+            }),
           inspect: async () => ({ ExitCode: 0 }),
         }),
       };

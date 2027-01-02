@@ -6,7 +6,7 @@ import path from "node:path";
 import { queryObjects } from "node:v8";
 import type { CommandHandle, CommandStartOpts } from "@e2b/desktop";
 import type { ConnectorProvider } from "@tangow/adapter-kit";
-import { E2BSandboxProvider } from "@tangow/adapters";
+import { ComputerCapacityError, E2BSandboxProvider } from "@tangow/adapters";
 import type { GuestHarness } from "@tangow/agent-run-worker";
 import { HARNESSES } from "@tangow/agent-run-worker";
 import { HELPER_PROFILES } from "@tangow/core";
@@ -335,7 +335,13 @@ describe("a worker run's computer", () => {
     expect(await bot.leases()).toEqual([{ runId, held: false }]);
   });
 
-  it("answers a failed start with an error and starts on the next call", async () => {
+  it.each([
+    [
+      new Error("The provider is down"),
+      "The computer could not start. Continue without it or try again later.",
+    ],
+    [new ComputerCapacityError(), "Computer capacity is temporarily full. Try again shortly."],
+  ])("returns retry guidance for $0 and starts on the next call", async (failure, message) => {
     let results: Record<string, unknown> = {};
     const bot = await botRun([
       {
@@ -354,11 +360,11 @@ describe("a worker run's computer", () => {
       },
       finish[1]!,
     ]);
-    bot.provisions.mockRejectedValueOnce(new Error("The provider is down"));
+    bot.provisions.mockRejectedValueOnce(failure);
     const runId = await bot.start();
 
     expect(results).toEqual({
-      first: "The computer could not start. Continue without it or try again later.",
+      first: message,
       second: expect.stringMatching(/^computer observed/),
     });
     expect(await bot.leases()).toEqual([{ runId, held: false }]);

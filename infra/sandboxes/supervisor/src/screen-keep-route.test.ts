@@ -1,4 +1,4 @@
-import { Readable } from "node:stream";
+import { Duplex } from "node:stream";
 import { resolveSupervisorToken } from "@tangow/core";
 import { screenPorts } from "@tangow/core/node/desktop-runtime";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +23,14 @@ function runCommands(exec: Exec) {
     return {
       start: async () => {
         code = await exec(options.Cmd.at(-1) ?? "");
-        return Readable.from([Buffer.from("")]);
+        return new Duplex({
+          read() {
+            this.push(null);
+          },
+          write(_chunk, _encoding, callback) {
+            callback();
+          },
+        });
       },
       inspect: async () => ({ ExitCode: code }),
     };

@@ -15,9 +15,13 @@ import time
 
 
 def run(commands, key):
-    result = subprocess.run(
-        ["bash", "-c", commands[key]], text=True, capture_output=True, timeout=90
+    command = commands[key]
+    argv, stdin = (
+        (command["argv"], command["stdin"])
+        if isinstance(command, dict)
+        else (["bash", "-c", command], None)
     )
+    result = subprocess.run(argv, input=stdin, text=True, capture_output=True, timeout=90)
     if result.returncode:
         raise RuntimeError(f"{key} failed: {result.stderr} {result.stdout}")
 
@@ -80,6 +84,7 @@ def main():
         list(pool.map(lambda step: run(commands, step), ["opena", "openb"]))
     for bot in "ab":
         assert_browser_cookies(commands, bot)
+    run(commands, "readonly")
     run(commands, "controla")
     view_port, control_port = int(commands["viewPort"]), int(commands["controlPort"])
     viewer, response = websocket(view_port, "view-a")

@@ -53,7 +53,8 @@ describe("isolated computer network on provision", () => {
   const network = computerNetworkNameFor("bot");
 
   async function provision(existing?: { id: string }) {
-    const { skillsBindsFor, supervisorApp } = await import("./index.js");
+    const { supervisorApp } = await import("./index.js");
+    const { skillsBindsFor } = await import("./docker-engine.js");
     const homePath = path.join(process.env.DATA_DIR!, "homes", "bot");
     const skillsBinds = skillsBindsFor(
       process.env.DATA_DIR!,

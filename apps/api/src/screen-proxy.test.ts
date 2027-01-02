@@ -1,5 +1,6 @@
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import type { PrismaClient } from "@tangow/db";
+import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { addScreenProxyCapability, mountScreenTarget } from "./screen-proxy.js";
@@ -61,8 +62,19 @@ describe("screen capability lifecycle authorization", () => {
   });
   it("requires the proxy credential before looking up a capability", async () => {
     const { request, findFirst, path } = fixture();
-    expect((await request(path, "wrong")).status).toBe(403);
-    expect(findFirst).not.toHaveBeenCalled();
+    const sink = createTestSink();
+    const logger = getLogger();
+    installLogger(createLogger({ service: "test", sinks: [sink] }));
+    try {
+      const response = await request(path, "wrong");
+
+      expect(response.status).toBe(403);
+      expect(await response.text()).toBe("");
+      expect(findFirst).not.toHaveBeenCalled();
+      expect(sink.events).toMatchObject([{ message: "screen target refused", reason: "bearer" }]);
+    } finally {
+      installLogger(logger);
+    }
   });
   it("rejects stopped computers and old URLs after restart at the same address", async () => {
     const { request, computer } = fixture();

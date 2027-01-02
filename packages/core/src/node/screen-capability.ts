@@ -84,20 +84,30 @@ export function sealScreenCapability(
   return result.toString();
 }
 
-export function openScreenCapability(
+export type ScreenCapabilityRefusal = "capability_invalid" | "capability_expired";
+
+export function openScreenCapability(path: string | undefined, secret: string, now = Date.now()) {
+  const capability = inspectScreenCapability(path, secret, now);
+  return typeof capability === "string" ? null : capability;
+}
+
+export function inspectScreenCapability(
   path: string | undefined,
   secret: string,
   now = Date.now(),
-): { scope: ScreenCapabilityScope; expiresAt: number; target: ScreenProxyTarget } | null {
+):
+  | { scope: ScreenCapabilityScope; expiresAt: number; target: ScreenProxyTarget }
+  | ScreenCapabilityRefusal {
   const match = path?.match(
     /^\/novnc\/session\/(view|control)\/(\d+)\.([A-Za-z0-9_-]+)(\/[^?]*)?(\?.*)?$/,
   );
-  if (!match) return null;
+  if (!match) return "capability_invalid";
   const expiresAt = Number(match[2]);
-  if (!Number.isSafeInteger(expiresAt) || expiresAt <= now) return null;
+  if (!Number.isSafeInteger(expiresAt)) return "capability_invalid";
+  if (expiresAt <= now) return "capability_expired";
   try {
     const sealed = Buffer.from(match[3]!, "base64url");
-    if (sealed.length < 28) return null;
+    if (sealed.length < 28) return "capability_invalid";
     const decipher = createDecipheriv(
       "aes-256-gcm",
       createHash("sha256").update(secret).digest(),
@@ -118,17 +128,18 @@ export function openScreenCapability(
       !Number.isSafeInteger(scope.computerGeneration) ||
       (scope.controlLeaseId !== null && typeof scope.controlLeaseId !== "string")
     )
-      return null;
+      return "capability_invalid";
     const target = new URL(payload.url);
-    if (target.protocol !== "https:" && target.protocol !== "http:") return null;
+    if (target.protocol !== "https:" && target.protocol !== "http:") return "capability_invalid";
     const port = Number(target.port || (target.protocol === "https:" ? 443 : 80));
     if (
       target.protocol === "http:" &&
       (!isAllowedTargetName(target.hostname) || port < 1024 || port > 65535)
     )
-      return null;
+      return "capability_invalid";
     const host: unknown = payload.host;
-    if (host !== undefined && (typeof host !== "string" || !HOST_HEADER.test(host))) return null;
+    if (host !== undefined && (typeof host !== "string" || !HOST_HEADER.test(host)))
+      return "capability_invalid";
     const interactive = match[1] === "control";
     const requestedPath = `${match[4] || target.pathname || "/"}${match[5] || ""}`;
     return {
@@ -144,7 +155,7 @@ export function openScreenCapability(
       },
     };
   } catch {
-    return null;
+    return "capability_invalid";
   }
 }
 

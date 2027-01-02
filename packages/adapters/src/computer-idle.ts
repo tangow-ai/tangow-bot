@@ -389,16 +389,13 @@ async function hasActiveBackgroundWork(
   context: AdapterContext,
   computerId: string,
 ): Promise<boolean> {
-  if (sandbox.inspectBackgroundWork) {
-    try {
-      return (await sandbox.inspectBackgroundWork(computer, computerId, context)) !== "idle";
-    } catch {
-      return true;
-    }
-  }
   let exitCode: number | undefined;
   let stdout = "";
   try {
+    if ((await sandbox.isComputerRunning?.(computer, context)) === false) return false;
+    if (sandbox.inspectBackgroundWork) {
+      return (await sandbox.inspectBackgroundWork(computer, computerId, context)) !== "idle";
+    }
     for await (const event of sandbox.execute(
       computer,
       {
