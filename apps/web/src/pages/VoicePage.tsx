@@ -124,7 +124,7 @@ export function VoicePage({
       data-testid="voice-page"
       className="rk-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 pt-5 pb-6 sm:px-8 sm:pb-8"
     >
-      {error ? (
+      {error && voice.state.kind !== "saving" ? (
         <p role="alert" className="text-meta text-destructive">
           {error}
         </p>

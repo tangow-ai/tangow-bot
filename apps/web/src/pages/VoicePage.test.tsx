@@ -115,7 +115,13 @@ async function show(
     )!;
   const chosen = () =>
     [...container.querySelectorAll('[aria-pressed="true"]')].map((button) => button.textContent);
-  return { container, open, row, chosen, onOpenConnection, onBusyChange };
+  const pick = (voiceId: string) =>
+    act(async () => {
+      const select = container.querySelector("select")!;
+      select.value = voiceId;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  return { container, open, pick, row, chosen, onOpenConnection, onBusyChange };
 }
 
 afterEach(() => {
@@ -214,27 +220,46 @@ it("offers the voices of the service in effect, and no row for a service with on
 });
 
 it("keeps the last voice picked while the first is still saving", async () => {
-  const { container, onBusyChange } = await show("voice-live", {
+  const { container, pick, onBusyChange } = await show("voice-live", {
     status: onLive("openai", "cove"),
   });
   const select = container.querySelector("select")!;
-  const pick = (voiceId: string) =>
-    act(async () => {
-      select.value = voiceId;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
   let answer = (_: object) => {};
   rpc.voice.setLive.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-  rpc.voice.setLive.mockResolvedValueOnce(onLive("openai", "cove"));
+  let finish = (_: object) => {};
+  rpc.voice.setLive.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
 
   await pick("ember");
   expect.soft(select.value).toBe("ember");
   await pick("cove");
+  expect(select.value).toBe("cove");
   expect(rpc.voice.setLive).toHaveBeenCalledTimes(1);
   expect(onBusyChange).toHaveBeenLastCalledWith(true);
   await act(async () => answer(onLive("openai", "ember")));
   expect(rpc.voice.setLive).toHaveBeenLastCalledWith({ provider: "openai", voiceId: "cove" });
+  expect(onBusyChange.mock.calls).toEqual([[true]]);
+  await act(async () => finish(onLive("openai", "cove")));
   expect(select.value).toBe("cove");
+  expect(onBusyChange).toHaveBeenLastCalledWith(false);
+});
+
+it("only shows a refusal for the last voice picked", async () => {
+  const status = onLive("openai", "cove");
+  const { container, pick, onBusyChange } = await show("voice-live", { status });
+  let refuse = (_: Error) => {};
+  let refresh = (_: object) => {};
+  rpc.voice.setLive.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  rpc.voice.status.mockReturnValueOnce(new Promise((resolve) => (refresh = resolve)));
+  rpc.voice.setLive.mockRejectedValueOnce(
+    new ORPCError("BAD_REQUEST", { message: "Last refusal" }),
+  );
+
+  await pick("ember");
+  await pick("cove");
+  await act(async () => refuse(new Error()));
+  expect.soft(container.querySelector('[role="alert"]')).toBeNull();
+  await act(async () => refresh(status));
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe("Last refusal");
   expect(onBusyChange).toHaveBeenLastCalledWith(false);
 });
 
