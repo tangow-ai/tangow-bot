@@ -3,6 +3,8 @@
 import { ORPCError } from "@orpc/client";
 import type { Bot, ThreadEntry, ThreadMessagePage, ThreadSnapshot } from "@tangow/contracts";
 import { ThreadEntrySchema, ThreadSnapshotSchema } from "@tangow/contracts";
+import { createSaveStore } from "@tangow/core";
+import { SaveStoreProvider } from "@tangow/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -279,14 +281,16 @@ async function load(path: string) {
   root = createRoot(container);
   await act(async () =>
     root.render(
-      <BrowserRouter>
-        <Navigator />
-        <Routes>
-          <Route path="/app" element={<ShellPage />} />
-          <Route path="/app/g/:groupId" element={<ShellPage />} />
-          <Route path="/app/:botId" element={<ShellPage />} />
-        </Routes>
-      </BrowserRouter>,
+      <SaveStoreProvider store={createSaveStore()}>
+        <BrowserRouter>
+          <Navigator />
+          <Routes>
+            <Route path="/app" element={<ShellPage />} />
+            <Route path="/app/g/:groupId" element={<ShellPage />} />
+            <Route path="/app/:botId" element={<ShellPage />} />
+          </Routes>
+        </BrowserRouter>
+      </SaveStoreProvider>,
     ),
   );
   await settle();
