@@ -49,6 +49,9 @@
     "mac": {
       "icon": "../../packages/ui-tokens/assets/Tangow.icon",
       "category": "public.app-category.productivity",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Tangow uses the microphone so you can dictate messages and talk to a bot."
+      },
       "target": [
         "dmg",
         "zip"
