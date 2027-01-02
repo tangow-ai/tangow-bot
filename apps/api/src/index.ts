@@ -26,7 +26,7 @@ try {
     await legacy.prisma.$disconnect();
     await legacy.pool.end();
   }
-  const { app, stop } = await createApp({ ...env, logger });
+  const { app, liveVoice, stop } = await createApp({ ...env, logger });
   const server = serve({ fetch: app.fetch, port: env.port, hostname: env.apiHost }, () => {
     logger.info("api listening", { "http.host": env.apiHost, "http.port": env.port });
   });
@@ -45,6 +45,8 @@ try {
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
+    // While their streams are still open, so each app receives `ended`.
+    await liveVoice.shutdown();
     const closed = new Promise<void>((resolve) => server.close(() => resolve()));
     const grace = setTimeout(() => {
       for (const socket of sockets) socket.destroy();

@@ -1,6 +1,12 @@
 import type { Bot } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { botPageFor, pageBotOf, panelSizeFor, threadJumpLocation } from "./layout";
+import {
+  botPageFor,
+  conversationAway,
+  pageBotOf,
+  panelSizeFor,
+  threadJumpLocation,
+} from "./layout";
 
 describe("panelSizeFor", () => {
   it("widens the bot panel for long text, routines, memory documents and skills only", () => {
@@ -90,5 +96,22 @@ describe("pageBotOf", () => {
     const shared = bot("shared", false);
     expect(pageBotOf(null, [alpha, shared], [], shared)).toBeUndefined();
     expect(pageBotOf("shared", [alpha, shared], [], alpha)).toBeUndefined();
+  });
+});
+
+describe("conversationAway", () => {
+  const shown = {
+    mobileSidebarOpen: false,
+    library: { open: false },
+    yourTurn: { open: false, peek: null },
+  };
+  it.each([
+    ["nothing", {}, false],
+    ["the phone's bot list", { mobileSidebarOpen: true }, true],
+    ["the Library", { library: { open: true } }, true],
+    ["Your turn", { yourTurn: { open: true, peek: null } }, true],
+    ["Your turn beside the conversation", { yourTurn: { open: true, peek: "bot" } }, false],
+  ])("with %s open", (_page, change, away) => {
+    expect(conversationAway({ ...shown, ...change })).toBe(away);
   });
 });

@@ -41,7 +41,7 @@ import {
   appendedEntries,
   attachmentsForThread,
   backgroundTasksByMessage,
-  botWordsOf,
+  bringsBotReply,
   buildComposerMentionOptions,
   canOpenBotSharing,
   composerSegments,
@@ -75,6 +75,7 @@ import {
   truncateSlashDescription,
   unshownRunReport,
   waitingAnswerTarget,
+  waitsOnSecret,
   withEntriesAround,
 } from "@tangow/core";
 import { botAccentOn, motion, radii, sizes } from "@tangow/ui-tokens";
@@ -150,6 +151,7 @@ import { ComputerCard } from "../../../components/computer-card";
 import { DictationPreview } from "../../../components/dictation-preview";
 import { useReduceTransparency } from "../../../components/glass";
 import { GroupAvatar } from "../../../components/group-avatar";
+import { HeaderName } from "../../../components/header-name";
 import { useInboxNow } from "../../../components/home/inbox-provider";
 import { useTabBarTop } from "../../../components/home/tab-bar";
 import { DrawingPreview } from "../../../components/home-widget-viewer";
@@ -185,6 +187,9 @@ import { ThreadProviders } from "../../../components/thread-providers";
 import { TypingBubble } from "../../../components/typing-bubble";
 import { UserAvatar } from "../../../components/user-avatar";
 import { AgentLabel, UserBubble } from "../../../components/user-bubble";
+import { VoiceDisc } from "../../../components/voice-disc";
+import { VoiceBackButton, YieldsToVoice } from "../../../components/voice-layer";
+import { VoiceLine, VoiceNotice } from "../../../components/voice-line";
 import { WidgetCard } from "../../../components/widget-card";
 import type {
   MobileBot,
@@ -241,6 +246,7 @@ import {
   useThreadHeldByImageViewer,
 } from "../../../lib/image-viewer";
 import { userInitials } from "../../../lib/inbox";
+import { presentIosActionSheet } from "../../../lib/ios-action-sheet";
 import { useKeyboardSlide } from "../../../lib/keyboard-slide";
 import { saveLastBotId } from "../../../lib/last-bot";
 import {
@@ -265,6 +271,7 @@ import {
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
 import { openingRowCount } from "../../../lib/opening-rows";
+import { coveredTitle, useVoiceBotId, useVoiceLine } from "../../../lib/phone-voice";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import {
   pickDocuments,
@@ -292,7 +299,14 @@ import type {
   ThreadComposerOptions,
 } from "../../../lib/use-thread-composer";
 import { useThreadComposer } from "../../../lib/use-thread-composer";
+import { useVoiceNotice } from "../../../lib/use-voice-notice";
+import { useVoicePlace } from "../../../lib/use-voice-place";
+import { useVoicePress } from "../../../lib/use-voice-press";
 import { speakText } from "../../../lib/voice";
+import { voiceLineCopy } from "../../../lib/voice-line";
+import { dropVoiceLine, getPhoneVoice } from "../../../lib/voice-live";
+import { AVATAR, DETACHED_DROP, NAME_GAP, TITLE } from "../../../lib/voice-pill-shape";
+import { startPhoneVoice } from "../../../lib/voice-session";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
 type ReplyTarget = { message: MobileMessage; messageId: EntryId; artifactId?: string };
@@ -532,6 +546,12 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     editWidget?: string;
   }>();
   const inGroup = Boolean(groupId);
+  const voiceId = useVoiceBotId();
+  const holdsVoice = !inGroup && voiceId !== undefined && voiceId === botId;
+  // Another bot's voice floats on the row below the bar: the oldest messages stop under it.
+  const underVoice = voiceId !== undefined && !holdsVoice;
+  const topRoom = underBar + 8 + (underVoice ? DETACHED_DROP : 0);
+  const pillEnd = underBar + DETACHED_DROP;
   const scroll = useRef<FlatList<ThreadRow>>(null);
   const pinnedScroll = useRef<ScrollView>(null);
   // Opening on a message: its row, the page's viewport and its content, measured as they lay out.
@@ -695,6 +715,16 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   // the system hid as the zoom's source, leaving a hole. So the thread keeps the view it had until
   // the viewer is gone; what arrived meanwhile then comes in as new.
   const viewerHoldsThread = useThreadHeldByImageViewer();
+  const voiceBot = Platform.OS === "ios" && !inGroup && snap?.botId === botId;
+  const secret = voiceBot && waitsOnSecret(snap, liveView);
+  useFocusEffect(
+    useCallback(() => {
+      if (!holdsVoice || !voiceBot) return;
+      const voice = getPhoneVoice();
+      voice?.showThread(secret);
+      return () => voice?.showThread(undefined);
+    }, [holdsVoice, voiceBot, secret]),
+  );
   const heldView = useRef<ThreadView | null>(null);
   if (!viewerHoldsThread) heldView.current = null;
   else heldView.current ??= liveView;
@@ -994,6 +1024,16 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     [t, shared, canShare],
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!holdsVoice) return;
+      coveredTitle.openMenu = () => presentIosActionSheet(botMenuActions, t("Cancel"));
+      return () => {
+        coveredTitle.openMenu = undefined;
+      };
+    }, [holdsVoice, botMenuActions, t]),
+  );
+
   const taskRingThread = !inGroup && snap && snap.botId === botId ? snap.threadId : null;
   const taskCount = taskRingThread ? (snap?.backgroundTasks?.length ?? 0) : 0;
   const titleLabel =
@@ -1006,9 +1046,22 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             count: taskCount,
           });
 
+  useVoicePlace(holdsVoice);
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: displayName || t("Thread"),
+      // The system's own back button slides under the pill as the page leaves, and cannot fade.
+      unstable_headerLeftItems:
+        holdsVoice && (navigation.getState()?.index ?? 0) > 0
+          ? () => [
+              {
+                type: "custom",
+                hidesSharedBackground: true,
+                element: <VoiceBackButton onPress={() => navigation.goBack()} />,
+              },
+            ]
+          : undefined,
       // The thread runs under the bar, whose buttons take glass on iOS 26; ThreadScrollEdge keeps the title legible.
       // Under Reduce Transparency the bar stays opaque: iOS hides a thread laid under a transparent one.
       headerTransparent: barTransparent,
@@ -1017,11 +1070,13 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       // opened by a long press; a short press opens the bot's page.
       headerTitle: () => {
         const title = (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 }}>
+          <View
+            style={{ flexDirection: "row", alignItems: "center", gap: NAME_GAP, flexShrink: 1 }}
+          >
             {!inGroup && currentBot ? (
               <BotAvatar
                 character={currentBot.avatarCharacter}
-                size={34}
+                size={AVATAR}
                 status={currentBotStatus}
                 muted={rosterMuted(currentBot)}
                 live
@@ -1035,17 +1090,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 label={groupMemberNames || undefined}
               />
             ) : null}
-            <Text
-              numberOfLines={1}
-              style={{
-                ...nativeTextStyle("title", { size: 17, weight: 600 }),
-                color: tokens.foreground,
-                // A long name truncates rather than running under the task ring.
-                flexShrink: 1,
-              }}
-            >
-              {displayName || t("Thread")}
-            </Text>
+            <HeaderName>{displayName || t("Thread")}</HeaderName>
           </View>
         );
         // The ring joins once the thread has loaded: tasks already running then stand open from
@@ -1058,28 +1103,32 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         ) : (
           title
         );
-        const titleStyle = { alignItems: "center", maxWidth: 240 } as const;
+        const titleStyle = { alignItems: "center", maxWidth: TITLE } as const;
         // A group has no bot actions: a plain title, so iOS never draws it as a disabled control.
         if (inGroup || !botId) {
           return (
-            <View accessible accessibilityLabel={displayName || t("Thread")} style={titleStyle}>
-              {title}
-            </View>
+            <YieldsToVoice>
+              <View accessible accessibilityLabel={displayName || t("Thread")} style={titleStyle}>
+                {title}
+              </View>
+            </YieldsToVoice>
           );
         }
         return (
-          <NativeMenu
-            compact
-            accessibilityLabel={titleLabel}
-            actions={botMenuActions}
-            onPrimaryAction={
-              shared ? undefined : () => router.push({ pathname: "/bot", params: { botId } })
-            }
-            onAndroidOpen={() => setBotActionsOpen(true)}
-            style={titleStyle}
-          >
-            {titleWithTasks}
-          </NativeMenu>
+          <YieldsToVoice botId={botId}>
+            <NativeMenu
+              compact
+              accessibilityLabel={titleLabel}
+              actions={botMenuActions}
+              onPrimaryAction={
+                shared ? undefined : () => router.push({ pathname: "/bot", params: { botId } })
+              }
+              onAndroidOpen={() => setBotActionsOpen(true)}
+              style={titleStyle}
+            >
+              {titleWithTasks}
+            </NativeMenu>
+          </YieldsToVoice>
         );
       },
       headerRight: () =>
@@ -1130,6 +1179,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     groupAvatarItems,
     groupId,
     groupMemberNames,
+    holdsVoice,
     inGroup,
     shared,
     botMenuActions,
@@ -1393,7 +1443,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 void refreshGroups();
               }
               if (
-                botWordsOf(event).length > 0 ||
+                bringsBotReply(event) ||
                 appended.some(
                   (entry) =>
                     entry.type === "bot.message.received" ||
@@ -1666,6 +1716,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             },
       );
       delivered = true;
+      if (botTarget) dropVoiceLine(botTarget);
       if (replaced) dropDraftEdit(replaced.itemId);
       void loadSessionToken()
         .then((token) => resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? ""))
@@ -1906,6 +1957,14 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             (pinnedTarget.groupId && pinnedTarget.groupId === groupId)))),
   );
   pinnedPageShowing.current = showPinnedPage;
+  const voiceEnd = useVoiceLine();
+  const voiceLine = voiceEnd && voiceEnd.botId === botId ? voiceLineCopy(voiceEnd) : undefined;
+  const voiceCompany = useVoiceNotice({
+    botId,
+    userId: viewerUserId,
+    entries: snap?.entries,
+    atEnd: !showPinnedPage,
+  });
 
   // MA-1: only a genuinely new message animates. "Load earlier" and the
   // pinned/jump page (its own ScrollView never reads `newMessageIds`) are
@@ -2061,7 +2120,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               },
             ]
           : []),
-        ...(message.role === "bot" && blockText(message)
+        ...(voiceId === undefined && message.role === "bot" && blockText(message)
           ? [
               {
                 name: "speak",
@@ -2239,7 +2298,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   // Scrolls to the held row once `pinnedJumpOffset` has all it needs.
   function scrollToPinnedTarget() {
     if (!pinnedJump.current.rowId) return;
-    const y = pinnedJumpOffset(pinnedJump.current, composerHeightRef.current, underBar + 8);
+    const y = pinnedJumpOffset(pinnedJump.current, composerHeightRef.current, topRoom);
     if (y === null) return;
     // Only the first move animates; later ones keep the row still while what is above it grows.
     const animated = Boolean(jumpScrollTarget.current) && !reducedMotion;
@@ -2665,6 +2724,24 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     // it flips would cancel the very fade it just started.
   }, [workingActive]);
   const footerAnimatedStyle = useAnimatedStyle(() => ({ opacity: footerOpacity.value }));
+  function showLatest() {
+    // The primary tab has no Back button to leave a message's bounded history page.
+    if (showPinnedPage) router.setParams({ messageId: undefined, jumpId: undefined });
+    performScroll(scrollBehavior.current.jumpToLatest());
+    setThreadScrollState(scrollBehavior.current.state());
+  }
+  const ownBot = voiceBot && currentBot?.isOwner && !currentBot.isShared ? currentBot : undefined;
+  const pressVoice = useVoicePress({
+    bot: threadSettled ? ownBot : undefined,
+    voiceOn: voiceId !== undefined,
+    blocked: stoppable || sending,
+    start: () => {
+      if (!ownBot) return;
+      showLatest();
+      startPhoneVoice(ownBot, secret);
+    },
+  });
+
   const workingFooter = footerVisible ? (
     <Animated.View
       style={[{ marginTop: GROUP_GAP }, footerAnimatedStyle]}
@@ -2685,6 +2762,23 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       </MessageRow>
     </Animated.View>
   ) : null;
+
+  const threadEnd = (
+    <>
+      {workingFooter}
+      {voiceCompany || voiceLine ? (
+        <View
+          style={{ marginTop: GROUP_GAP }}
+          onLayout={() => performScroll(scrollBehavior.current.onTailChanged())}
+        >
+          {voiceCompany ? (
+            <VoiceNotice name={displayName ?? t("Bot")} company={voiceCompany} />
+          ) : null}
+          {voiceLine ? <VoiceLine line={voiceLine} /> : null}
+        </View>
+      ) : null}
+    </>
+  );
 
   const loadEarlierControl =
     snap?.olderCursor != null ? (
@@ -2927,7 +3021,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               trailing={
                 dictation.dictating ? undefined : (
                   <>
-                    {dictation.available ? (
+                    {dictation.available && voiceId === undefined ? (
                       <ComposerButton
                         label={t("Dictate")}
                         haptic="none"
@@ -2943,6 +3037,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                         />
                       </ComposerButton>
                     ) : null}
+                    {pressVoice && !canSend ? <VoiceDisc onPress={pressVoice} /> : null}
                     {canSend ? (
                       <ComposerButton
                         label={t("Send")}
@@ -3114,7 +3209,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               style={[{ flex: 1 }, BLEED_STYLE]}
               contentContainerStyle={{
                 paddingHorizontal: THREAD_GUTTER,
-                paddingTop: underBar + 8,
+                paddingTop: topRoom,
                 paddingBottom: composerHeight,
               }}
               scrollIndicatorInsets={{ top: underBar, bottom: composerHeight }}
@@ -3136,7 +3231,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             >
               {loadEarlierControl}
               {pinnedRows}
-              {workingFooter}
+              {threadEnd}
             </ScrollView>
           ) : (
             <InvertedThreadViewport key={threadKey}>
@@ -3159,7 +3254,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 contentContainerStyle={{
                   paddingHorizontal: THREAD_GUTTER,
                   paddingTop: composerHeight,
-                  paddingBottom: underBar + 8,
+                  paddingBottom: topRoom,
                 }}
                 maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
                 scrollEventThrottle={16}
@@ -3192,7 +3287,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                   contentChanged.current();
                 }}
                 ListFooterComponent={pageOpened ? loadEarlierControl : null}
-                ListHeaderComponent={workingFooter}
+                ListHeaderComponent={threadEnd}
                 renderItem={renderItem}
               />
             </InvertedThreadViewport>
@@ -3203,12 +3298,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               accessibilityLabel={
                 threadScrollState.unread ? t("Jump to latest, new messages") : t("Jump to latest")
               }
-              onPress={() => {
-                // The primary tab has no Back button to leave a message's bounded history page.
-                if (showPinnedPage) router.setParams({ messageId: undefined, jumpId: undefined });
-                performScroll(scrollBehavior.current.jumpToLatest());
-                setThreadScrollState(scrollBehavior.current.state());
-              }}
+              onPress={showLatest}
               style={{
                 position: "absolute",
                 left: "50%",
@@ -3476,7 +3566,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
           />
         ) : null}
       </AnimatedKeyboardAvoidingView>
-      {barTransparent ? <ThreadScrollEdge height={headerHeight + 40} /> : null}
+      {underVoice ? (
+        <ThreadScrollEdge height={pillEnd + 32} solid={pillEnd} />
+      ) : barTransparent ? (
+        <ThreadScrollEdge height={headerHeight + 40} />
+      ) : null}
     </ThreadProviders>
   );
 }
@@ -3769,7 +3863,8 @@ const MessageBubble = memo(function MessageBubble({
   const mono = !groupId;
   const skillLines = useSkillLines(message, isNew);
   const taskLines = useBackgroundTaskLines(backgroundTasks, isNew, routineLinks ? botId : null);
-  const metaLines = taskLines.length > 0 ? [...skillLines, ...taskLines] : skillLines;
+  const spoken = message.role === "bot" && message.voice === true;
+  const metaLines = [...(spoken ? [voiceLine()] : []), ...skillLines, ...taskLines];
   // A card draws no bubble to hang the lines under, so they stand alone below it.
   const withSkillLines = (card: ReactNode) =>
     metaLines.length > 0 ? (
@@ -4703,6 +4798,14 @@ function useBackgroundTaskLines(
   }));
 }
 
+function voiceLine(): BotBubbleMeta {
+  return {
+    id: "voice",
+    label: t("Voice"),
+    icon: "voice",
+  };
+}
+
 function skillLineMeta(
   line: { skillId: string; name: string; change: "learned" | "updated" | "deleted" },
   live: boolean,
@@ -4938,6 +5041,7 @@ function MessageText({
         meta={meta}
       >
         <ChatMarkdown
+          allowImages={!message.voice}
           palette={tokens}
           colorScheme={colorScheme}
           streaming={isLiveMessage(message)}

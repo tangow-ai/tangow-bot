@@ -62,7 +62,11 @@ export function projectThread(
 ): ProjectedThread {
   const finishedAt = new Map(
     entries.flatMap((entry) =>
-      entry.type === "run.finished" || entry.type === "run.recap" ? [[entry.runId, entry.seq]] : [],
+      entry.type === "run.finished" ||
+      entry.type === "run.recap" ||
+      entry.type === "routine.finished"
+        ? [[entry.runId, entry.seq]]
+        : [],
     ),
   );
   const visible = entries.filter(
@@ -165,6 +169,7 @@ export function projectThread(
           ts,
           botId,
           blocks: [...payload.blocks],
+          ...(payload.voice && { voice: payload.voice }),
           ...origin(payload.originSessionId),
         };
         push(message, id);

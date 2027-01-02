@@ -71,6 +71,17 @@ describe("smartReplyConversation", () => {
     });
   });
 
+  it("does not pass what the voice said alone for the bot's words", () => {
+    const { item } = bot("e2", { kind: "text", text: "Lisbon." });
+    const rows = [
+      bot("e1", { kind: "text", text: "Done." }),
+      { item: { ...item, voice: true } as const },
+    ];
+    const { entries, names } = smartReplyConversation(rows, options);
+    expect(entries.map((entry) => entry.senderId)).toEqual(["bot:b1", "voice"]);
+    expect(names).toEqual({ self: "Sam", "bot:b1": "Manta Run" });
+  });
+
   it("keeps the most recent six messages with words in chronological order", () => {
     const rows = Array.from({ length: 7 }, (_, i) => person(String(i), "Hi"));
     const conversation = smartReplyConversation(

@@ -38,6 +38,7 @@ export interface CreateThreadMessageInput {
   threadId: string;
   role: "user" | "system";
   blocks: MessageBlock[];
+  voice?: true;
   replyToMessageId?: string;
   replyQuote?: string;
   clientNonce?: string;
@@ -100,6 +101,7 @@ function threadMessageEntry(input: CreateThreadMessageInput) {
     type: "user.message",
     payload: {
       blocks: input.blocks,
+      ...(input.voice && { voice: input.voice }),
       ...(input.replyToMessageId
         ? {
             replyTo: {
@@ -125,6 +127,8 @@ export interface CreateBotMessageInput {
   blocks: MessageBlock[];
   /** The run that wrote the words; without one they are the bot's words outside any run. */
   runId?: string;
+  /** The live voice said them, not the bot. */
+  voice?: true;
   toPerson?: true;
   midTurn?: true;
   yourTurn?: ReplyQuestion;
@@ -164,7 +168,7 @@ export async function createBotMessageInTransaction(
     type: "bot.text",
     sessionId: thread.sessionId,
     botId: input.botId,
-    payload: { blocks: input.blocks },
+    payload: { blocks: input.blocks, ...(input.voice && { voice: input.voice }) },
   });
   return id;
 }

@@ -199,7 +199,7 @@ export function WidgetDialog({
         initialFocus={popup}
         showCloseButton={false}
         variant={home ? "window" : "dialog"}
-        className="flex h-[92dvh] w-[94vw] max-w-none flex-col gap-4 overflow-hidden p-2 sm:max-w-none"
+        className="flex h-[92dvh] w-[94vw] flex-col gap-4 overflow-hidden p-2 sm:max-w-none"
       >
         <div className="flex items-center justify-between gap-2 px-2">
           <div className="min-w-0">
@@ -242,6 +242,7 @@ export function WidgetViewer({
 }) {
   const state = useWidgetHtml(target, artifactId);
   const theme = useDocumentTheme();
+  const popup = useRef<HTMLDivElement>(null);
   if (state.status === "ready") {
     return (
       <WidgetDialog
@@ -256,7 +257,13 @@ export function WidgetViewer({
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="bg-chat-bot p-0">
+      <DialogContent
+        ref={popup}
+        // Without a control of its own, it would hand its first focus to the voice's pill.
+        initialFocus={popup}
+        showCloseButton={false}
+        className="bg-chat-bot p-0"
+      >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         {state.status === "loading" ? <WidgetSkeleton /> : <WidgetLoadError retry={state.retry} />}
       </DialogContent>

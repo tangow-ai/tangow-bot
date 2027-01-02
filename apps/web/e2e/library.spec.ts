@@ -423,7 +423,7 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
 
   // The desktop app reads the PDF in the preview dialog, with the way back to its conversation.
   await page.addInitScript(() => {
-    (window as unknown as { tangowDesktop: object }).tangowDesktop = {};
+    (window as unknown as { tangowDesktop: object }).tangowDesktop = { window: {} };
   });
   await page.reload();
   await openLibrary(page);

@@ -4,7 +4,7 @@ import { useEffect } from "react";
  * The side panel lies over the thread, which stays live behind it: Escape
  * closes it, a click outside does not. With an editor open on the bot page,
  * Escape closes the editor first. A key a field already used, to drop an edit,
- * is left alone, and `enabled` is false while a full-screen overlay or a call
+ * is left alone, and `enabled` is false while a full-screen overlay
  * owns the key.
  */
 export function usePanelEscape({

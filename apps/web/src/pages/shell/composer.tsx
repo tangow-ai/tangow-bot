@@ -13,8 +13,8 @@ import {
 } from "@tangow/core";
 import type { ComposerShellProps, ComposerState } from "@tangow/ui-web";
 import { Button, ComposerShell, cn, StopContour } from "@tangow/ui-web";
-import { ArrowUp } from "lucide-react";
-import type { ClipboardEvent, KeyboardEvent, ReactNode, RefObject } from "react";
+import { ArrowUp, AudioLines } from "lucide-react";
+import type { ClipboardEvent, KeyboardEvent, ReactNode, Ref, RefObject } from "react";
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { isFilePaste } from "../../lib/pending-attachments";
 import type { MessageItem } from "../../lib/thread-items";
@@ -30,6 +30,7 @@ import {
 import { DraftMirror } from "./composer-mirror";
 import { ComposerNotices } from "./composer-notices";
 import { MentionPicker, SlashPicker, useComposerPickers } from "./composer-pickers";
+import { ignoreHeldKey } from "./ignore-held-key";
 import type { PendingAttachment } from "./layout";
 import type { DraftContent } from "./unsent-draft";
 import { prependDraft, prependMentions } from "./unsent-draft";
@@ -54,6 +55,9 @@ export const Composer = memo(function Composer({
   previewLink,
   onStop,
   dictationTranscribe,
+  onVoice,
+  voiceOn,
+  composerFocusRef,
   replyTarget,
   replyTargetName,
   onClearReply,
@@ -102,6 +106,10 @@ export const Composer = memo(function Composer({
    * engine used when Web Speech isn't available (Electron, most non-Chrome
    * browsers). */
   dictationTranscribe?: boolean;
+  onVoice?: () => void;
+  voiceOn?: boolean;
+  /** Takes focus back once the voice ends: on the disc, or on the message field when it is not there. */
+  composerFocusRef?: Ref<Pick<HTMLElement, "focus">>;
   replyTarget?: ReplyTarget | null;
   replyTargetName?: string;
   onClearReply?: () => void;
@@ -134,6 +142,10 @@ export const Composer = memo(function Composer({
   const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
   const [selection, setSelection] = useState<readonly [number, number]>([0, 0]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const voiceDiscRef = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(composerFocusRef, () => ({
+    focus: () => (voiceDiscRef.current ?? textareaRef.current)?.focus(),
+  }));
   useImperativeHandle(
     ref,
     () => ({
@@ -412,6 +424,22 @@ export const Composer = memo(function Composer({
     </Button>
   ) : null;
 
+  const voiceDisc = onVoice ? (
+    <Button
+      ref={voiceDiscRef}
+      variant="roundIcon"
+      size="roundIcon"
+      data-testid="open-voice"
+      aria-label={t`Voice`}
+      disabled={disabled}
+      onClick={onVoice}
+      onKeyDown={ignoreHeldKey}
+      className="bg-primary text-primary-foreground after:absolute after:-inset-y-1.5 after:-start-px after:-end-2.75 hover:bg-primary hover:text-primary-foreground hover:opacity-85"
+    >
+      <AudioLines size={16} strokeWidth={2} aria-hidden="true" />
+    </Button>
+  ) : null;
+
   function dismissError() {
     setDictationError(null);
     onDismissError();
@@ -496,7 +524,7 @@ export const Composer = memo(function Composer({
         trailing={
           isDictating ? undefined : (
             <>
-              {dictationAvailable ? (
+              {dictationAvailable && !voiceOn ? (
                 <DictateButton disabled={disabled} onStart={startDictation} />
               ) : null}
               {canSend ? (
@@ -515,7 +543,8 @@ export const Composer = memo(function Composer({
                   />
                 </Button>
               ) : null}
-              {!canSend ? stopButton : null}
+              {/* Send clears the draft before the run starts: a second click must not open the microphone. */}
+              {!canSend ? (stopButton ?? (sending ? null : voiceDisc)) : null}
             </>
           )
         }

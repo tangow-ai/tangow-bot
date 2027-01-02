@@ -1,21 +1,25 @@
 import { ORPCError } from "@orpc/server";
 import type { AdapterContext } from "@tangow/adapter-kit";
+import { LiveVoiceError } from "@tangow/adapter-kit";
 import type { EncryptedSecretStore } from "@tangow/adapters";
 import {
   createVoiceProvider,
   isVoiceProviderId,
+  languageName,
   listVoiceCatalog,
   MAX_SPEAK_CHARS,
   MAX_TRANSCRIBE_BYTES,
   NoVoiceConfigured,
+  subscriptionToken,
   voiceCatalogEntry,
 } from "@tangow/adapters";
-import type { Actor, VoiceCredential, VoiceStatus } from "@tangow/contracts";
-import { toUtterances } from "@tangow/core";
+import type { Actor, VoiceCatalogEntry, VoiceCredential, VoiceStatus } from "@tangow/contracts";
+import { liveVoiceInstructions, toUtterances } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import {
   deleteUnreferencedCredentialSecret,
   findDefaultVoiceCredential,
+  findModelCredential,
   findVoiceCredential,
   IsolationError,
   newestVoiceCredentialOrder,
@@ -48,16 +52,151 @@ export function voiceContext(actor: Actor, signal?: AbortSignal): AdapterContext
   };
 }
 
-export function catalogEntry(provider: string) {
+export function catalogEntry(provider: string): VoiceCatalogEntry | undefined {
   return voiceCatalogEntry(provider);
 }
 
-export function toVoiceStatus(cred: { provider: string; voiceId: string } | null): VoiceStatus {
+export function canSpeak(provider: string) {
+  return catalogEntry(provider)?.synthesize !== false;
+}
+
+export function relaysLiveVoice(provider: string) {
+  return voiceCatalogEntry(provider)?.live?.relay;
+}
+
+type VoiceScope = Pick<Actor, "userId" | "spaceId">;
+
+export type LiveVoiceConnection = {
+  provider: string;
+  subscription?: string;
+  needsReconnect?: boolean;
+};
+
+export type LiveVoice = LiveVoiceConnection & { voiceId: string };
+
+const liveVoicesOf = (provider: string) => catalogEntry(provider)?.live?.voices ?? [];
+
+/** The live voices a person can open with their own sign-ins, then their own keys, newest first. */
+async function connectedLiveVoices(
+  prisma: PrismaClient,
+  scope: VoiceScope,
+): Promise<LiveVoiceConnection[]> {
+  const signIns: LiveVoiceConnection[] = [];
+  const keyed: string[] = [];
+  for (const { id, live } of listVoiceCatalog()) {
+    if (!live) continue;
+    const { subscription } = live;
+    if (!subscription) keyed.push(id);
+    else {
+      const signIn = await findModelCredential(prisma, scope, subscription);
+      if (signIn)
+        signIns.push({
+          provider: id,
+          subscription,
+          ...(signIn.authFailedAt ? { needsReconnect: true } : {}),
+        });
+    }
+  }
+  const keys = await prisma.userVoiceCredential.findMany({
+    where: { userId: scope.userId, provider: { in: keyed } },
+    orderBy: newestVoiceCredentialOrder,
+    select: { provider: true },
+  });
+  return [...signIns, ...keys];
+}
+
+async function loadLiveVoices({ prisma }: Pick<VoiceDeps, "prisma">, scope: VoiceScope) {
+  const [connected, person] = await Promise.all([
+    connectedLiveVoices(prisma, scope),
+    prisma.user.findUnique({
+      where: { id: scope.userId },
+      select: { liveVoiceProvider: true, liveVoiceId: true },
+    }),
+  ]);
+  const live =
+    connected.find(({ provider }) => provider === person?.liveVoiceProvider) ?? connected[0];
+  const voices = live ? liveVoicesOf(live.provider) : [];
+  const voice = voices.find(({ id }) => id === person?.liveVoiceId) ?? voices[0];
+  return { connected, inEffect: live && voice ? { ...live, voiceId: voice.id } : null };
+}
+
+/** The person's chosen service and voice, else the first of each. It may need reconnecting. */
+export async function findLiveVoice(
+  deps: Pick<VoiceDeps, "prisma">,
+  scope: VoiceScope,
+): Promise<LiveVoice | null> {
+  return (await loadLiveVoices(deps, scope)).inEffect;
+}
+
+export async function chooseLiveVoice(
+  { prisma }: Pick<VoiceDeps, "prisma">,
+  scope: VoiceScope,
+  { provider, voiceId }: { provider: string; voiceId?: string },
+) {
+  if (voiceId !== undefined && !liveVoicesOf(provider).some(({ id }) => id === voiceId))
+    throw new ORPCError("BAD_REQUEST");
+  const connected = await connectedLiveVoices(prisma, scope);
+  if (!connected.some((voice) => voice.provider === provider && !voice.needsReconnect))
+    throw new ORPCError("BAD_REQUEST", { message: "Connect a voice provider first." });
+  await prisma.user.update({
+    where: { id: scope.userId },
+    data: { liveVoiceProvider: provider, liveVoiceId: voiceId },
+  });
+}
+
+export async function openLiveVoice(
+  deps: VoiceDeps,
+  { voice, name, sdpOffer }: { voice: LiveVoice; name: string; sdpOffer: string },
+  context: AdapterContext,
+) {
+  const { provider, subscription, voiceId } = voice;
+  const kind = subscription ? "subscription" : "api-key";
+  const [token, user] = await Promise.all([
+    subscription
+      ? subscriptionToken({ prisma: deps.prisma, secretStore: deps.secrets }, context, subscription)
+      : loadVoiceCredential(deps, context, provider).then((loaded) => loaded?.apiKey),
+    deps.prisma.user.findUnique({ where: { id: context.userId }, select: { locale: true } }),
+  ]);
+  const adapter = createVoiceProvider(provider);
+  if (!token) throw new LiveVoiceError(undefined, "refused");
+  if (!adapter.openLiveSession) throw new LiveVoiceError();
+  const language = user?.locale ? languageName(user.locale) : undefined;
+  const instructions = liveVoiceInstructions({ name, language });
+  return adapter.openLiveSession(
+    { credential: { kind, token }, sdpOffer, instructions, voiceId },
+    context,
+  );
+}
+
+export async function loadVoiceStatus(deps: Pick<VoiceDeps, "prisma">, scope: VoiceScope) {
+  const [cred, { connected, inEffect: live }] = await Promise.all([
+    findDefaultVoiceCredential(deps.prisma, scope),
+    loadLiveVoices(deps, scope),
+  ]);
+  return {
+    ...toVoiceStatus(cred, live !== null),
+    liveProvider: live?.provider,
+    liveVoiceId: live?.voiceId,
+    liveConnections: Object.fromEntries(
+      connected.map(({ provider, needsReconnect }) => [
+        provider,
+        needsReconnect ? ("reconnect" as const) : ("connected" as const),
+      ]),
+    ),
+    relay: live ? relaysLiveVoice(live.provider) : undefined,
+  };
+}
+
+export function toVoiceStatus(
+  cred: { provider: string; voiceId: string } | null,
+  live: boolean,
+): VoiceStatus {
   const entry = cred ? catalogEntry(cred.provider) : undefined;
   return {
     configured: Boolean(cred),
     ready: Boolean(cred?.voiceId),
     transcribe: Boolean(entry?.transcribe && cred),
+    live,
     provider: cred?.provider ?? null,
     voiceId: cred?.voiceId ?? "",
   };
@@ -79,11 +218,11 @@ export function toVoiceCredential(row: {
   };
 }
 
-export async function loadDefaultVoiceCredential(deps: VoiceDeps, actor: Actor) {
+async function loadDefaultVoiceCredential(deps: VoiceDeps, actor: Actor) {
   return loadVoiceCredential(deps, actor);
 }
 
-export async function loadVoiceCredential(deps: VoiceDeps, actor: Actor, provider?: string) {
+export async function loadVoiceCredential(deps: VoiceDeps, actor: VoiceScope, provider?: string) {
   const cred = provider
     ? await findVoiceCredential(deps.prisma, actor, provider)
     : await findDefaultVoiceCredential(deps.prisma, actor);
@@ -139,10 +278,11 @@ export async function persistVoiceCredential(
   if (!verified.ok) {
     throw new ORPCError("BAD_REQUEST", { message: verified.message ?? "That key was rejected." });
   }
+  const speaks = canSpeak(input.provider);
   let voiceId = input.voiceId?.trim() ?? "";
   if (!voiceId) {
-    const voices = await provider.listVoices(input.plaintext, voiceContext(actor, input.signal));
-    voiceId = voices[0]?.id ?? "";
+    const voices = await provider.listVoices?.(input.plaintext, voiceContext(actor, input.signal));
+    voiceId = voices?.[0]?.id ?? "";
   }
   const stored = await deps.secrets.put(input.plaintext, voiceContext(actor, input.signal));
   const cred = await withSerializableRetry(() =>
@@ -184,8 +324,8 @@ export async function persistVoiceCredential(
               },
             })
           : null;
-        const selectedVoiceId = voiceId || previousPreference?.voiceId || "";
-        await selectSpaceVoicePreference(tx, actor, credential.id, selectedVoiceId);
+        const selectedVoiceId = speaks ? voiceId || previousPreference?.voiceId || "" : "";
+        if (speaks) await selectSpaceVoicePreference(tx, actor, credential.id, selectedVoiceId);
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
             credentialKind: "voice",
@@ -193,7 +333,7 @@ export async function persistVoiceCredential(
             secretId: existing.secretId,
           });
         }
-        return { ...credential, isDefault: true, voiceId: selectedVoiceId };
+        return { ...credential, isDefault: speaks, voiceId: selectedVoiceId };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),
@@ -266,6 +406,7 @@ export async function synthesizeVoice(
     throw new ORPCError("BAD_REQUEST", { message: "That utterance is too long to speak." });
   }
   const provider = createVoiceProvider(target.cred.provider);
+  if (!provider.synthesize) throw new NoVoiceConfigured("key");
   return provider.synthesize(
     {
       text,

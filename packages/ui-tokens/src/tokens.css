@@ -100,6 +100,13 @@
   --ambient:
     radial-gradient(110% 85% at 34% 0%, #303035 0%, rgba(48, 48, 53, 0) 62%),
     linear-gradient(165deg, #1e1e21 0%, #0d0d0e 100%);
+  --voice-light-ball: rgba(192, 112, 83, 0.53);
+  --voice-light-capsule: rgba(121, 127, 214, 0.53);
+  --voice-light-block: rgba(40, 126, 82, 0.53);
+  --voice-light-blend: screen;
+  --voice-clay-ball: #c9757a;
+  --voice-clay-capsule: #9297be;
+  --voice-clay-block: #96bca3;
 }
 
 [data-theme="light"] {
@@ -201,6 +208,13 @@
   --ambient:
     radial-gradient(120% 90% at 0% 0%, #ffffff 0%, rgba(255, 255, 255, 0) 62%),
     linear-gradient(160deg, #f6f6f8 0%, #e8e8ec 100%);
+  --voice-light-ball: rgba(252, 192, 165, 0.88);
+  --voice-light-capsule: rgba(186, 195, 255, 0.88);
+  --voice-light-block: rgba(186, 240, 206, 0.88);
+  --voice-light-blend: multiply;
+  --voice-clay-ball: #a34b50;
+  --voice-clay-capsule: #8287ad;
+  --voice-clay-block: #67937a;
 }
 
 :root {
@@ -298,6 +312,8 @@
   --space-rail-chrome: 88px;
   --space-thread: 800px;
   --space-header: 56px;
+  --space-voice-pill: 400px;
+  --space-voice-pill-wide: 440px;
   --space-panel: 384px;
   --space-panel-wide: 640px;
   --space-block: 520px;
@@ -324,7 +340,6 @@
   --size-stack: 20px;
   --size-message: 32px;
   --size-row: 28px;
-  --size-call: 120px;
   --size-hover-icon: 28px;
   --size-quick-reply: 32px;
   --size-composer-icon: 34px;
@@ -344,7 +359,6 @@
   --size-mobile-stack: 44px;
   --size-mobile-primary: 56px;
   --size-mobile-action: 48px;
-  --size-call-button: 52px;
   --size-selected-ring: 1.5px;
   --size-composer-attachment-thumb: 64px;
   --size-composer-attachment-tile: 200px;
@@ -392,6 +406,8 @@
   --duration-dots: 1200ms;
   --duration-blink: 130ms;
   --duration-blink-every: 5200ms;
+  --duration-sweep: 3000ms;
+  --duration-gather: 460ms;
   --motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --material-chrome-blur: 30px;
   --material-chrome-saturate: 160%;
@@ -409,6 +425,11 @@
   --thread-fade-bottom-rest: 24px;
   --thread-under-composer: 80px;
   --overlay-blur: 20px;
+  --voice-light-reach: 50px;
+  --voice-light-reach-narrow: 32px;
+  --voice-light-frame: 0.32;
+  --voice-light-sweep: 0.69;
+  --voice-light-still: 0.58;
 }
 
 @media (max-width: 767px) {

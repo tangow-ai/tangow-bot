@@ -163,13 +163,14 @@ export function CustomizeOverlay({
         {section && !phone ? <CustomizeNav section={section} onSelect={selectSection} /> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {phone ? (
-            <div className="box-content flex h-capsule shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5">
+            <div className="box-content flex h-capsule shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5 in-data-voice-detached:pe-5">
               {section ? (
                 <BackCapsule ref={back} label={t`Customize`} onClick={() => setChosen(null)} />
               ) : null}
               {closeButton}
             </div>
           ) : null}
+          <div aria-hidden="true" className="rk-voice-row -mb-5 shrink-0 md:hidden" />
           <DialogHeader className="flex-row items-start justify-between px-8 pt-7">
             <DialogTitle className="text-2xl text-foreground">
               {section === null ? (

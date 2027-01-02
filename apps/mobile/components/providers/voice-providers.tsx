@@ -5,18 +5,21 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { rpc } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { native, useThemedStyles } from "../../lib/native";
+import { returnToVoice } from "../../lib/voice-request";
 import { createProvidersStyles } from "./styles";
 
-type VoiceCatalogEntry = { id: string; name: string; transcribe: boolean };
+type VoiceCatalogEntry = { id: string; name: string; transcribe: boolean; synthesize?: boolean };
 type VoiceCredential = { id: string; provider: string };
 
 /** Voice keys: one list of providers, and the key form of the one picked while `active`. */
 export function VoiceProviders({
   active,
+  initialProvider,
   disabled,
   onActivate,
 }: {
   active: boolean;
+  initialProvider?: string;
   disabled: boolean;
   onActivate: () => void;
 }) {
@@ -24,7 +27,7 @@ export function VoiceProviders({
   const { t } = useI18n();
   const [catalog, setCatalog] = useState<VoiceCatalogEntry[]>([]);
   const [credentials, setCredentials] = useState<VoiceCredential[]>([]);
-  const [provider, setProvider] = useState("");
+  const [provider, setProvider] = useState(initialProvider ?? "");
   const [apiKey, setApiKey] = useState("");
   const [pending, setPending] = useState<"connect" | "disconnect" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +63,7 @@ export function VoiceProviders({
       setApiKey("");
       await load();
       setNotice(t("Connected {name}.", { name: selected.name }));
+      void returnToVoice();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not connect"));
     } finally {
@@ -83,7 +87,7 @@ export function VoiceProviders({
     }
   }
 
-  if (!catalog.length) return null;
+  if (!catalog.length) return error ? <Text style={styles.error}>{error}</Text> : null;
 
   return (
     <>
@@ -111,9 +115,11 @@ export function VoiceProviders({
             >
               <View style={styles.providerCopy}>
                 <Text style={styles.providerName}>{entry.name}</Text>
-                <Text style={styles.secondary}>
-                  {entry.transcribe ? t("Speak + transcribe") : t("Speak only")}
-                </Text>
+                {entry.synthesize === false ? null : (
+                  <Text style={styles.secondary}>
+                    {entry.transcribe ? t("Speak + transcribe") : t("Speak only")}
+                  </Text>
+                )}
               </View>
               {entry.connected ? <Text style={styles.connected}>{t("Connected")}</Text> : null}
             </Pressable>

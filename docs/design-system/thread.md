@@ -85,6 +85,52 @@ history is still, and reduced motion stills both. The `skill_source` block
 carries the skill; `skillSourcesOf` in `packages/core/src/skill-source.ts` reads
 it.
 
+## A voice reply in the conversation
+
+What the live voice answers alone sits in an ordinary bot bubble with one glyph
+under it, on the page: the bars of the button that opens voice mode, 14 px wide,
+in `mutedForeground`. `voiceGlyph` in `packages/ui-tokens` holds the shape for
+web and iPhone, without side bearing, so the first bar starts on the text's left
+edge. It sits 6 px below the bubble, which stays as tall as an unmarked one. The
+reply closes its group, so the normal gap between groups follows the glyph. Its
+accessible name is "Voice" and no word is visible. The person's spoken messages
+have no mark. The reply loads no remote image, and automatic read-aloud skips it.
+
+A silent bot's voice is written at the end of its conversation as it speaks, as any answer being
+written, with the same glyph (`voiceWordsRow`). The saved reply takes its place without moving, and
+the person's sentence comes above it at that moment. Words that only announce an answer the thread
+will get in the bot's own words are not written there. Assistive tech hears the saved reply, once.
+The pill's bars stay in ink and follow the person alone. The cursor of any answer being written
+stands right after its last character.
+
+## Why the voice did not open, or stopped
+
+When the voice does not open, a failed run's row (`FailureRow` in
+`run-failure-line.tsx`) ends that bot's conversation: the cross, one balanced
+sentence, and a `quickReply` button only when it repairs. A refused sign-in or
+key names the service and offers "Reconnect", which opens its connection in
+Settings. A spent limit offers "Change service", which opens Settings > Voice >
+Voice mode and starts no voice. A blocked microphone names Tangow in the desktop
+app, and on a Mac offers "Open Mac settings", which opens the microphone page of
+System Settings; in a browser its sentence says what to allow. The Mac app shows
+the same line when the microphone only gives zeros for 2 seconds, as macOS does
+once the setting is turned off while Tangow runs: as the voice opens, or at any
+time with the Mac's own microphone. A missing
+microphone and any other failure have no button: the voice button is back in the
+field just below.
+
+When the voice stops by itself, after 2 minutes without speech or at its
+30-minute limit, that is no failure: a `SystemLine` in `text-meta`,
+`mutedForeground`, centred, no icon and no button, since the pill already offers
+"Resume". Any other cut stays a silent pause.
+
+The line never shows in a group or another bot's conversation. A newer end
+replaces it, and it leaves when the voice opens again, when a message is sent to
+that bot, when its button is pressed or on a reload. `useVoice` owns it as
+`line`, `use-voice-line.ts` chooses the words and `voice-line.tsx` draws it. One
+visually hidden `role="status"` in `Shell` announces it, including from another
+page or under a dialog, so the line itself has no role.
+
 ## A background task in the conversation
 
 While a background task the bot started runs, the conversation header shows
@@ -149,10 +195,10 @@ draws the proof lines inside the bubble, under the text, stacked left, one per
 line in `text-meta` `mutedForeground` with a 14 px leading `icon` and a chevron
 when it opens something. A label truncates to one line. A line with an
 `onClick` is a link (`role="link"`, as on iPhone) named by its label; the icon is
-decorative. `MessageMeta`
-draws the same lines on their own, at the bubble's 16 px inset with no bubble,
-for a message that is only lines. A bot's own markdown never reaches this slot,
-so text that looks like a line is not one. Its `data-slot="message-row-bubble"`
+decorative. `MessageMeta` draws the same lines on their own, at the bubble's
+16 px inset with no bubble, for a message that is only lines and for the glyph
+under a voice reply. A bot's own markdown never reaches this slot, so text that
+looks like a line is not one. Its `data-slot="message-row-bubble"`
 scopes the markdown rules for a bubble: code on `background`, tables without a
 surface, their hairlines running edge to edge.
 

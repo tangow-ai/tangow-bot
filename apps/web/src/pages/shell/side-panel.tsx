@@ -82,7 +82,7 @@ export function SidePanel({
   activeGroup: Group | undefined;
   computer: ComputerStatus | null;
   computerOpen: boolean;
-  /** False while a full-screen overlay or a call owns the Escape key. */
+  /** False while a full-screen overlay owns the Escape key. */
   escapeCloses: boolean;
   booting: boolean;
   embeddedScreenUrl: string | null;
@@ -172,6 +172,10 @@ export function SidePanel({
                   </Button>
                 </div>
               </div>
+              <div
+                aria-hidden="true"
+                className="rk-voice-row shrink-0 max-md:-mb-1 lg:in-data-[size=default]:hidden xl:hidden"
+              />
               <div className="rk-scroll min-h-0 w-full flex-1 overflow-y-auto px-5 pb-5">
                 {panel === "computer" && active ? (
                   <ComputerPreview

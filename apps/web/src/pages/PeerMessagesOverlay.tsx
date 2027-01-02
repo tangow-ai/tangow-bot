@@ -138,7 +138,8 @@ export function PeerMessagesOverlay({
       <DialogContent
         data-testid="peer-conversation-view"
         showCloseButton={false}
-        className="inset-0 top-0 left-0 flex h-full w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-background p-0 text-foreground shadow-none sm:max-w-none"
+        variant="screen"
+        className="bg-background"
       >
         <div className="app-drag flex items-center justify-between gap-4 border-b border-sidebar-border px-[18px] py-3.5">
           <div className="app-no-drag flex min-w-0 flex-1 items-center gap-3">
@@ -160,6 +161,7 @@ export function PeerMessagesOverlay({
           </DialogClose>
         </div>
 
+        <div aria-hidden="true" className="rk-voice-row shrink-0 max-md:-mb-1" />
         {!historyReady ? (
           <div className="grid flex-1 place-items-center px-8 text-center text-[13.5px] text-muted-foreground/80">
             <Trans>Loading…</Trans>

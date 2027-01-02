@@ -317,10 +317,11 @@ export function LibraryPage({
       id="library"
       data-testid="library"
       aria-labelledby="library-title"
-      className="rk-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto"
+      className="rk-voice-room rk-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto"
     >
       <div aria-hidden="true" className="app-drag absolute inset-x-0 top-0 h-header" />
       <div className="w-full px-4 pt-16 pb-28 md:px-8 md:pt-12 md:pb-16">
+        <div aria-hidden="true" className="rk-voice-row" />
         <h1 className="flex flex-wrap items-baseline gap-x-3 text-large-title text-foreground">
           <span id="library-title">
             <Trans>Library</Trans>

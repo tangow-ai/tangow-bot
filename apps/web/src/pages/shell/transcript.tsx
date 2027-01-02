@@ -1,8 +1,15 @@
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
 import type { BackgroundTask, MessageReaction, ThreadItem } from "@tangow/contracts";
-import type { SkillSourceBlock, ThreadView } from "@tangow/core";
-import { backgroundTasksByMessage, isToolActivityBlock, routineResultMessage } from "@tangow/core";
+import type { SkillSourceBlock, ThreadRow, ThreadView } from "@tangow/core";
+import {
+  backgroundTasksByMessage,
+  isToolActivityBlock,
+  routineResultMessage,
+  speakable,
+  speechFromBlocks,
+  VOICE_WORDS_ID,
+} from "@tangow/core";
 import type { GroupAvatarMember } from "@tangow/ui-web";
 import { cn } from "@tangow/ui-web";
 import type { RefObject } from "react";
@@ -24,11 +31,13 @@ import { MessageHoverActions, UserMessageActions } from "./message-hover-actions
 import { useRunFailureCopy } from "./run-failure-line";
 import { SessionView } from "./session-view";
 import type { RowContext } from "./thread-row";
-import { isBubbleRow, RowMarker, rowChrome, ThreadRowBody } from "./thread-row";
+import { isBubbleRow, RowMarker, rowChrome, SystemLine, ThreadRowBody } from "./thread-row";
 import { useBubbleLongPress } from "./use-bubble-long-press";
 import type { PrepareJump } from "./use-mounted-rows";
 import { KeepPlace, useMountedRows } from "./use-mounted-rows";
 import { useTranscriptFollow } from "./use-transcript-follow";
+import type { VoiceFix, VoiceLineCopy } from "./voice-line";
+import { VoiceLine } from "./voice-line";
 
 /** An approval card takes the actions of the bot message it was on main, keyed by its own entry. */
 function actionTarget(item: ThreadItem): MessageItem | null {
@@ -123,11 +132,23 @@ type TranscriptProps = {
   voiceReady: boolean;
   speakingMessageId: string | null;
   onSpeak: (message: MessageItem) => void;
+  /** Where the voice goes, said at the end of the thread. It is never part of the conversation. */
+  voiceNotice?: string;
+  /** Why the voice ended. The shell announces it, so the line itself stays silent. */
+  voiceLine?: VoiceLineCopy;
+  onFixVoice?: (opens: VoiceFix) => void;
+  /** What a silent voice is saying, until the thread holds it. */
+  voiceWords?: ThreadRow;
+  /** No voice reads them: assistive tech hears each reply once, as the thread gets it. */
+  announcesReplies?: boolean;
 };
 
 /** Your own message sits at the end; a bot's, or someone else's in a group, at the start. */
 const isMine = (message: MessageItem, personOf: RowContext["personOf"]) =>
   message.role === "user" && !personOf?.(message);
+
+const isBotReply = ({ item }: ThreadRow) =>
+  item.kind === "message" && item.role === "bot" && !isLiveItem(item);
 
 type BubbleLongPress = ReturnType<typeof useBubbleLongPress>;
 
@@ -327,12 +348,21 @@ export const Transcript = memo(function Transcript({
   voiceReady,
   speakingMessageId,
   onSpeak,
+  voiceNotice,
+  voiceLine,
+  onFixVoice,
+  voiceWords,
+  announcesReplies = false,
 }: TranscriptProps) {
   const { t } = useLingui();
   const showSteps = useDebugMode();
   const failureCopy = useRunFailureCopy();
   const [sessionTarget, setSessionTarget] = useState<SessionViewTarget | null>(null);
-  const { rows, rowOf } = view;
+  const { rowOf } = view;
+  const rows = useMemo(
+    () => (voiceWords ? [...view.rows, voiceWords] : view.rows),
+    [view.rows, voiceWords],
+  );
   const { start, placedAt, pendingJump, mount, mountAll } = useMountedRows({
     scrollRef,
     followingRef,
@@ -344,6 +374,8 @@ export const Transcript = memo(function Transcript({
       followingRef,
       rows,
       running,
+      voiceNotice,
+      voiceLine: voiceLine?.sentence,
       start,
       placedAt,
       pendingJump,
@@ -379,6 +411,10 @@ export const Transcript = memo(function Transcript({
     for (const row of [...shownRows.current, ...rows]) ids.add(row.item.id);
     baseline.current = { page: historyPage, ids };
   }
+  // A reply that takes the place of the voice's words was already on screen.
+  const writtenReplies = useRef(new Set<string | undefined>());
+  if (!voiceWords && shownRows.current.at(-1)?.item.id === VOICE_WORDS_ID)
+    writtenReplies.current.add(rows.findLast(isBotReply)?.item.id);
   shownRows.current = rows;
   const knownIds = baseline.current.ids;
   const arrived = useMemo(
@@ -476,6 +512,11 @@ export const Transcript = memo(function Transcript({
   const newFailure = rows.findLast(
     ({ item, settled }) => item.kind === "failure" && !settled && arrived.has(item.id),
   )?.item;
+  const lastReply = rows.findLast((row) => isBotReply(row) && arrived.has(row.item.id))?.item;
+  // What came while replies were not announced stays so once they are again.
+  const passedReply = useRef<string>(undefined);
+  if (!announcesReplies) passedReply.current = lastReply?.id;
+  const newReply = lastReply?.id === passedReply.current ? undefined : lastReply;
   const failedMember =
     inGroup && newFailure?.kind === "failure" ? memberName?.(newFailure.botId) : undefined;
   const workingBotName = workingBots.length === 1 ? workingBots[0]?.name : undefined;
@@ -540,7 +581,7 @@ export const Transcript = memo(function Transcript({
                 context={context}
                 showSteps={showSteps}
                 rewound={rewindFromIndex >= 0 && index >= rewindFromIndex}
-                arrives={arrived.has(row.item.id)}
+                arrives={arrived.has(row.item.id) && !writtenReplies.current.has(row.item.id)}
                 today={today}
                 pressingMessageId={pressingMessageId}
                 onBubblePointerDown={onBubblePointerDown}
@@ -568,6 +609,12 @@ export const Transcript = memo(function Transcript({
         ) ? (
           <ActiveBotGlyph bots={workingBots} label={workingLabel} startedAt={workingStartedAt} />
         ) : null}
+        {voiceNotice ? (
+          <SystemLine data-voice-state role="status" className="text-balance wrap-anywhere">
+            {voiceNotice}
+          </SystemLine>
+        ) : null}
+        {voiceLine ? <VoiceLine line={voiceLine} onFix={onFixVoice} /> : null}
       </div>
       <span role="status" className="sr-only">
         {newFailure?.kind === "failure" ? (
@@ -577,6 +624,13 @@ export const Transcript = memo(function Transcript({
           </span>
         ) : null}
       </span>
+      <div role="status" aria-atomic="false" className="sr-only">
+        {newReply?.kind === "message"
+          ? newReply.blocks.map((block, index) => (
+              <p key={`${newReply.id}-${index}`}>{speakable(speechFromBlocks([block]))}</p>
+            ))
+          : null}
+      </div>
       <JumpToLatest atEnd={atEnd} onJump={jumpToLatest} />
       <MessageActionsSheet
         message={sheetMessage}

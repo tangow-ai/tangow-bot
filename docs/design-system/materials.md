@@ -42,7 +42,7 @@ The values live in `packages/ui-tokens/src/materials.ts` and reach CSS as
 spend them through `rk-glass-chrome`, `rk-glass-control`, `rk-glass-menu`,
 `rk-glass-list`, `rk-scroll-edge`, `rk-thread-mask`, `rk-thread-overlap` (which sets
 `--thread-overlap` for the other two), `rk-thread-jump`, `rk-veil` and
-`rk-ambient` (the shell, the call and the sign-in pages)
+`rk-ambient` (the shell and the sign-in pages)
 from `packages/ui-web/src/materials.css`.
 
 Panels and overlay windows are content a person reads and edits, so they are
@@ -71,6 +71,76 @@ corner. At phone width the web adds a fade into the page background over the
 bottom 22%, since Safari paints its toolbar in that colour. Don't: darken the
 dark gradients further (their steps are already near the edge of perception),
 or reuse the desktop values on iPhone.
+
+## The light of an opening voice
+
+While a voice opens in its own conversation, a pale light lies on the window's
+edges: a frame that stays lit at 32%, and a wider light at 69% that goes down both
+sides, one starting every `sweep`. When the voice is on, the light goes back up
+from where it is, closes on the pill and fills it for a moment. Anything else
+puts it out in `stepOut`: an error, the cross, another page or a dialog. It never
+shows for a voice that opens away from its conversation.
+
+| Clay | Light | Dark |
+| --- | --- | --- |
+| `ball` | `rgba(252, 192, 165, 0.88)` | `rgba(192, 112, 83, 0.53)` |
+| `capsule` | `rgba(186, 195, 255, 0.88)` | `rgba(121, 127, 214, 0.53)` |
+| `block` | `rgba(186, 240, 206, 0.88)` | `rgba(40, 126, 82, 0.53)` |
+
+The three stand out from `background` about equally where the light is strongest: a
+CIEDE2000 difference of about 15 in light and 20 in dark, as the web draws it. Retune one
+against the others.
+
+It is the one colour that lies over the whole app, above the glass: `multiply` in
+light, which tints what is pale and leaves ink as it is, and `screen` in dark,
+which only adds light. It takes no press and assistive tech never meets it. It
+fades over about 130 px from the edge, 83 at phone width. Under reduced motion it
+is the frame alone, still, at 58%. Under Reduce Transparency it stays, like the
+ambient light: it is light, not a surface that something shows through.
+
+iPhone draws the same light with gradients that only slide and fade (`lightAt` in
+`apps/mobile/lib/voice-light.ts`), inside a frame as round as the screen's own corners, and
+around the island.
+
+Values: `voiceLight` in `packages/ui-tokens/src/materials.ts`; classes:
+`rk-voice-light*`; component: `VoiceLight`. Don't: use a red, mix two hues, or let
+it reach the messages.
+
+## Whose turn it is
+
+The voice's pill shows who speaks and whether the bot has understood, in the header and
+detached. None of it changes the pill's width or the head's size.
+
+| The pill shows | When |
+| --- | --- |
+| bars in ink | the microphone is open: they follow it |
+| a low wave in the bot's clay, from the microphone to its head | the bot thinks: words were understood and the microphone has been quiet for 300 ms, or the bot works, and its voice is silent. Without work or an answer it leaves after 8 s |
+| bars in the bot's clay that follow its voice | the bot's voice is heard, and for 600 ms after it so that they hold between two words |
+
+Words are understood about a second after they are said, so the microphone tells when the person
+stops, not the words. Late words never stop the wave. The person talking again does, for as long as
+they talk, even while the bot works. Nor do late words bring it back once the voice answers. In a
+room that has not been quiet for 5 s, the wave shows a second after the last word instead.
+
+The bars do not fall to dots between a sentence and its answer. After any sound they stay at 6 px for
+700 ms, then sink over 500 ms, unless the wave takes over. After a single short word they may sink
+part of the way first, because the word is understood about a second later. The wave lifts all five to 6 px of their
+20, and its crest reaches 12 px as it passes, every 1.6 s. It rises in about 50 ms and falls in about
+170 ms, and each bar shows the higher of the wave and the sound, so the voice lifts the bars from the
+wave. The colour of the whole row fades over `arrive`. All of it shows over a closed microphone, never
+while the voice opens or is paused. Under reduced motion the bars hold a low arch in the clay, 12 px
+at its middle, while the bot thinks or speaks, and rest as dots in ink otherwise.
+
+The clay of a thin mark on glass reads at 3:1 or more, so some differ from the body's:
+
+| Clay | Light | Dark |
+| --- | --- | --- |
+| `ball` | `#A34B50` | `#C9757A` |
+| `capsule` | `#8287AD` | `#9297BE` |
+| `block` | `#67937A` | `#96BCA3` |
+
+Values: `voiceClay` in `packages/ui-tokens/src/materials.ts`; component: `VoiceBars`;
+timing: `apps/web/src/lib/live-voice-turn.ts`.
 
 ## Scroll edge
 
@@ -113,6 +183,42 @@ passing under it.
   are `rounded-row`.
 - Header: no band. The avatar and the name sit on the ambient light; the
   actions sit in a 36 px `control` capsule. Chrome icons are full ink.
+- Voice away from its bot: the header's 36 px pill, 440 wide at most (400 in a window under 768, or where the
+  header's row has just room for it; 16 from each edge on a phone, and the row's width where
+  that is under 448), on
+  the same `rk-glass-control`, at one place on every page of the shell. It is centred in the
+  header's row, and takes the row under it where that one is too narrow. The document is marked
+  `data-voice-detached`, and what lies there starts lower or stops 16 before it. It stays above
+  every dialog, which stands in the room under its lower row. There it is centred on the window,
+  always on that row, and eases to `rk-glass-list`, since the veil would show through `control`. Over
+  the image viewer, black in both themes, it takes the dark theme. A name too long for the pill
+  takes `rk-voice-name`, here and in the header: no ellipsis, it runs to the end of its room and
+  fades out over the last 16, so one word space follows it. A name that fits is not faded.
+  The pill travels from one place to the next, and a change midway starts from where it is
+  drawn (`VoicePillTravel`). Between two pages it flies on the `list` fill, as the title or the
+  thread it crosses is already in place. When the voice ends, an inert copy of it, on that
+  same fill, closes on the face, behind the title in the header. What it covers takes no press
+  until it is gone, and no hover until the pointer moves. While a first voice opens the pill is
+  closed, without bars, speaker, microphone or room for them. They come when the person can speak. A resumed
+  voice keeps the open pill, so that its cross never comes under the finger that pressed "Resume".
+  A pill that travels or ends while it opens starts from the width it had. Pausing moves neither its edges nor its cross: the bars, the
+  speaker and the microphone share the width of "Resume". When "Resume" fails, one link stands centred in its place,
+  in ink with a 35% underline, solid on hover: "Reconnect" opens the service's connection, "See why"
+  leads back to the bot's conversation for a spent limit or a microphone, "Try again" resumes in
+  place. It is always an action, never a state. Back in that conversation the pill closes, and its
+  [line](thread.md#why-the-voice-did-not-open-or-stopped) says the rest.
+- Silent bot: the speaker between the bars and the microphone mutes its voice. Grey with waves,
+  the bot speaks; on ink, filled and struck, it writes, its bars at rest. In its conversation the
+  words join the [thread](thread.md#a-voice-reply-in-the-conversation). Away from it the pill
+  grows into a card, 440 wide on `surface` with the `menu` edge, radius 20 (`VoiceCardText`): the
+  face, the name and the text share one inner edge at 16, the buttons stand 16 from the other. Six
+  lines show whole; a longer text shows five and an ellipsis, then "Open the conversation with"
+  the bot, a 44 px row in medium ink with a 35% underline. It grows in `pivot`, when a pointer
+  presses nothing in it, and at once under reduced motion. The page makes room for it
+  (`--voice-card`). It leaves once read (`readingTime`) and the keyboard is off its link, or as
+  soon as the person speaks, and the conversation stays unread. A reply written in the open
+  conversation does not come back in a card. A question stays until it is answered, under the name
+  alone.
 - Composer: `control`, at least 48 high, radius 24, the column's width,
   floating 20 above the window's bottom edge. iPhone: a 48 pill beside a
   separate 48 × 48 attach button, 34 above the bottom. The mic stays in it.
@@ -151,5 +257,10 @@ passing under it.
   buttons, 11 from the edges. Below a hairline 14 in, the messages since it
   opened pad 16 and 20 and scroll past `max-h-quick-bar-thread` under the scroll
   edge; a `tertiary` **Open in Tangow** sits at the bottom end.
+- Voice over other apps (macOS): while another app is in front or Tangow is hidden, the same pill
+  also floats in a transparent window, 440 wide at most with 16 at each end for its shadow.
+  Nothing there can be blurred, so it takes the `list` fill and keeps the `control` edge. Its name
+  and its bars drag it; its head brings Tangow to the front. A silent bot's card opens there too,
+  and then not in Tangow nor as a notification, with the `control` edge. Its text does not drag.
 - Desktop window: the system's opaque window; the glass blurs the app's own
   ambient light, never the desktop. A window the app draws takes radius 26.

@@ -41,14 +41,15 @@ arrangement belongs in a primitive.
   person's words in the dark `chatUser` bubble; the thread elevates exactly one
   thing: a decision only a person can make.
 - Ink everywhere. A bot's colour is its character's clay colour
-  (`botDisplayColor`), used only where a surface borrows it, such as the call
-  background and the Stop contour. Red is for failures only.
+  (`botDisplayColor`), used only where a surface borrows it, such as the Stop
+  contour. Red is for failures only.
 - Glass on navigation and controls, never on content: bubbles, cards and
   panels stay opaque.
 - One elevation in the thread: the decision card. Glass is not an elevation.
   Everything else is a fill and a hairline.
-- Nothing loops except the avatar of a bot that is working and the marks of a
-  background task that is still running.
+- Nothing loops except the avatar of a bot that is working, the marks of a
+  background task that is still running, the bars of an open voice and the
+  light on the window's edges while that voice opens.
 - Every visible word is UI: if it can be removed, remove it.
 - A failure is one plain line: a mild exclamation of today's speech, what broke,
   and the button that repairs it when there is one. Each language says it its own
@@ -67,8 +68,15 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
 
 ## Motion rules
 
-- One easing curve, `ease-quiet`, for every transition. A question card's movement
-  is the one exception: it runs on `motion.spring` over `flight`, and everything
+- The voice's pill says when to speak. It stays closed on the face, the name and the cross while
+  the voice opens, then opens once over `arrive` (`animate-room-in`) as two soft notes play. With
+  reduced motion it is open at once, and the notes still play. They do not play while the microphone
+  is closed.
+- One easing curve, `ease-quiet`, for every transition, with two exceptions. The voice's
+  pill changes place on `motion.spring` over `flight`, by transform alone; with reduced
+  motion it is there at once. When the voice ends, a `clip-path` closes that pill on the bot's
+  face, on the same spring; its room goes in one step as the face fades, and with reduced
+  motion both are gone at once. A question card's movement is the other: it runs on `motion.spring` over `flight`, and everything
   in it (the answer, the card's height, the rows above, the list's scroll) starts
   and ends on the same frame. Where `linear()` easing is unknown it takes the
   reduced-motion fade.
@@ -87,13 +95,20 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
   and for its brief end-of-run reaction, never at 20 px and below. The one other
   loops are the three dots of the first bot's "is stretching" screen and Dan's
   blink on the onboarding plate, which live only as long as the bot choice. On web all
-  live faces share one frame loop, which stops when none is left; on iPhone
+  live faces of a window share one frame loop, which stops when none is left; on iPhone
   each face runs native animations that stop when it unmounts. A running
   background task also loops, and only while it runs: the ink arc of
   `BackgroundTaskRing` in the conversation header (`.rk-task-ring`) and the
-  spinning icon of its line under the message that started it.
+  spinning icon of its line under the message that started it. The five voice
+  bars in the voice's pill follow whoever speaks: the microphone in ink, or the
+  bot's voice in its clay. A [low wave](design-system/materials.md#whose-turn-it-is) in
+  that clay crosses them while the bot has understood and has not answered yet.
+  Otherwise they rest as dots. While the voice opens in its own conversation,
+  the [light on the window's edges](design-system/materials.md#the-light-of-an-opening-voice)
+  sweeps down in turn every `sweep`. It eases in and out, unlike every transition,
+  because it never stops on the way.
 - `prefers-reduced-motion: reduce` stops `animate-arrive`, `rk-press`,
-  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, `animate-ring-in`, the task ring's arc (`.rk-task-ring`) and its line's spinner, the first-bot dots and Dan's blink, freezes every `useElapsed`
+  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, `animate-ring-in`, `animate-room-in`, the task ring's arc (`.rk-task-ring`) and its line's spinner, the first-bot dots, the voice bars, the light of an opening voice and Dan's blink, freezes every `useElapsed`
   duration and holds every live face still: no blink or glance, and an
   expression changes without a fade.
 - `prefers-reduced-transparency: reduce` (Reduce Transparency on macOS and
@@ -107,6 +122,11 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
   never alone when the information matters.
 - Every icon button has a translated accessible name. Primitives expose
   `aria-label` through props and never hold copy of their own.
+- The voice's pill is a group named "Voice". Its changes of state (on, paused, stopped, failed) are
+  said once from the shell's status region, never who speaks or thinks. For someone on
+  a keyboard, focus waits on the pill while the voice opens, goes to what replaces a control, and
+  returns to the composer, or to what the person left for a detached pill, when the voice ends. A
+  tap on a detached pill moves no focus.
 - Logical properties everywhere (`ps-`, `pe-`, `start-`, `end-`, `border-s-`):
   the product is RTL-ready. The hover pill and the side panel sit at `end`.
 - Touch targets are ≥ 44 pt on iPhone, and stacked actions 48 pt; 32 pt in

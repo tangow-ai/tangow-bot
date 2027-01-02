@@ -98,6 +98,28 @@ export const FR_MESSAGES: Record<string, string> = {
   Usage: "Utilisation",
   Computer: "Ordinateur",
   Voice: "Voix",
+  "End voice": "Terminer la voix",
+  "Voice on": "Voix activée",
+  "Voice paused": "Voix en pause",
+  "Voice ended": "Voix terminée",
+  "Choose a service to talk to {botName}": "Choisissez un service pour parler à {botName}",
+  "Voice stopped after 2 minutes without speech.":
+    "La voix s'est arrêtée après 2 minutes sans parole.",
+  "Voice stopped after 30 minutes.": "La voix s'est arrêtée après 30 minutes.",
+  "Argh, the microphone is blocked for Tangow": "Mince, le micro est bloqué pour Tangow",
+  "Argh, no microphone found": "Mince, aucun micro détecté",
+  "Argh, disconnect your speaker to use voice":
+    "Mince, il faut déconnecter votre enceinte pour utiliser la voix",
+  "Argh, {name} is no longer connected": "Mince, {name} n'est plus connecté",
+  "Argh, you've hit your {name} voice limit":
+    "Aïe, vous avez atteint votre limite de voix sur {name}",
+  "Argh, voice couldn't start": "Mince, impossible de lancer la voix",
+  "Change service": "Changer de service",
+  "See why": "Voir pourquoi",
+  "Your voice and {name}’s replies go through {company}.":
+    "Votre voix et les réponses de {name} passent par {company}.",
+  "Mute microphone": "Couper le micro",
+  Resume: "Reprendre",
   Integrations: "Intégrations",
   "Custom apps": "Apps personnalisées",
   Skills: "Compétences",
@@ -1051,4 +1073,9 @@ export const FR_MESSAGES: Record<string, string> = {
     "Ce que vos bots préparent pour vous arrivera ici.",
   Pinned: "Épinglées",
   "Edit section": "Modifier la section",
+  "Voice mode": "Mode voix",
+  Choose: "Choisir",
+  Subscription: "Abonnement",
+  "Manage {name}": "Gérer {name}",
+  "Dictation and read aloud": "Dictée et lecture",
 };

@@ -40,6 +40,7 @@ import {
   GroupSchema,
   ImportAgentSkillInput,
   LibraryArtifactSchema,
+  LiveVoiceStreamEventSchema,
   McpServerConfigInput,
   McpServerSchema,
   MemoryDocumentSchema,
@@ -238,6 +239,26 @@ const HarnessAuthStateSchema = z.discriminatedUnion("status", [
 export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
 export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
 
+const maxSdpOfferBytes = 64 * 1024;
+
+export const LiveVoiceInputSchema = z.strictObject({
+  botId: Id,
+  sdpOffer: z
+    .string()
+    .min(1)
+    .refine((offer) => new TextEncoder().encode(offer).byteLength <= maxSdpOfferBytes),
+});
+export type LiveVoiceInput = z.infer<typeof LiveVoiceInputSchema>;
+
+export const liveVoiceContract = oc
+  .input(LiveVoiceInputSchema)
+  .output(eventIterator(LiveVoiceStreamEventSchema));
+
+export const LiveVoiceRelayInputSchema = z.strictObject({
+  relayId: z.string(),
+  messages: z.array(z.string()),
+});
+export type LiveVoiceRelayInput = z.infer<typeof LiveVoiceRelayInputSchema>;
 // Keep the recursive drawing schema out of the router's generated declaration.
 const homeWidgetFrames: z.ZodType<HomeWidgetFrame[]> = z.array(HomeWidgetFrame);
 
@@ -1227,6 +1248,8 @@ export const appContract = {
   voice: {
     catalog: oc.output(z.array(VoiceCatalogEntrySchema)),
     status: oc.output(VoiceStatusSchema),
+    live: liveVoiceContract,
+    relay: oc.input(LiveVoiceRelayInputSchema).output(z.object({ ok: z.literal(true) })),
     credentials: oc.output(z.array(VoiceCredentialSchema)),
     connect: oc
       .input(
@@ -1242,6 +1265,10 @@ export const appContract = {
       .output(z.object({ ok: z.literal(true) })),
     setVoice: oc
       .input(z.object({ voiceId: z.string().min(1).max(120), provider: z.string().optional() }))
+      .output(VoiceStatusSchema),
+    /** The person's service for voice mode, in every space. Without a voice, theirs is kept. */
+    setLive: oc
+      .input(z.object({ provider: z.string(), voiceId: z.string().optional() }))
       .output(VoiceStatusSchema),
     voices: oc
       .input(z.object({ provider: z.string().optional() }))

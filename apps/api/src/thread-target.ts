@@ -24,6 +24,8 @@ import {
   blocksToAgentHistoryText,
   groupLeadBotId,
   isActive,
+  isSpokenAgreement,
+  isSpokenRefusal,
   resolveGroupTargetBotIds,
   routineResultBlocks,
   runFailureError,
@@ -43,6 +45,7 @@ import {
   groupThreadAuthorBots,
   groupThreadPeople,
   IsolationError,
+  latestRunAsk,
   listBackgroundTasks,
   lockGroupForPerson,
   logCancelledRunsInTransaction,
@@ -335,15 +338,20 @@ async function replayExistingSend(
     // Subscribers catch up from the durable event cursor after a missed realtime wake.
     getLogger().error("thread send realtime notification", error);
   });
-  return sendResult(message, runs);
+  return sendResult(message, runs, answered.length > 0);
 }
 
-function sendResult(message: { seq: number }, runs: ReadonlyArray<{ id: string; taskId: string }>) {
+function sendResult(
+  message: { seq: number },
+  runs: ReadonlyArray<{ id: string; taskId: string }>,
+  tookCard: boolean,
+) {
   const first = runs[0];
   return {
     taskId: first?.taskId,
     runId: first?.id,
     seq: message.seq,
+    tookCard,
     runIds: runs.map((run) => run.id),
   };
 }
@@ -881,6 +889,20 @@ export async function groupSendBots(
   });
 }
 
+/** The runs a sentence to the bot can steer or answer: no helper's, no external agent's. */
+export function runsSentenceReaches(threadId: string, botId: string) {
+  return { threadId, botId, parentRunId: null, externalAgentRunId: null };
+}
+
+export class VoiceInputRequired extends Error {
+  constructor(
+    readonly runId: string,
+    readonly waiting: "question" | "approval" | "draft" | "secret",
+  ) {
+    super(waiting);
+  }
+}
+
 export async function sendThreadMessage(
   deps: {
     prisma: PrismaClient;
@@ -891,6 +913,8 @@ export async function sendThreadMessage(
   target: ThreadTarget,
   input: {
     text?: string;
+    voice?: true;
+    refuseWhileWaiting?: true;
     artifactIds?: string[];
     mentions?: MentionTargetInput[];
     replyToMessageId?: string;
@@ -959,14 +983,26 @@ export async function sendThreadMessage(
         await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
         const activeRuns = await tx.run.findMany({
           where: {
-            threadId: target.threadId,
-            botId: target.botId,
-            parentRunId: null,
-            externalAgentRunId: null,
+            ...runsSentenceReaches(target.threadId, target.botId),
             status: { in: [...ACTIVE_RUN_STATUSES] },
           },
           select: { id: true, taskId: true, status: true },
         });
+        if (input.refuseWhileWaiting) {
+          const pending = activeRuns.find((run) => run.status === "waiting_input");
+          if (pending) {
+            const ask = await latestRunAsk(tx, pending.id);
+            const card = ask?.block;
+            const text = input.text ?? "";
+            const decides = isSpokenRefusal(text) || isSpokenAgreement(text);
+            if (card?.draft && (decides || activeRuns.length > 1))
+              throw new VoiceInputRequired(pending.id, "draft");
+            if (card?.approvalEffectId && !card.draft)
+              throw new VoiceInputRequired(pending.id, "approval");
+            if (card?.input === "secret") throw new VoiceInputRequired(pending.id, "secret");
+            if (!ask || activeRuns.length > 1) throw new VoiceInputRequired(pending.id, "question");
+          }
+        }
         // A run parked on an ask_user card resolves with this text instead of blocking (spec
         // ask-answer-via-composer, PR 1). Approval/secret asks and any other unresolvable state
         // fall through to the CONFLICT guard below, unchanged. The ask only resolves when it is
@@ -993,6 +1029,7 @@ export async function sendThreadMessage(
           blocks,
           replyToMessageId: answering?.id ?? input.replyToMessageId,
           replyQuote: answering?.question ?? replyQuote,
+          voice: input.voice,
           clientNonce: input.clientNonce,
         });
         await closeQuestion(tx);
@@ -1014,6 +1051,7 @@ export async function sendThreadMessage(
             message,
             runs: [{ id: waitingRun.id, taskId: waitingRun.taskId, status: putAway.status }],
             eventSeq: await threadEventSeq(tx, target.threadId),
+            tookCard: true,
           };
         }
         if (waitingRun) {
@@ -1022,6 +1060,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             runId: waitingRun.id,
             text: input.text ?? "",
+            voice: input.voice,
           });
           if (!resolution.resolvable) {
             throw new ORPCError("CONFLICT", {
@@ -1032,6 +1071,7 @@ export async function sendThreadMessage(
             message,
             runs: [{ id: resolution.runId, taskId: waitingRun.taskId, status: "queued" }],
             eventSeq: await threadEventSeq(tx, target.threadId),
+            tookCard: true,
           };
         }
         if (activeRuns.some((run) => !STEERABLE_RUN_STATUSES.has(run.status))) {
@@ -1062,7 +1102,7 @@ export async function sendThreadMessage(
             botId: target.botId,
             threadId: target.threadId,
             userId: actor.userId,
-            prompt: buildSendPrompt(input.text, artifacts, connectorNames, groupNames),
+            prompt: buildSendPrompt(input, artifacts, connectorNames, groupNames),
             status: "queued",
           },
         });
@@ -1167,6 +1207,7 @@ export async function sendThreadMessage(
         blocks,
         replyToMessageId: answering?.id ?? input.replyToMessageId,
         replyQuote: answering?.question ?? replyQuote,
+        voice: input.voice,
         clientNonce: input.clientNonce,
         feedBotId: eventBotId,
         targets: targetBotIds,
@@ -1202,6 +1243,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             runId: soleActiveRun.id,
             text: input.text ?? "",
+            voice: input.voice,
           });
           if (!resolution.resolvable) {
             throw new ORPCError("CONFLICT", {
@@ -1234,7 +1276,7 @@ export async function sendThreadMessage(
             botId,
             threadId: target.threadId,
             userId: actor.userId,
-            prompt: buildSendPrompt(input.text, artifacts, connectorNames, groupNames),
+            prompt: buildSendPrompt(input, artifacts, connectorNames, groupNames),
             status: "queued",
           },
         });
@@ -1282,7 +1324,7 @@ export async function sendThreadMessage(
   });
   await enqueueRunsNeedingContinue(deps.jobs, committed.runs);
   await enqueueLinkPreview(deps.jobs, committed.message.id, input.linkPreview);
-  return sendResult(committed.message, committed.runs);
+  return sendResult(committed.message, committed.runs, "tookCard" in committed);
 }
 
 /**

@@ -1,6 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ComputerListItem } from "@tangow/contracts";
-import type { MissingModelAccount } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -27,8 +26,8 @@ import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
 import { ExternalAgentsSettings } from "./ExternalAgentsSettings";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
-import type { ProviderDetail } from "./ProvidersSettings";
-import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
+import { ProvidersSettings } from "./ProvidersSettings";
+import type { ProviderDetail } from "./provider-detail";
 import { SpaceGeneralSettings } from "./SpaceGeneralSettings";
 import type { SettingsSection } from "./settings-sections";
 import {
@@ -39,13 +38,17 @@ import {
 import { PHONE_MEDIA, threadJumpLocation } from "./shell/layout";
 import { UsageSettingsPanel } from "./usage-settings";
 import { usePushedFocus } from "./use-pushed-focus";
-import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
+import type { VoiceUse } from "./VoicePage";
+import { VoicePage } from "./VoicePage";
 
 type NavItem = {
   updateAvailable?: boolean;
   label: string;
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
 };
+
+/** A page inside the section that Settings opens on. */
+export type SettingsPage = { connection?: ProviderDetail; voiceUse?: VoiceUse };
 
 type SettingsSpace = { id: string; name: string; canRename?: boolean };
 
@@ -55,7 +58,7 @@ export function SettingsOverlay({
   initials,
   image,
   initialSection = null,
-  initialAccount = null,
+  initialPage = {},
   isDeploymentOwner = false,
   primaryBotName,
   messagingEnabled = false,
@@ -66,14 +69,16 @@ export function SettingsOverlay({
   onSpaceRenamed,
   onClose,
   onVoiceStatusMaybeChanged,
+  voiceFor,
+  onVoiceConnected,
+  onVoiceAbandoned,
 }: {
   email?: string | null;
   name: string;
   initials: string;
   image: string | null;
   initialSection?: SettingsSection | null;
-  /** Opens Connections on the account a model needs. */
-  initialAccount?: MissingModelAccount | null;
+  initialPage?: SettingsPage;
   isDeploymentOwner?: boolean;
   primaryBotName?: string;
   messagingEnabled?: boolean;
@@ -84,6 +89,10 @@ export function SettingsOverlay({
   onSpaceRenamed?: () => void | Promise<void>;
   onClose: () => void;
   onVoiceStatusMaybeChanged?: () => void;
+  /** Name of the bot whose voice waits for a service. */
+  voiceFor?: string;
+  onVoiceConnected?: () => void;
+  onVoiceAbandoned?: () => void;
 }) {
   const { t } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -97,17 +106,33 @@ export function SettingsOverlay({
   // A phone also pushes a chosen provider over the Connections list. The choice is kept at
   // any width, so a window narrowed to a phone keeps the provider it was showing.
   const [chosenProvider, setProviderDetail] = useState<ProviderDetail | null>(
-    initialAccount && initialSection === "providers"
-      ? providerDetailOf(initialAccount, t`Account`)
-      : null,
+    initialPage.connection ?? null,
   );
   const providerDetail = phone && section === "providers" ? chosenProvider : null;
   const [nightApps, setNightApps] = useState(false);
   const appsBack = usePushedFocus(nightApps ? "night-apps" : null, panelRef);
+  const [voiceUse, setVoiceUse] = useState<VoiceUse | null>(initialPage.voiceUse ?? null);
+  const voiceBack = usePushedFocus(voiceUse, panelRef);
+  const [voiceConnection, setVoiceConnection] = useState<{
+    key: ProviderDetail["key"];
+    use: VoiceUse | null;
+  } | null>(null);
+  const onWayToVoice = (section === "voice" ? voiceUse : voiceConnection?.use) === "voice-live";
+  useEffect(() => {
+    if (voiceFor && !onWayToVoice) onVoiceAbandoned?.();
+  }, [voiceFor, onWayToVoice]);
   function setSection(next: SettingsSection | null) {
     setNightApps(false);
+    setVoiceUse(next === "voice" && voiceFor ? "voice-live" : null);
+    setVoiceConnection(null);
     setProviderDetail(null);
     setChosen(next);
+  }
+  function returnToVoice() {
+    if (!voiceConnection) return;
+    if (voiceFor) return onVoiceConnected?.();
+    setSection("voice");
+    setVoiceUse(voiceConnection.use);
   }
   const [decisionModelBusy, setDecisionModelBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -147,11 +172,15 @@ export function SettingsOverlay({
 
   const sectionTitle = nightApps
     ? t`Apps read at night`
-    : providerDetail
-      ? providerDetail.title
-      : section
-        ? navItem(section).label
-        : t`Settings`;
+    : voiceUse
+      ? voiceUse === "voice-live"
+        ? t`Voice mode`
+        : t`Dictation and read aloud`
+      : providerDetail
+        ? providerDetail.title
+        : section
+          ? navItem(section).label
+          : t`Settings`;
 
   const closeLabel =
     section === "models"
@@ -269,7 +298,7 @@ export function SettingsOverlay({
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {section === "external-agents" ? null : phoneHeader ? (
-              <div className="relative flex h-15 shrink-0 items-center px-4 pt-4">
+              <div className="relative flex h-15 shrink-0 items-center px-4 pt-4 in-data-voice-detached:pt-0">
                 {section ? (
                   <Button
                     ref={nightApps ? appsBack : back}
@@ -287,18 +316,25 @@ export function SettingsOverlay({
                 <DialogTitle className="me-11 flex-1 text-center text-composer font-semibold">
                   {sectionTitle}
                 </DialogTitle>
-                <div className="absolute end-2.5 top-2.5 flex h-capsule items-center">
+                <div className="absolute end-2.5 top-2.5 flex h-capsule in-data-voice-detached:end-5 items-center">
                   {closeButton}
                 </div>
               </div>
             ) : phone ? (
-              <div className="box-content flex h-capsule shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5">
+              <div className="box-content flex h-capsule shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5 in-data-voice-detached:pe-5">
                 {providerDetail ? (
                   <BackCapsule
                     ref={providerBack}
                     label={navItem("providers").label}
                     disabled={panelBusy}
                     onClick={() => setProviderDetail(null)}
+                  />
+                ) : voiceUse ? (
+                  <BackCapsule
+                    ref={voiceBack}
+                    label={navItem("voice").label}
+                    disabled={panelBusy}
+                    onClick={() => setVoiceUse(null)}
                   />
                 ) : section ? (
                   <BackCapsule
@@ -311,16 +347,23 @@ export function SettingsOverlay({
                 {closeButton}
               </div>
             ) : null}
+            {section === "external-agents" ? null : (
+              <div
+                aria-hidden="true"
+                className={`rk-voice-row shrink-0 md:hidden ${phoneHeader ? "-mb-7" : "-mb-4"}`}
+              />
+            )}
             {phoneHeader || section === "external-agents" ? null : (
               <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">
-                {nightApps ? (
+                {nightApps || (voiceUse && !phone) ? (
                   <Button
-                    ref={appsBack}
+                    ref={nightApps ? appsBack : voiceBack}
                     variant="ghost"
                     size="icon-sm"
                     className="-ms-2 -me-2"
-                    aria-label={t`Back to Memory`}
-                    onClick={() => setNightApps(false)}
+                    aria-label={nightApps ? t`Back to Memory` : t`Back`}
+                    disabled={panelBusy}
+                    onClick={() => (nightApps ? setNightApps(false) : setVoiceUse(null))}
                   >
                     <ChevronLeft className="size-5 rtl:-scale-x-100" />
                   </Button>
@@ -368,11 +411,15 @@ export function SettingsOverlay({
               ) : null}
               {section === "providers" ? (
                 <ProvidersSettings
-                  initialProvider={initialAccount?.provider}
+                  initialRow={chosenProvider?.key}
                   onBusyChange={setProvidersBusy}
                   stacked={phone}
                   detailOpen={providerDetail !== null}
-                  onOpenDetail={setProviderDetail}
+                  onOpenDetail={(detail) => {
+                    setProviderDetail(detail);
+                    if (detail.key !== voiceConnection?.key) setVoiceConnection(null);
+                  }}
+                  onConnected={returnToVoice}
                 />
               ) : null}
               {section === "external-agents" ? (
@@ -418,11 +465,16 @@ export function SettingsOverlay({
                 />
               ) : null}
               {section === "voice" ? (
-                <VoiceSettingsOverlay
-                  embedded
-                  onClose={requestClose}
+                <VoicePage
+                  use={voiceUse}
+                  voiceFor={voiceFor}
+                  onOpenUse={setVoiceUse}
                   onBusyChange={setVoiceBusy}
-                  onOpenProviders={() => setSection("providers")}
+                  onOpenConnection={(connection) => {
+                    setSection("providers");
+                    setProviderDetail(connection);
+                    setVoiceConnection({ key: connection.key, use: voiceUse });
+                  }}
                 />
               ) : null}
             </div>

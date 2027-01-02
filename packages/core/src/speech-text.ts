@@ -159,41 +159,6 @@ function splitLong(text: string, maxChars: number): string[] {
   return out;
 }
 
-/** A tool-activity chip as a spoken progress line. Null when it is not worth hearing. */
-export function narrateTool(toolName: string): string | null {
-  const name = toolName.replace(/^mcp__[^_]+__/, "").trim();
-  if (!name) return null;
-  if (/^(auto-approved|error):/i.test(name) || name === "run_subagent") return null;
-
-  const bare = name.toLowerCase();
-  const verbs: Array<[RegExp, string]> = [
-    [/^(bash|shell|terminal|run_command|execute|computer_exec)$/, "running a command"],
-    [/^(read|read_file|view|list_files)$/, "reading a file"],
-    [/^(write|write_file|create_file)$/, "writing a file"],
-    [/^(edit|edit_file|apply_patch|str_replace|multiedit)$/, "editing a file"],
-    [/^(grep|search|glob|find)$/, "searching"],
-    [/^(web_?search|websearch)$/, "searching the web"],
-    [/^(web_?fetch|fetch)$/, "reading a page"],
-    [/^(screenshot|computer_observe)$/, "looking at the screen"],
-    [/^(browser_navigate|browser_snapshot|browser_act|browser_run)$/, "using the page"],
-    [/^(click|type_text|press_key|scroll|computer_batch|computer_act)$/, "using the computer"],
-    [/^open_url$/, "opening a page"],
-    [/^list_bots$/, "checking who's around"],
-    [/^ask_bot$/, "asking a teammate"],
-    [/^spawn_bot$/, "creating a bot"],
-    [/^create_space$/, "creating a space"],
-    [/^(archive_bot|delete_bot)$/, "archiving a bot"],
-    [/^remember$/, "writing a memory"],
-    [/^attach_file$/, "attaching a file"],
-    [/^request_takeover$/, "asking you to take over"],
-  ];
-  for (const [pattern, phrase] of verbs) {
-    if (pattern.test(bare)) return phrase;
-  }
-  const short = shortenPaths(name).slice(0, 40);
-  return /^[\w .:/-]+$/.test(short) ? `running ${short}` : null;
-}
-
 export function speechFromBlocks(blocks: MessageBlock[]): string {
   return blocks
     .map((block) => {
@@ -210,14 +175,23 @@ export function speechFromBlocks(blocks: MessageBlock[]): string {
     .join("\n");
 }
 
-const YES = /^(yes|yeah|yep|yup|ok|okay|sure|do it|go ahead|approve|confirmed|affirmative)\b/i;
-const NO = /^(no|nope|nah|cancel|stop|don't|do not|reject|deny|negative)\b/i;
+export function liveVoiceReply(blocks: MessageBlock[]): string {
+  const text = speakable(speechFromBlocks(blocks));
+  const limit = 1500;
+  if (text.length <= limit) return text;
 
-/** Consent must never be inferred from a sentence that merely contained "sure". */
-export function spokenDecision(transcript: string): "yes" | "no" | null {
-  const text = transcript.trim();
-  if (!text) return null;
-  if (YES.test(text) && text.split(/\s+/).length <= 6) return "yes";
-  if (NO.test(text) && text.split(/\s+/).length <= 6) return "no";
-  return null;
+  const referral = "The rest is in the thread.";
+  let end = 0;
+  for (const match of text.matchAll(BOUNDARY)) {
+    const next = match.index + match[0].length;
+    if (next + referral.length > limit) break;
+    end = next;
+  }
+  if (end >= limit / 2) return text.slice(0, end) + referral;
+
+  const suffix = `… ${referral}`;
+  const available = limit - suffix.length;
+  const space = text.lastIndexOf(" ", available);
+  const cut = space >= limit / 2 ? space : available;
+  return text.slice(0, cut) + suffix;
 }

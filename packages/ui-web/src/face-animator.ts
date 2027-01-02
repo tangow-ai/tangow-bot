@@ -38,7 +38,8 @@ export function faceAnimator(
   const W = 1.3 * face.yeux[0]!.r;
   const pose: FacePose = poseOf(face, face.defaut);
   let expression = face.defaut;
-  const now = performance.now();
+  // The clock of the window that draws it, as the loop's: each window counts from its own opening.
+  const now = (svg.ownerDocument.defaultView ?? window).performance.now();
   const phase = Math.random() * 6;
   let blinkStart = Number.NEGATIVE_INFINITY;
   let nextBlink = now + 800 + Math.random() * 2500;

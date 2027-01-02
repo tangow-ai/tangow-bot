@@ -241,8 +241,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["voice/connect", { provider: "elevenlabs", apiKey: "not-a-real-key" }],
       ["voice/disconnect", { provider: "elevenlabs" }],
       ["voice/setVoice", { voiceId: "missing-voice" }],
+      ["voice/setLive", { provider: "elevenlabs" }],
       ["voice/voices", {}],
       ["voice/prepare", { text: "Nope" }],
+      ["voice/live", { botId: "missing-bot", sdpOffer: "m=audio 9" }],
+      ["voice/relay", { relayId: "missing-relay", messages: [] }],
     ]);
 
     const results = await Promise.all(

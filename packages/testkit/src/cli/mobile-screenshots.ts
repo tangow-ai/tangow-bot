@@ -142,6 +142,8 @@ async function main() {
           "-e",
           `TANGOW_SCREENSHOT_SPACE_ID=${fixture.spaceId}`,
           "-e",
+          `TANGOW_SCREENSHOT_VOICE_BOT_ID=${fixture.voiceBotId}`,
+          "-e",
           `TANGOW_NOTIFICATION_VIDEO=${path.join(REPORT_DIR, "notification-demo")}`,
           "-e",
           `TANGOW_EXPAND_NOTIFICATIONS_URL=${EXPAND_NOTIFICATIONS_URL}`,
@@ -367,6 +369,15 @@ async function seedFixture(app: App, prisma: PrismaClient) {
   });
   await rpc(app, cookie, "onboarding/promptFocus", { botId: planner.id });
 
+  const guide = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    name: "Guide",
+    title: "Trips",
+    description: "Plans trips.",
+    instructions: "Plan the trips.",
+    notifyOnFinish: true,
+  });
+  await seedVoiceReplies(prisma, guide.id);
+
   const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
     name: "Launch team",
     // Researcher is the primary bot: it stays out of a group the teammate joins.
@@ -543,6 +554,7 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     trainId: train.id,
     failedBotId: support.id,
     focusBotId: planner.id,
+    voiceBotId: guide.id,
     groupId: group.id,
     memberGroupId: memberGroup.id,
     routineId: routine.id,
@@ -1351,6 +1363,33 @@ async function seedExchange(
     await append({ type: "home_widget.deleted", payload: { title: exchange.deletedWidget } });
   }
   return question.id;
+}
+
+async function seedVoiceReplies(prisma: PrismaClient, botId: string) {
+  const { id: threadId } = await prisma.thread.findUniqueOrThrow({ where: { botId } });
+  for (const { heard, reply, voice } of [
+    {
+      heard: "Draft a two-day plan for Lisbon.",
+      reply: "Done. Day one covers Alfama and Graça, day two Belém.",
+    },
+    {
+      heard: "What is the weather like there in October?",
+      reply: "Mild, around twenty degrees, with a few showers.",
+      voice: true as const,
+    },
+    {
+      heard: "And what is a pastel de nata?",
+      reply:
+        "It is a small custard tart with a crisp, flaky crust and a scorched top. People eat them warm, often with cinnamon, and usually standing at the counter with a coffee.",
+      voice: true as const,
+    },
+  ]) {
+    const text = (words: string): MessageBlock[] => [{ kind: "text", text: words }];
+    await createThreadMessage(prisma, { threadId, role: "user", voice, blocks: text(heard) });
+    await prisma.$transaction((tx) =>
+      createBotMessageInTransaction(tx, { threadId, botId, voice, blocks: text(reply) }),
+    );
+  }
 }
 
 /** Screenshots and a road trip's photos as the stacks the mobile thread draws, a few seconds apart. */

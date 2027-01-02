@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  narrateTool,
-  speakable,
-  speechFromBlocks,
-  spokenDecision,
-  toUtterances,
-} from "./speech-text.js";
+import { liveVoiceReply, speakable, speechFromBlocks, toUtterances } from "./speech-text.js";
 
 describe("speakable", () => {
   it("names a code block instead of reading it", () => {
@@ -147,44 +141,65 @@ describe("toUtterances", () => {
   });
 });
 
-describe("narrateTool", () => {
-  it("turns tool names into something worth hearing", () => {
-    expect(narrateTool("Bash")).toBe("running a command");
-    expect(narrateTool("Read")).toBe("reading a file");
-    expect(narrateTool("Edit")).toBe("editing a file");
-    expect(narrateTool("WebSearch")).toBe("searching the web");
-    expect(narrateTool("screenshot")).toBe("looking at the screen");
-    expect(narrateTool("computer_observe")).toBe("looking at the screen");
-    expect(narrateTool("browser_snapshot")).toBe("using the page");
-    expect(narrateTool("write_file")).toBe("writing a file");
+describe("liveVoiceReply", () => {
+  it("renders a list, table, link and code as speech before applying the limit", () => {
+    expect(
+      liveVoiceReply([
+        { kind: "text", text: "- Apples\n- Pears" },
+        { kind: "text", text: "| Fruit | Count |\n| --- | --- |\n| Apples | Two |" },
+        { kind: "text", text: "See [details](https://example.com)" },
+        { kind: "text", text: `\`\`\`ts\n${"const x = 1;\n".repeat(150)}\`\`\`` },
+      ]),
+    ).toMatch(
+      /^Apples\. Pears\. Fruit, Count[. ]*Apples, Two\. See details\. \(a TypeScript code block\)$/,
+    );
   });
 
-  it("stays quiet for a helper, which the conversation does not show", () => {
-    expect(narrateTool("run_subagent")).toBeNull();
+  it("keeps a short answer intact", () => {
+    expect(liveVoiceReply([{ kind: "text", text: "All done!" }])).toBe("All done!");
   });
 
-  it("sees through an MCP tool prefix", () => {
-    expect(narrateTool("mcp__computer__click")).toBe("using the computer");
-    expect(narrateTool("mcp__agents__ask_bot")).toBe("asking a teammate");
+  it("stays silent for an empty reply", () => {
+    expect(liveVoiceReply([])).toBe("");
   });
 
-  it("stays quiet for chips the user is already told about another way", () => {
-    expect(narrateTool("auto-approved Bash:git (always allowed)")).toBeNull();
-    expect(narrateTool("error: claude exited 1")).toBeNull();
-    expect(narrateTool("")).toBeNull();
+  it("keeps the last complete sentence that leaves room for the referral", () => {
+    const prefix = "Ready. ".repeat(209).trim();
+    expect(
+      liveVoiceReply([
+        { kind: "text", text: `${prefix} Another complete sentence. More details follow.` },
+      ]),
+    ).toBe(`${prefix} The rest is in the thread.`);
   });
 
-  it("falls back to naming an unknown tool, without reading its argv", () => {
-    expect(narrateTool("deploy_thing")).toBe("running deploy_thing");
-    expect(narrateTool('curl -X POST "https://x/y" --data @{}')).toBeNull();
+  it("cuts an oversized sentence at the last word that fits", () => {
+    const text = "word ".repeat(301);
+    expect(liveVoiceReply([{ kind: "text", text }])).toBe(
+      `${"word ".repeat(294).trim()}… The rest is in the thread.`,
+    );
   });
-});
 
-describe("spokenDecision", () => {
-  it("accepts a clear yes or no and refuses a sentence that merely contains one", () => {
-    expect(spokenDecision("yes")).toBe("yes");
-    expect(spokenDecision("No thanks")).toBe("no");
-    expect(spokenDecision("I'm sure that's fine, go look at the logs")).toBeNull();
-    expect(spokenDecision("")).toBeNull();
+  it.each([
+    [
+      "numeric list",
+      `Here is your agenda.\n${"- Meeting in room 10\n".repeat(100)}`,
+      "Meeting in room 10",
+    ],
+    [
+      "numeric table",
+      `| Name | Amount |\n| --- | --- |\n${"| Alex | 100 |\n".repeat(180)}`,
+      "Alex, 100",
+    ],
+    ["text without spaces", "明日は晴れです。".repeat(250), "明日は晴れです。"],
+    [
+      "text with only an early space",
+      `天気\n${"明日は晴れです。".repeat(250)}`,
+      "明日は晴れです。",
+    ],
+  ])("keeps content from a long %s before the referral", (_, text, content) => {
+    const reply = liveVoiceReply([{ kind: "text", text }]);
+    expect(reply.slice(750)).toContain(content);
+    expect(reply.endsWith("The rest is in the thread.")).toBe(true);
+    expect(reply.length).toBeLessThanOrEqual(1500);
   });
 });

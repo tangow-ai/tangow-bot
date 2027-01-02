@@ -218,10 +218,11 @@ export function YourTurnFeed({
       id="your-turn"
       data-testid="your-turn"
       aria-labelledby="your-turn-title"
-      className={`rk-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto ${className}`}
+      className={`rk-voice-room rk-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto ${className}`}
     >
       <div aria-hidden="true" className="app-drag absolute inset-x-0 top-0 h-header" />
       <div className="mx-auto flex min-h-full w-full max-w-thread flex-col px-4 pt-16 pb-28 md:px-6 md:pt-12 md:pb-16">
+        <div aria-hidden="true" className="rk-voice-row shrink-0" />
         <h1
           id="your-turn-title"
           className="flex items-baseline gap-3 px-1 text-large-title text-foreground"

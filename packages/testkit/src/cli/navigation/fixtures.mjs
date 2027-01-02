@@ -128,6 +128,7 @@ export function fixtures(count) {
         configured: false,
         ready: false,
         transcribe: false,
+        live: false,
         provider: null,
         voiceId: "",
       },

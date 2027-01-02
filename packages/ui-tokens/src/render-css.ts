@@ -28,6 +28,8 @@ import {
   overlayBlur,
   scrollEdgeBlur,
   threadFade,
+  voiceClay,
+  voiceLight,
 } from "./materials.js";
 
 /** `cardForeground` -> `card-foreground` (no leading `--`). */
@@ -100,6 +102,13 @@ function renderMaterialLines(appearance: ResolvedAppearance): string[] {
       `  --material-${key}-fallback: var(${cssVariableName(materials[key].fallback)});`,
     ]),
     renderDeclaration("--ambient", ambient.desktop[appearance]),
+    ...Object.entries(voiceLight.tint).map(
+      ([shape, tint]) => `  --voice-light-${shape}: ${tint[appearance]};`,
+    ),
+    `  --voice-light-blend: ${voiceLight.blend[appearance]};`,
+    ...Object.entries(voiceClay).map(
+      ([shape, clay]) => `  --voice-clay-${shape}: ${clay[appearance]};`,
+    ),
   ];
 }
 
@@ -117,6 +126,11 @@ function renderMaterialGeometryLines(): string[] {
     `  --thread-fade-bottom-rest: ${threadFade.bottomRest}px;`,
     `  --thread-under-composer: ${threadFade.underComposer}px;`,
     `  --overlay-blur: ${overlayBlur}px;`,
+    `  --voice-light-reach: ${voiceLight.reach}px;`,
+    `  --voice-light-reach-narrow: ${voiceLight.reachNarrow}px;`,
+    `  --voice-light-frame: ${voiceLight.frame};`,
+    `  --voice-light-sweep: ${voiceLight.sweep};`,
+    `  --voice-light-still: ${voiceLight.still};`,
   ];
 }
 

@@ -28,7 +28,7 @@ import { rpc } from "../../lib/rpc";
 import { useModelOAuthSignIn } from "../../lib/use-model-oauth-signin";
 
 /** `initialProvider` opens on that provider instead of the space default's. */
-export function useModelSettings(initialProvider?: string) {
+export function useModelSettings(initialProvider?: string, onSignedIn?: () => void) {
   const { t } = useLingui();
   const [routing, setRouting] = useState<Awaited<ReturnType<typeof rpc.models.routing>>>({
     auto: false,
@@ -80,6 +80,7 @@ export function useModelSettings(initialProvider?: string) {
           ? t`Saved.`
           : t`Connected and using ${selectedLabelRef.current ?? "this model"}.`,
       );
+      onSignedIn?.();
     },
   });
 

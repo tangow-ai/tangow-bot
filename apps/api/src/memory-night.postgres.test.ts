@@ -155,6 +155,63 @@ async function fixture(label: string) {
   };
 }
 
+it("preserves spoken attribution and never takes the voice’s reply as proof", async () => {
+  const f = await fixture("voice");
+  await f.toggle(true);
+  const message = await createThreadMessage(prisma, {
+    threadId: f.threadId,
+    role: "user",
+    voice: true,
+    blocks: [{ kind: "text", text: "I live in Lisbon" }],
+  });
+  const reply = await prisma.$transaction((tx) =>
+    createBotMessageInTransaction(tx, {
+      threadId: f.threadId,
+      botId: f.botId,
+      voice: true,
+      blocks: [{ kind: "text", text: "You love trams" }],
+    }),
+  );
+  const results: unknown[] = [];
+  await f.night(async (r) => {
+    results.push(
+      await r.executeTool!(
+        "memory_grep",
+        { pattern: "Lisbon", in: "conversations", from: "person" },
+        "1",
+      ),
+      await r.executeTool!("memory_read", { id: message.id }, "2"),
+      await r.executeTool!(
+        "remember",
+        { about: "bot", content: "Lives in Lisbon", because: message.id },
+        "3",
+      ),
+      await r.executeTool!(
+        "remember",
+        { about: "bot", content: "Loves trams", because: reply.id },
+        "4",
+      ),
+    );
+  });
+  const { messages } = JSON.parse(f.runs[0]!.prompt);
+  expect(messages).toMatchObject([
+    { voice: true, author: "person", text: "I live in Lisbon" },
+    { author: "voice", text: "You love trams" },
+  ]);
+  expect(messages[1]).not.toHaveProperty("voice");
+  const source = {
+    voice: true,
+    author: "person (Studio)",
+    excerpt: "I live in Lisbon",
+  };
+  expect(results).toMatchObject([
+    { lines: [source] },
+    { sources: [source] },
+    { created: true },
+    { error: expect.any(String) },
+  ]);
+});
+
 it("does nothing by default, schedules at local 3am and starts without a real note", async () => {
   const f = await fixture("new");
   const second = await f.addBot("-b");

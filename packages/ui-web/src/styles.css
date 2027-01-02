@@ -119,7 +119,6 @@
   --spacing-tab-bar-padding: var(--size-tab-bar-padding);
   --spacing-tab-bar-inset: var(--size-tab-bar-inset);
   --spacing-mobile-stack: var(--size-mobile-stack);
-  --spacing-call-button: var(--size-call-button);
   --spacing-message: var(--size-message);
   --spacing-composer-attachment-thumb: var(--size-composer-attachment-thumb);
   --spacing-link-card: var(--size-link-card);
@@ -147,6 +146,8 @@
   --animate-swap: rk-swap var(--duration-pivot) var(--motion-ease);
   /* The background-task ring appearing in the header. */
   --animate-ring-in: rk-ring-in var(--duration-arrive) var(--motion-ease) backwards;
+  /* The voice's pill opening on its bars and its microphone. */
+  --animate-room-in: rk-room-in var(--duration-arrive) var(--motion-ease) backwards;
 
   --text-body: var(--type-body-size);
   --text-body--line-height: var(--type-body-leading);
@@ -315,17 +316,6 @@
   }
 }
 
-/* The call view's glow behind the working avatar. */
-@keyframes rk-halo {
-  0%,
-  100% {
-    transform: scale(0.94);
-  }
-  50% {
-    transform: scale(1.08);
-  }
-}
-
 /* Send arriving with the first character: rotate -90deg -> 0 with a fade and scale. */
 @keyframes rk-pivot {
   from {
@@ -359,6 +349,21 @@
   from {
     opacity: 0;
     transform: scale(0.9);
+  }
+}
+
+/* The voice's pill opening: once there is room clear of the name, what it holds fades in.
+   The margin takes back the pill's gap. The columns keep the form of `grid-cols-1`, or they
+   would jump instead of growing. */
+@keyframes rk-room-in {
+  from {
+    grid-template-columns: repeat(1, minmax(0, 0fr));
+    min-width: 0;
+    margin-inline-start: calc(var(--spacing) * -3);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0;
   }
 }
 
@@ -481,10 +486,6 @@
     animation: rk-dot 1.2s var(--motion-ease) infinite;
   }
 
-  .rk-halo {
-    animation: rk-halo 3.2s var(--motion-ease) infinite;
-  }
-
   /* The Stop button's edge: a 2px ring masked out of a conic gradient in the
      bot's colour (or a dim `foreground` when none is known), see StopContour. */
   .rk-stop-contour {
@@ -555,13 +556,13 @@
   .animate-pivot,
   .animate-swap,
   .animate-ring-in,
+  .animate-room-in,
   .rk-task-ring {
     animation: none;
   }
 
   .rk-bar,
   .rk-dot,
-  .rk-halo,
   .rk-shimmer,
   .rk-word-in {
     animation: none;

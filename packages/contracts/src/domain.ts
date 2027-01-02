@@ -1348,20 +1348,36 @@ export const ModelCatalogEntrySchema = z.object({
 });
 export type ModelCatalogEntry = z.infer<typeof ModelCatalogEntrySchema>;
 
-export const VoiceCatalogEntrySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string(),
-  transcribe: z.boolean(),
-});
-export type VoiceCatalogEntry = z.infer<typeof VoiceCatalogEntrySchema>;
-
 export const VoiceInfoSchema = z.object({
   id: z.string(),
   label: z.string(),
   description: z.string().optional(),
 });
 export type VoiceInfo = z.infer<typeof VoiceInfoSchema>;
+
+export const VoiceCatalogEntrySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  transcribe: z.boolean(),
+  /** False when the provider cannot read text aloud. Missing means that it can. */
+  synthesize: z.boolean().optional(),
+  /** Present when the provider can run voice mode. */
+  live: z
+    .object({
+      /** What the person chooses, which can differ from the brand of the voice key. */
+      name: z.string(),
+      /** Who receives what is said, when `name` is its product and not the company. */
+      company: z.string().optional(),
+      recommended: z.boolean().optional(),
+      /** The model provider whose sign-in opens it. Missing means the person's voice key. */
+      subscription: z.string().optional(),
+      /** The first is the default. */
+      voices: z.tuple([VoiceInfoSchema], VoiceInfoSchema),
+    })
+    .optional(),
+});
+export type VoiceCatalogEntry = z.infer<typeof VoiceCatalogEntrySchema>;
 
 export const VoiceCredentialSchema = z.object({
   id: Id,
@@ -1373,10 +1389,56 @@ export const VoiceCredentialSchema = z.object({
 });
 export type VoiceCredential = z.infer<typeof VoiceCredentialSchema>;
 
+export const LiveVoiceCauseSchema = z.enum(["refused", "quota", "unavailable"]);
+export type LiveVoiceCause = z.infer<typeof LiveVoiceCauseSchema>;
+
+export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("ready"),
+    sdpAnswer: z.string().min(1),
+    /** Present when the app must carry the provider's messages, with `voice.relay`. */
+    relayId: z.string().optional(),
+  }),
+  z.object({ type: z.literal("relay"), message: z.string() }),
+  z.object({ type: z.literal("heartbeat") }),
+  /** The provider understood words of the person. */
+  z.object({ type: z.literal("heard") }),
+  /** The bot starts or stops working on what the voice passed on. */
+  z.object({ type: z.literal("working"), working: z.boolean() }),
+  /**
+   * All that the voice has said so far in its turn, never stored. Keep it until the thread shows
+   * the saved message or the next `saying` comes: a notice that only the voice gives is never
+   * saved. An empty text withdraws it. `repeats` means that the thread holds the same thing in the
+   * bot's own words, or will.
+   */
+  z.object({ type: z.literal("saying"), text: z.string(), repeats: z.boolean().optional() }),
+  /** The voice tells what comes of this run, which the person asked aloud. */
+  z.object({ type: z.literal("reports"), runId: Id }),
+  z.object({
+    type: z.literal("ended"),
+    reason: z.enum(["idle", "limit", "replaced", "failure"]),
+    /** Why the voice could not open. Absent once it opened, or when something else ended it. */
+    cause: LiveVoiceCauseSchema.optional(),
+  }),
+]);
+export type LiveVoiceStreamEvent = z.infer<typeof LiveVoiceStreamEventSchema>;
+
 export const VoiceStatusSchema = z.object({
   configured: z.boolean(),
   ready: z.boolean(),
   transcribe: z.boolean(),
+  live: z.boolean(),
+  /** The catalog entry that voice mode opens. */
+  liveProvider: z.string().optional(),
+  /** The voice that `liveProvider` opens with. */
+  liveVoiceId: z.string().optional(),
+  /**
+   * The person's connected voice mode services, by catalog id. `reconnect` means the sign-in no
+   * longer works. An absent entry is not connected.
+   */
+  liveConnections: z.record(z.string(), z.enum(["connected", "reconnect"])).optional(),
+  /** The app must offer a data channel, and carry the provider's messages with `voice.relay`. */
+  relay: z.boolean().optional(),
   provider: z.string().nullable(),
   voiceId: z.string(),
 });

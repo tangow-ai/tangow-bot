@@ -23,6 +23,7 @@ import {
   renewComputerExecutionLease,
   replaceComputer,
   screenLeaseIdForRun,
+  waitOutComputerTransition,
 } from "./computer-lifecycle.js";
 import { checkpointComputerWorkspace } from "./computer-workspace.js";
 import { FakeSandboxProvider } from "./fake-sandbox.js";
@@ -1261,6 +1262,17 @@ describe("computer provisioning", () => {
     },
   );
 });
+
+it.each(["booting", "suspending"])(
+  "stops waiting out a %s claim once it is abandoned, however late the wait began",
+  async (state) => {
+    const updatedAt = new Date(Date.now() - 5 * 60_000 + 300);
+    const findUniqueOrThrow = vi.fn(async () => ({ state, maintenanceId: null, updatedAt }));
+    const prisma = { computer: { findUniqueOrThrow } } as unknown as PrismaClient;
+    await waitOutComputerTransition(prisma, "computer", AbortSignal.timeout(3_000));
+    expect(Date.now() - updatedAt.getTime()).toBeGreaterThanOrEqual(5 * 60_000);
+  },
+);
 
 describe("releaseBotScreen", () => {
   const ref: ComputerRef = {

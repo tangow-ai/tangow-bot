@@ -1,6 +1,8 @@
 import type {
   AdapterContext,
   AdapterDescriptor,
+  LiveVoiceRequest,
+  LiveVoiceSession,
   SpeechClip,
   VoiceCapabilities,
   VoiceInfo,
@@ -9,6 +11,7 @@ import type {
   VoiceTranscribeRequest,
   VoiceVerifyResult,
 } from "@tangow/adapter-kit";
+import { openLiveSession } from "./openai-live.js";
 import {
   readVoiceAudio,
   readVoiceJson,
@@ -38,6 +41,10 @@ const OPENAI_VOICES: VoiceInfo[] = [
 ];
 
 export class OpenAIVoiceProvider implements VoiceProvider {
+  openLiveSession(request: LiveVoiceRequest, context: AdapterContext): Promise<LiveVoiceSession> {
+    return openLiveSession(request, context.signal);
+  }
+
   describe(): AdapterDescriptor<VoiceCapabilities> {
     return {
       id: "openai",

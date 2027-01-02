@@ -2448,6 +2448,7 @@ describe("claimSteering", () => {
             messageId: "message-1",
             message: {
               payload: {
+                voice: true,
                 blocks: [
                   { kind: "text", text: "First" },
                   {
@@ -2487,7 +2488,7 @@ describe("claimSteering", () => {
       {
         id: "steer-1",
         messageId: "message-1",
-        text: "First\n[image: chart.png]",
+        text: expect.stringMatching(/microphone.*confirm.*\n\nFirst\n\[image: chart.png\]$/i),
         blocks: [
           { kind: "text", text: "First" },
           {

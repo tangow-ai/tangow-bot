@@ -80,7 +80,7 @@ The one exception is a sent outbound draft: its confirmation is a 28 px
 settled card, because the message left the product and that is the one result
 the person must not miss.
 `destructive` marks a failure, and the controls that end or delete something
-(End call, a delete in a menu), and nothing else. "Needs you" carries the
+(Leave or a delete in a menu), and nothing else. "Needs you" carries the
 decision card's ink dot, never an amber pill.
 
 ## Typography
@@ -213,7 +213,7 @@ not count as an elevation.
 | `caret` | 1 s step-end | the typing caret |
 | `pivot` | 320 ms, rotate -90° → 0 with scale and fade | the send arrow arriving with the first character |
 | `morph` | 260 ms, rotate 45° | the mobile + turning into × while its sheet is open |
-| `flow` | 2.6 s per lap | the Stop contour while a reply streams (static under reduced motion) |
+| `flow` | 2.6 s per lap | the Stop contour while a reply streams, the arc of a background task (static under reduced motion) |
 | `fill` | 80 ms | a chosen answer taking the user's bubble colour before it leaves (`duration-(--duration-fill)`) |
 | `spring` | response 320 ms, bounce 0.1 | the one spring of a question card's movement, as the CSS easing `springEasing` (a sampled `linear()`) or `springAt(ms)` for a scroll that follows it |
 | `flight` | 520 ms | how long that spring runs: the answer flying into its bubble while the card folds, a stack's height, the list scrolling a card's foot into view |
@@ -223,12 +223,14 @@ not count as an elevation.
 | `slide` | 420 ms, `steps(6)` | a bot's cut-out sliding across the onboarding plate (instant under reduced motion) |
 | `dots` | 1.2 s per cycle | the three dots of the first bot's "is stretching" screen (still under reduced motion) |
 | `blink`, `blinkEvery` | 130 ms, every 5.2 s | Dan's blink on the onboarding plate, while the bot choice rests on him (none under reduced motion) |
+| `sweep` | 3 s | from one light going down the window's edges to the next, while a voice opens (a still frame under reduced motion) |
+| `gather` | 460 ms | that light going back up into the voice's pill once the voice is on (gone at once under reduced motion) |
 
 ## Sizes
 
 Avatars: `receipt 14`, `stackXs 16`, `interstitial 17`, `chip 18`, `stack 20`,
-`message 32`, `row 28`, `call 120`. Controls: `hoverIcon 28`, `quickReply 32`,
-`composerIcon 34`, `capsule 36`, `mobileStack 44`, `callButton 52`. Mobile composer:
+`message 32`, `row 28`. Controls: `hoverIcon 28`, `quickReply 32`,
+`composerIcon 34`, `capsule 36`, `mobileStack 44`. Mobile composer:
 `composerAttach 48` (the detached + bubble), `composerTarget 44` (a button's
 touch target in the capsule), `composerAction 36` (the send / stop disc).
 Composer attachments (both devices): `composerAttachmentThumb 64` (the image
@@ -258,7 +260,7 @@ preview's height), `libraryShelfIcon 26` (the clay object before a shelf's name)
 The sizes a primitive needs as a class are mapped into Tailwind's spacing
 namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,
 `--spacing-quick-reply`, `--spacing-composer-icon`, `--spacing-capsule`,
-`--spacing-mobile-stack`, `--spacing-call-button`, `--spacing-message`,
+`--spacing-mobile-stack`, `--spacing-message`,
 `--spacing-composer-attachment-thumb`, `--spacing-composer-attachment-tile`,
 `--spacing-composer-remove`, `--spacing-link-card`, `--spacing-link-thumb`,
 `--spacing-link-icon-inset`, `--spacing-link-photo-max`, `--spacing-section-icon`,

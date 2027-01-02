@@ -63,11 +63,32 @@ export interface TangowDesktop {
     /** The page's height in CSS px; the window keeps its top and stays on its display. */
     resize: (height: number) => Promise<void>;
   };
+  /** Opens the microphone page of macOS System Settings. Only the macOS app has it. */
+  openMicrophoneSettings?: () => Promise<void>;
+  /**
+   * The voice's pill over the other apps (macOS). The app's page opens its window and draws in it;
+   * the desktop shows it while another app is in front. Only the app's own window may call it.
+   */
+  voicePill?: {
+    /** The name to open `about:blank` under, good for one window. */
+    name: () => Promise<string>;
+    /** The window's size in CSS px, within the desktop's own limits. */
+    resize: (width: number, height: number) => Promise<void>;
+    /** Brings Tangow to the front. Refused unless the pill shows. */
+    openApp: () => Promise<void>;
+    /** Whether the window shows, on each change; hidden until told. Returns an unsubscribe function. */
+    onShown: (listener: (shown: boolean) => void) => () => void;
+  };
   window: {
     close: () => Promise<void>;
     minimize: () => Promise<void>;
     toggleMaximize: () => Promise<void>;
     state: () => Promise<{ minimized: boolean; maximized: boolean; fullScreen: boolean }>;
+    /**
+     * The window is hidden or minimized without the voice's pill on the screen, or the computer
+     * was locked or put to sleep; there is no event for the return. Returns an unsubscribe function. Optional for older desktops.
+     */
+    onHidden?: (listener: () => void) => () => void;
   };
   update: TangowDesktopUpdate;
   /**

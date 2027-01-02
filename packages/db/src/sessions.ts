@@ -430,6 +430,8 @@ export function blocksOf(entry: { payload: Prisma.JsonValue } | null | undefined
 /** One message a run sent: the text blocks it appended together, so their seqs follow each other. */
 export type RunMessage = {
   id: EntryId;
+  /** The last block's. */
+  seq: number;
   blocks: MessageBlock[];
   midTurn: boolean;
   toPerson: boolean;
@@ -450,7 +452,7 @@ export async function runMessages(
     orderBy: { seq: "asc" },
     select: { id: true, seq: true, payload: true },
   });
-  const messages: Array<RunMessage & { seq: number }> = [];
+  const messages: RunMessage[] = [];
   for (const entry of said) {
     const { midTurn = false, toPerson = false } = entry.payload as {
       midTurn?: boolean;
@@ -476,7 +478,7 @@ export async function runMessages(
       });
     }
   }
-  return messages.map(({ seq, ...message }) => message);
+  return messages;
 }
 
 /** The seq of the thread's newest feed event, which a realtime notify names. */

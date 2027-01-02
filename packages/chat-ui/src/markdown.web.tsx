@@ -179,6 +179,32 @@ function rehypeEntityMentions(catalog: EntityMentionCatalog) {
   return () => (tree: HastNode) => visit(tree);
 }
 
+const BLOCK = /^(p|h\d|[ou]l|li|blockquote|pre|table|t(head|body|r|h|d))$/;
+
+/** Ends the last block of an answer being written with its cursor. */
+function rehypeCursor() {
+  return (tree: HastNode) => {
+    let block = tree as HastElement;
+    for (;;) {
+      const last = block.children.findLast(({ type, value }) => type !== "text" || value?.trim());
+      const { tagName = "" } = (last ?? {}) as Partial<HastElement>;
+      if (BLOCK.test(tagName) || block.tagName === "pre") {
+        block = last as HastElement;
+        continue;
+      }
+      if (last?.type === "text") last.value = last.value?.trimEnd();
+      const properties = { className: "rk-chat-markdown-cursor", ariaHidden: "true" };
+      block.children.push({
+        type: "element",
+        tagName: "span",
+        properties,
+        children: [],
+      } as HastNode);
+      return;
+    }
+  };
+}
+
 const components: Components = {
   a: MarkdownLink,
   span: MarkdownEntityMention,
@@ -219,12 +245,15 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   const source = repairMarkdownTables(streaming ? closeUnterminatedFence(children) : children);
   const entities = useEntityMentions();
   const rehypePlugins = useMemo(
-    () => (entities?.mentions.length ? [rehypeEntityMentions(entities)] : []),
-    [entities],
+    () => [
+      ...(entities?.mentions.length ? [rehypeEntityMentions(entities)] : []),
+      ...(streaming ? [rehypeCursor] : []),
+    ],
+    [entities, streaming],
   );
 
   return (
-    <div className={streaming ? "rk-chat-markdown rk-chat-markdown-streaming" : "rk-chat-markdown"}>
+    <div className="rk-chat-markdown">
       <LinkMentions value={mentions}>
         <ReactMarkdown
           components={allowImages ? components : componentsNoImages}
@@ -238,7 +267,6 @@ export const ChatMarkdown = memo(function ChatMarkdown({
           {source}
         </ReactMarkdown>
       </LinkMentions>
-      {streaming ? <span aria-hidden="true" className="rk-chat-markdown-cursor" /> : null}
     </div>
   );
 });

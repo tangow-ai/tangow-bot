@@ -1,4 +1,10 @@
-import type { EntryId, RunSearchPage, SessionEntry, SessionId } from "@tangow/contracts";
+import type {
+  EntryId,
+  LiveVoiceCause,
+  RunSearchPage,
+  SessionEntry,
+  SessionId,
+} from "@tangow/contracts";
 import type { NewSession, RunSearchInput, SessionEntryDraft } from "./session-log.js";
 import type {
   AdapterContext,
@@ -382,11 +388,66 @@ export interface ExecutionRunner {
   dispatch(runId: string, target: "cloud" | "self-hosted" | "desktop"): Promise<void>;
 }
 
+export interface LiveVoiceRequest {
+  credential: { kind: "api-key" | "subscription"; token: string };
+  sdpOffer: string;
+  instructions: string;
+  voiceId: string;
+}
+
+export type LiveVoiceEvent =
+  | { type: "speech" }
+  | { type: "request"; id: string; turnId: string; text: string }
+  | { type: "turn"; role: "person"; turnId: string; text: string }
+  | { type: "turn"; role: "voice"; text: string }
+  /** All that the voice has said so far in its turn. Empty when no turn will hold these words. */
+  | { type: "saying"; text: string }
+  | { type: "ended"; reason: "finished" | "unavailable" };
+
+/** A session that could not open. It never quotes the provider, whose words may be private. */
+export class LiveVoiceError extends Error {
+  /** Without a status, the provider gave no HTTP answer. An adapter names a kind its status hides. */
+  constructor(
+    readonly status?: number,
+    readonly kind: LiveVoiceCause = kindOf(status),
+  ) {
+    super("Live voice could not open.");
+    this.name = "LiveVoiceError";
+  }
+}
+
+function kindOf(status?: number): LiveVoiceCause {
+  if (status === 401 || status === 403) return "refused";
+  return status === 429 ? "quota" : "unavailable";
+}
+
+/**
+ * The context signal covers opening and the whole session. Abort and close finish pending
+ * reads without emitting ended. After any end, answers are ignored. A request may be
+ * answered more than once, and a later answer must not reject. Each request carries only
+ * the person's newly transcribed words, and names the turn they come from.
+ * Between two requests there is at least one speech, or the second is refused.
+ * An adapter holds back a voice's turn while a request can still follow for the person's
+ * turns before it. It gives the words of that turn as they are spoken, without this wait.
+ */
+export interface LiveVoiceSession {
+  sdpAnswer: string;
+  events: AsyncIterable<LiveVoiceEvent>;
+  /**
+   * Present when only the app is connected to the provider: the app then carries every message.
+   * A person can modify their app, so what it hands over is untrusted.
+   */
+  relay?: { toApp: AsyncIterable<string>; receive(message: string): void };
+  answer(requestId: string, text: string): Promise<void>;
+  close(): Promise<void>;
+}
+
 export interface VoiceProvider {
+  openLiveSession?(request: LiveVoiceRequest, context: AdapterContext): Promise<LiveVoiceSession>;
   describe(): AdapterDescriptor<VoiceCapabilities>;
   verify(apiKey: string, context: AdapterContext): Promise<VoiceVerifyResult>;
-  listVoices(apiKey: string, context: AdapterContext): Promise<VoiceInfo[]>;
-  synthesize(request: VoiceSynthesizeRequest, context: AdapterContext): Promise<SpeechClip>;
+  listVoices?(apiKey: string, context: AdapterContext): Promise<VoiceInfo[]>;
+  synthesize?(request: VoiceSynthesizeRequest, context: AdapterContext): Promise<SpeechClip>;
   transcribe?(request: VoiceTranscribeRequest, context: AdapterContext): Promise<{ text: string }>;
 }
 

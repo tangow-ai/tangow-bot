@@ -8,14 +8,10 @@ import { Button, cn, FramedBlock, OptionField, OptionTile, StackLine } from "@ta
 import { Pencil } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { canSpring } from "../../lib/spring-motion";
 import { AskSettled } from "./AskSettled";
 import type { Departure, Steady } from "./flight";
 import { advance, departure, fly, reveal, steady } from "./flight";
-
-/** Also where `linear()` easing is unknown (Safari before 17.2): `animate()` would throw on the spring. */
-const reducedMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-  !CSS.supports("animation-timing-function", "linear(0, 1)");
 
 export function QuestionCard({
   block,
@@ -62,13 +58,13 @@ export function QuestionCard({
     }
     if (change.kind === "advance") {
       refocus.current = Boolean(card.current?.contains(document.activeElement));
-      return advance(card.current, apply, reducedMotion());
+      return advance(card.current, apply, !canSpring());
     }
     const { from } = change;
     release();
-    if (card.current && !reducedMotion()) held.current = steady(card.current);
+    if (card.current && canSpring()) held.current = steady(card.current);
     const leave = () => {
-      leaving.current = card.current && !reducedMotion() ? departure(card.current, from) : null;
+      leaving.current = card.current && canSpring() ? departure(card.current, from) : null;
       if (apply()) return;
       leaving.current = null;
       release();
@@ -127,7 +123,7 @@ export function QuestionCard({
   useLayoutEffect(() => {
     const block = card.current?.querySelector<HTMLElement>('[data-slot="framed-block"]');
     if (!shownStep || !block) return;
-    if (grown.current) reveal(block, reducedMotion());
+    if (grown.current) reveal(block, !canSpring());
     grown.current = true;
   }, [shownStep, primary]);
 

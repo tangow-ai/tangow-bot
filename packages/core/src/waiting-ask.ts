@@ -8,7 +8,7 @@ type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 type WaitingView = Pick<ThreadView, "rows" | "waiting">;
 
 /** The card the thread waits on: an effect's card, or a message's unanswered ask. */
-export function waitingAskBlock(view: WaitingView): AskBlock | undefined {
+function waitingAskBlock(view: WaitingView): AskBlock | undefined {
   const waiting = view.waiting;
   if (!waiting) return undefined;
   const item = view.rows.find((row) => row.item.id === waiting.itemId)?.item;

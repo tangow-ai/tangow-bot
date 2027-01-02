@@ -17,6 +17,7 @@ import {
   skillSourcesOf,
   textWithoutPreviewedLinkLine,
 } from "@tangow/core";
+import { voiceGlyph } from "@tangow/ui-tokens";
 import type { MessageRowMeta, StackedAvatarItem } from "@tangow/ui-web";
 import {
   BotAvatar,
@@ -115,6 +116,26 @@ export function skillLine(
     icon: <BookOpen aria-hidden className={cn("size-3.5 shrink-0", live && "bui-skill-icon")} />,
     className: live ? "bui-skill-line" : undefined,
     ...(onOpenSkill && skill.change !== "deleted" ? { onClick: () => onOpenSkill(skill) } : {}),
+  };
+}
+
+function voiceLine(name: string): MessageRowMeta {
+  return {
+    label: (
+      <svg
+        role="img"
+        aria-label={name}
+        width={voiceGlyph.size}
+        height={voiceGlyph.size}
+        viewBox={voiceGlyph.viewBox}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={voiceGlyph.strokeWidth}
+        strokeLinecap="round"
+      >
+        <path d={voiceGlyph.path} />
+      </svg>
+    ),
   };
 }
 
@@ -314,6 +335,7 @@ export const MessageView = memo(function MessageView({
       />
     ) : null;
   const taskWords = { running: t`Running`, unnamed: t`Message` };
+  const voiceReply = message.role === "bot" && message.voice === true;
   const skillLines = [
     ...skills.map((skill) => skillLine(skill, skillLinesLive, onOpenSkill)),
     ...(backgroundTasks ?? []).map((task) =>
@@ -353,7 +375,11 @@ export const MessageView = memo(function MessageView({
             >
               {part.blocks.map((entry, j) => (
                 <div key={j}>
-                  <ChatMarkdown streaming={entry.streaming} mentions={mentions}>
+                  <ChatMarkdown
+                    allowImages={!voiceReply}
+                    streaming={entry.streaming}
+                    mentions={mentions}
+                  >
                     {entry.text}
                   </ChatMarkdown>
                 </div>
@@ -361,6 +387,7 @@ export const MessageView = memo(function MessageView({
             </MessageBubble>
           ),
         )}
+        {voiceReply ? <MessageMeta lines={voiceLine(t`Voice`)} className="-mt-0.5 px-4" /> : null}
         {previewView()}
         {lastBubble < 0 && skillLines.length > 0 ? (
           <MessageMeta lines={skillLines} className="px-4" />

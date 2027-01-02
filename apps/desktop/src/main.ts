@@ -14,6 +14,7 @@ import {
   ipcMain,
   Menu,
   net,
+  powerMonitor,
   screen,
   session,
   shell,
@@ -23,6 +24,7 @@ import { accessStorageAvailable, persistAccess, readAccess } from "./access-stor
 import type { ElectronAutoUpdater } from "./auto-update.js";
 import { DesktopUpdateController, LAUNCH_CHECK_DELAY_MS } from "./auto-update.js";
 import { openBrowserAuth } from "./browser-auth.js";
+import { microphoneSettingsUrl } from "./microphone-settings.js";
 import { oauthCallbackFrom } from "./oauth-callback.js";
 import { createPageFetch, createPageHeadReader } from "./page-head.js";
 import { QUICK_BAR_WINDOW_OPTIONS, QuickBar } from "./quick-bar.js";
@@ -50,6 +52,14 @@ import {
 } from "./setup-config.js";
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
 import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
+import {
+  closePillWithPage,
+  VoicePill,
+  voicePillWindowOptions,
+  windowHidden,
+} from "./voice-pill.js";
+import { WarmWindow } from "./warm-window.js";
+import { tellPageWhenMachineLeaves } from "./window-hidden.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
 import {
   browserWindowOptions,
@@ -82,12 +92,14 @@ let openAppPromise: Promise<boolean> | null = null;
 /** Prior app window kept until setup is persisted (or the switch is abandoned). */
 let pendingPreviousWindow: BrowserWindow | null = null;
 let quitting = false;
-let warmWindowTimer: NodeJS.Timeout | undefined;
 // Number of short-lived hidden probe windows currently alive. On Windows/Linux,
 // destroying the last window fires "window-all-closed" -> app.quit(); a probe
 // that runs before the first real window exists must not count as "all closed".
 let liveProbeWindows = 0;
-const WARM_WINDOW_TTL_MS = warmWindowTtlMs(process.env.TANGOW_WARM_WINDOW_TTL_MS);
+const warmWindow = new WarmWindow(
+  warmWindowTtlMs(process.env.TANGOW_WARM_WINDOW_TTL_MS),
+  () => voicePill.window !== null,
+);
 
 const updaterEnvironment = {
   packaged: app.isPackaged,
@@ -252,6 +264,9 @@ async function defaultSessionHasOriginData(origin: string): Promise<boolean> {
 function guardAppNavigation(win: BrowserWindow, url: string) {
   const appOrigin = safeOrigin(url);
   win.webContents.setWindowOpenHandler(({ url: childUrl, frameName }) => {
+    if (voicePill.admits(childUrl, frameName)) {
+      return { action: "allow", createWindow: createVoicePillWindow };
+    }
     if (shouldOpenInAppPopup(appOrigin, childUrl, frameName)) {
       return {
         action: "allow",
@@ -311,13 +326,7 @@ function createQuickBarWindow(url: string, partition: string | null) {
   });
   appWindowTargets.set(win, url);
   guardAppNavigation(win, url);
-  win.setAlwaysOnTop(true, "floating");
-  // Over full-screen apps too. A panel is already an accessory window, so the dock icon need not
-  // blink while the process type changes.
-  win.setVisibleOnAllWorkspaces(true, {
-    visibleOnFullScreen: true,
-    skipTransformProcessType: true,
-  });
+  floatOverApps(win);
   win.on("blur", () => win.hide());
   win.on("moved", () => quickBar.moved());
   win.on("close", (event) => {
@@ -327,6 +336,52 @@ function createQuickBarWindow(url: string, partition: string | null) {
   });
   void win.loadURL(new URL("/app/quick", url).toString()).catch(() => undefined);
   return win;
+}
+
+function floatOverApps(win: BrowserWindow) {
+  win.setAlwaysOnTop(true, "floating");
+  // Over full-screen apps too. A panel is already an accessory window, so the dock icon need not
+  // blink while the process type changes.
+  win.setVisibleOnAllWorkspaces(true, {
+    visibleOnFullScreen: true,
+    skipTransformProcessType: true,
+  });
+}
+
+function livePage() {
+  if (mainWindow === null || mainWindow.isDestroyed()) return null;
+  return mainWindow.webContents.isDestroyed() ? null : mainWindow.webContents;
+}
+
+const voicePill = new VoicePill<BrowserWindow>({
+  behindAnotherApp: () => process.platform === "darwin" && !app.isActive(),
+  windowHidden: () => windowHidden(mainWindow),
+  displays: () => screen.getAllDisplays(),
+  appDisplay: () =>
+    mainWindow !== null && !mainWindow.isDestroyed()
+      ? screen.getDisplayMatching(mainWindow.getBounds())
+      : screen.getPrimaryDisplay(),
+  displayOf: (bounds) => screen.getDisplayMatching(bounds),
+  tellPage: (shown) => livePage()?.send("desktop.voicePill.shown", shown),
+  voiceOn: (on) => {
+    // Chromium slows a hidden page down, and the voice with it. Only then, for the battery.
+    livePage()?.setBackgroundThrottling(!on);
+    if (!on) warmWindow.released();
+  },
+  pauseVoice: () => livePage()?.send("desktop.window.hidden"),
+});
+
+/** The window the app's page opens for its voice's pill. It stays on the blank page it opens on. */
+function createVoicePillWindow(opened: Electron.BrowserWindowConstructorOptions) {
+  const win = new BrowserWindow(voicePillWindowOptions(opened));
+  const contents = win.webContents;
+  contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  contents.on("will-navigate", (event) => event.preventDefault());
+  contents.on("content-bounds-updated", (event) => event.preventDefault());
+  floatOverApps(win);
+  win.on("moved", () => voicePill.moved());
+  voicePill.adopt(win);
+  return contents;
 }
 
 /** An app is open on a server, and neither setup nor another opening is under way. */
@@ -387,14 +442,20 @@ function createWindow(url: string, partition: string | null) {
     ) {
       event.preventDefault();
       win.hide();
-      clearTimeout(warmWindowTimer);
-      warmWindowTimer = setTimeout(() => {
+      // macOS emits no `hide` for a window that was not on the screen, as on another Space.
+      voicePill.update();
+      warmWindow.closed(() => {
         if (mainWindow === win && !win.isDestroyed() && !win.isVisible()) win.destroy();
-      }, WARM_WINDOW_TTL_MS);
+      });
     }
   });
+  win.on("hide", () => voicePill.update());
+  win.on("minimize", () => voicePill.update());
+  win.on("show", () => voicePill.update());
+  win.on("restore", () => voicePill.update());
+  closePillWithPage(win, () => voicePill.close());
   win.once("closed", () => {
-    clearTimeout(warmWindowTimer);
+    warmWindow.reopened();
     if (mainWindow === win) mainWindow = null;
   });
   markOnce("rk:main:window-created");
@@ -715,7 +776,11 @@ function showSetupWindow(error: string | null = null) {
   } else {
     win = createSetupWindow();
   }
+  // The pill would otherwise float in the place of the hidden app, and its voice go on.
+  voicePill.close();
   if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.hide();
+  // Pauses the voice even when macOS emits no `hide`: the window may not have been on the screen.
+  voicePill.update();
   win.show();
   win.focus();
   return win;
@@ -725,7 +790,7 @@ function restoreAppWindowAfterSetup() {
   if (quitting) return;
   if (setupWindow !== null && !setupWindow.isDestroyed()) return;
   if (mainWindow === null || mainWindow.isDestroyed() || currentTargetUrl === null) return;
-  clearTimeout(warmWindowTimer);
+  warmWindow.reopened();
   mainWindow.show();
   mainWindow.focus();
 }
@@ -910,7 +975,7 @@ function abandonPendingAppSwitch(
     // If setup was already closed (e.g. during a slow write), make the restored
     // session visible — otherwise macOS can be left with no shown window.
     if (setupWindow === null || setupWindow.isDestroyed()) {
-      clearTimeout(warmWindowTimer);
+      warmWindow.reopened();
       previous.show();
       previous.focus();
     }
@@ -1001,7 +1066,7 @@ function bringToFront(): boolean {
     return false;
   }
   if (mainWindow !== null && !mainWindow.isDestroyed()) {
-    clearTimeout(warmWindowTimer);
+    warmWindow.reopened();
     mainWindow.show();
     mainWindow.focus();
     return true;
@@ -1063,6 +1128,9 @@ app.whenReady().then(async () => {
   const icon = developmentIcon();
   if (process.platform === "darwin" && icon) app.dock?.setIcon(icon);
   installApplicationMenu();
+  tellPageWhenMachineLeaves(powerMonitor, () =>
+    mainWindow !== null && !mainWindow.isDestroyed() ? mainWindow : null,
+  );
   const browserAuthAttempts = new Map<string, AbortController>();
   const cancelBrowserAuth = () => {
     for (const attempt of browserAuthAttempts.values()) attempt.abort();
@@ -1195,6 +1263,32 @@ app.whenReady().then(async () => {
     }
     quickBar.resize(height);
   });
+  ipcMain.handle("desktop.microphoneSettings.open", async (event) => {
+    await shell.openExternal(microphoneSettingsUrl(event, mainWindow?.webContents ?? null));
+  });
+  // macOS only: elsewhere no page is given the name that opens the pill's window.
+  if (process.platform === "darwin") {
+    app.on("did-resign-active", () => voicePill.update());
+    app.on("did-become-active", () => voicePill.update());
+    const refusePill = () => {
+      throw new Error("Invalid voice pill request.");
+    };
+    const fromApp = (event: Electron.IpcMainInvokeEvent) =>
+      fromMainWindow(event) && event.senderFrame === event.sender.mainFrame;
+    ipcMain.handle("desktop.voicePill.name", (event) =>
+      fromApp(event) ? voicePill.nextName() : refusePill(),
+    );
+    ipcMain.handle("desktop.voicePill.resize", (event, width: unknown, height: unknown) => {
+      if (!fromApp(event) || typeof width !== "number" || typeof height !== "number")
+        return refusePill();
+      if (!voicePill.resize(width, height)) refusePill();
+    });
+    ipcMain.handle("desktop.voicePill.openApp", (event) => {
+      if (!fromApp(event) || !voicePill.window?.isVisible()) refusePill();
+      app.focus({ steal: true });
+      bringToFront();
+    });
+  }
   ipcMain.handle("desktop.platform", () => process.platform);
   ipcMain.handle("desktop.window.close", (event) => {
     windowFrom(event)?.close();
@@ -1403,5 +1497,6 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   quitting = true;
-  clearTimeout(warmWindowTimer);
+  voicePill.close();
+  warmWindow.reopened();
 });

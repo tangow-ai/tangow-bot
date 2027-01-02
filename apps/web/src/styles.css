@@ -17,8 +17,31 @@ body,
 /* The macOS quick bar's window is transparent: only its panel draws. */
 html[data-surface="quick-bar"],
 html[data-surface="quick-bar"] body,
-html[data-surface="quick-bar"] #root {
+html[data-surface="quick-bar"] #root,
+html[data-surface="voice-pill"],
+html[data-surface="voice-pill"] body {
   background: transparent;
+}
+
+/* The voice's pill over the other apps. Its glass has nothing there to blur, so it takes the fill
+   it has above a dialog. It keeps the widest pill's room, centred, whatever the window's width. */
+html[data-surface="voice-pill"] body {
+  --material-control-fill: var(--material-list-fill);
+  --material-menu-edge: var(--material-control-edge);
+  --voice-pill: var(--space-voice-pill-wide);
+  position: fixed;
+  inset-inline-start: 50%;
+  width: calc(var(--space-voice-pill-wide) + 2rem);
+  margin-inline-start: calc(var(--space-voice-pill-wide) / -2 - 1rem);
+  overflow: hidden;
+}
+/* The pill is dragged by its name and its bars: the head, the controls and a card's text take the
+   presses. */
+html[data-surface="voice-pill"] :is(.rk-voice-pill, [data-voice-line] > button > span) {
+  -webkit-app-region: drag;
+}
+html[data-surface="voice-pill"] .rk-voice-pill :is(button, [data-voice-text]) {
+  -webkit-app-region: no-drag;
 }
 
 .rk-scroll::-webkit-scrollbar {
@@ -109,4 +132,127 @@ html[data-surface="quick-bar"] #root {
       transparent calc(100% - var(--list-under-bar))
     );
   }
+}
+
+/* The voice's pill away from its bot takes the row under the header. From 66rem of column, the
+   title keeps about 250 px beside a full pill, and the pill sits in the header's row. */
+[data-voice-detached] {
+  --voice-drop: var(--space-header);
+  --voice-pill: var(--space-voice-pill);
+}
+.rk-voice-place {
+  margin-top: var(--voice-drop);
+}
+/* Away from a silent bot the pill grows into a card, by what `VoiceCardText` measures, and what it
+   covers goes: a thread's fade, and the row kept under a header, both start below it. */
+.rk-voice-grows {
+  --voice-card-width: min(var(--space-voice-pill-wide), var(--voice-pill), 100cqw);
+  interpolate-size: allow-keywords;
+  width: fit-content;
+  height: calc(var(--size-capsule) + var(--voice-card, 0px));
+  &[data-card="open"] {
+    width: var(--voice-card-width);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      width var(--duration-pivot) var(--motion-ease),
+      height var(--duration-pivot) var(--motion-ease),
+      background-color var(--duration-arrive) var(--motion-ease),
+      box-shadow var(--duration-arrive) var(--motion-ease);
+  }
+}
+/* Out of the flow: it never widens the pill that still grows towards it. */
+.rk-voice-text {
+  position: absolute;
+  inset-block-start: calc(var(--size-capsule) + 0.75rem);
+  width: calc(var(--voice-card-width) - 0.25rem);
+}
+/* A name too long for the pill runs to the end of its room and fades out there. An ellipsis would
+   leave a hole before the words after it. A name that fits does not scroll, so it never fades. */
+.rk-voice-name {
+  @apply min-w-0 overflow-hidden whitespace-nowrap scroll-fade-e scroll-fade-e-6;
+  --scroll-fade-reveal: 1px;
+  @supports (animation-timeline: scroll()) {
+    &:dir(rtl) {
+      --scroll-fade-mask: linear-gradient(
+        to left,
+        #000 calc(100% - var(--scroll-fade-e, 0px)),
+        transparent
+      );
+    }
+  }
+  @supports not (animation-timeline: scroll()) {
+    --scroll-fade-mask: none;
+  }
+}
+@layer components {
+  .rk-voice-row {
+    display: none;
+  }
+  [data-voice-detached] .rk-voice-row {
+    display: block;
+    height: calc(var(--voice-drop) + 1.25rem + var(--voice-card, 0px));
+    @media (prefers-reduced-motion: no-preference) {
+      transition: height var(--duration-pivot) var(--motion-ease);
+    }
+  }
+}
+[data-voice-detached] .rk-voice-room .rk-thread-mask {
+  --thread-fade-top-start: calc(60px + var(--space-header) + var(--voice-card, 0px));
+  --thread-fade-top-end: calc(84px + var(--space-header) + var(--voice-card, 0px));
+  padding-top: calc(84px + var(--space-header));
+}
+@media (width >= 48rem) {
+  [data-voice-detached] {
+    --voice-pill: var(--space-voice-pill-wide);
+  }
+  [data-voice-detached] .rk-voice-room {
+    container: voice-room / inline-size;
+  }
+}
+/* Beside Your turn the pill floats over that page; only narrower does it reach this thread. */
+@media (width >= 64rem) {
+  [data-voice-detached] .rk-voice-beside .rk-thread-mask {
+    --thread-fade-top-start: revert-layer;
+    --thread-fade-top-end: revert-layer;
+    padding-top: revert-layer;
+  }
+  /* Its pane stops clipping while the pill flies in (`unclipPane`), and keeps its corners. */
+  .rk-voice-beside .rk-scroll-edge {
+    border-radius: var(--radius-pane) var(--radius-pane) 0 0;
+  }
+}
+@container voice-room (width >= 66rem) {
+  .rk-voice-room > * {
+    --voice-drop: 0px;
+  }
+  .rk-voice-title {
+    max-width: calc(50% - var(--voice-pill) / 2 - 2rem);
+  }
+  [data-voice-detached] .rk-voice-room .rk-thread-mask {
+    --thread-fade-top-start: calc(80px + var(--voice-card, 0px));
+    --thread-fade-top-end: calc(112px + var(--voice-card, 0px));
+    padding-top: 112px;
+  }
+}
+/* Just wide enough for the header's row, the pill leaves the title the room it needs. */
+@container voice-room (66rem <= width < 68rem) {
+  .rk-voice-room > * {
+    --voice-pill: var(--space-voice-pill);
+  }
+}
+/* A dialog stands in the room left under the pill's lower row, wherever the pill is. */
+[data-voice-detached] {
+  --dialog-top: calc(var(--space-header) * 2 + 0.75rem);
+}
+@media (width < 48rem) {
+  [data-voice-detached] {
+    --dialog-top: calc(var(--space-header) * 2);
+  }
+}
+[data-voice-detached] [data-slot="dialog-content"]:not([data-variant="screen"]) {
+  max-height: calc(100dvh - var(--dialog-top) - 2rem);
+}
+[data-voice-detached] [data-slot="dialog-content"][data-variant="dialog"] {
+  overflow-y: auto;
 }

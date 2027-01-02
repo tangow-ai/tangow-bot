@@ -487,6 +487,15 @@ function modelPreference({
 }
 
 describe("run notification preference", () => {
+  const run = {
+    id: "run-1",
+    botId: "bot-1",
+    threadId: "thread-1",
+    spaceId: "workspace-1",
+    userId: "user-1",
+    trigger: "user",
+    sourceMessageId: null,
+  };
   it("silences direct messages but leaves group notifications enabled", async () => {
     let source: {
       bot: { notifyOnFinish: boolean };
@@ -498,14 +507,7 @@ describe("run notification preference", () => {
     const findFirst = vi.fn(async () => source);
     const prisma = { run: { findFirst } } as unknown as PrismaClient;
 
-    await expect(
-      runNotificationsEnabled(prisma, {
-        botId: "bot-1",
-        threadId: "thread-1",
-        spaceId: "workspace-1",
-        userId: "user-1",
-      }),
-    ).resolves.toBe(false);
+    await expect(runNotificationsEnabled(prisma, run)).resolves.toBe(false);
     expect(findFirst).toHaveBeenCalledWith({
       where: {
         botId: "bot-1",
@@ -518,6 +520,8 @@ describe("run notification preference", () => {
         thread: {
           select: {
             groupId: true,
+            liveVoiceUntil: true,
+            liveVoiceSince: true,
             group: { select: { people: { where: { userId: "user-1" }, select: { muted: true } } } },
           },
         },
@@ -528,14 +532,7 @@ describe("run notification preference", () => {
       bot: { notifyOnFinish: false },
       thread: { groupId: "group-1", group: { people: [{ muted: false }] } },
     };
-    await expect(
-      runNotificationsEnabled(prisma, {
-        botId: "bot-1",
-        threadId: "thread-1",
-        spaceId: "workspace-1",
-        userId: "user-1",
-      }),
-    ).resolves.toBe(true);
+    await expect(runNotificationsEnabled(prisma, run)).resolves.toBe(true);
   });
 
   it("lets a subscribed routine (notify: true) page regardless of the bot's own preference", async () => {
@@ -547,14 +544,47 @@ describe("run notification preference", () => {
     }));
     const prisma = { run: { findFirst } } as unknown as PrismaClient;
 
-    await expect(
-      runNotificationsEnabled(
-        prisma,
-        { botId: "bot-1", threadId: "thread-1", spaceId: "workspace-1", userId: "user-1" },
-        { forceEnabled: true },
-      ),
-    ).resolves.toBe(true);
+    await expect(runNotificationsEnabled(prisma, run, { forceEnabled: true })).resolves.toBe(true);
   });
+
+  it.each([
+    ["stays quiet for what the person asked aloud", "user", true, { asked: "aloud" }, false],
+    ["stays quiet for a follow-up of it", "follow_up", true, { asked: "aloud" }, false],
+    ["pages for what they typed during a voice", "user", true, { asked: "typed" }, true],
+    ["pages for a follow-up of what they typed", "follow_up", true, { asked: "typed" }, true],
+    ["pages for a follow-up a helper woke", "follow_up", true, {}, true],
+    ["pages an unsubscribed routine during a voice", "routine", true, {}, true],
+    ["pages a subscribed routine during a voice", "routine", true, { sub: true }, true],
+    ["pages once the voice's date has passed", "user", false, { asked: "aloud" }, true],
+  ])(
+    "%s",
+    async (_, trigger, voice, { asked, sub }: { asked?: string; sub?: boolean }, notifies) => {
+      const findFirst = vi.fn(async () => ({
+        bot: { notifyOnFinish: !sub },
+        thread: {
+          groupId: null,
+          group: null,
+          liveVoiceUntil: new Date(Date.now() + (voice ? 30_000 : -1)),
+          liveVoiceSince: new Date(0),
+        },
+      }));
+      const payload = { source: "app", voice: asked === "aloud" || undefined };
+      const message = { type: "user.message", payload, seq: 1, createdAt: new Date() };
+      const prisma = {
+        run: { findFirst },
+        sessionEntry: { findUnique: vi.fn(async () => message) },
+        steeringMessage: { findFirst: vi.fn(async () => null) },
+      } as unknown as PrismaClient;
+
+      await expect(
+        runNotificationsEnabled(
+          prisma,
+          { ...run, trigger, sourceMessageId: asked ? "message-1" : null },
+          { forceEnabled: sub },
+        ),
+      ).resolves.toBe(notifies);
+    },
+  );
 
   it("keeps a group its person silenced quiet, even for a routine they subscribed to", async () => {
     const findFirst = vi.fn(async () => ({
@@ -563,13 +593,7 @@ describe("run notification preference", () => {
     }));
     const prisma = { run: { findFirst } } as unknown as PrismaClient;
 
-    await expect(
-      runNotificationsEnabled(
-        prisma,
-        { botId: "bot-1", threadId: "thread-1", spaceId: "workspace-1", userId: "user-1" },
-        { forceEnabled: true },
-      ),
-    ).resolves.toBe(false);
+    await expect(runNotificationsEnabled(prisma, run, { forceEnabled: true })).resolves.toBe(false);
   });
 
   it("sends the bot's character with the old shape for apps that predate characters", async () => {

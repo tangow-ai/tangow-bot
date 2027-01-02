@@ -1,6 +1,7 @@
 import type { GroupPerson, Run } from "@tangow/contracts";
 import type { ThreadRow, ThreadView } from "@tangow/core";
 import {
+  activeThreadRuns,
   answersPendingQuestion,
   drawsNothing,
   groupLeadBotId,
@@ -8,20 +9,16 @@ import {
   keepUnchangedRows,
   latestTakeoverItemId,
   projectThreadView,
-  waitingAskBlock,
 } from "@tangow/core";
 import type { GroupAvatarMember } from "@tangow/ui-web";
 import { useCallback, useMemo, useRef } from "react";
-import type { AskBlock } from "../../components/AskCard";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { useDebugMode } from "../../lib/debug-mode";
 import { hasRenderableBlock } from "../../lib/message-blocks";
 import { copyableMessageText } from "../../lib/message-text";
 import type { ThreadState } from "../../lib/thread-events";
-import { activeThreadRuns } from "../../lib/thread-events";
-import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
+import type { MessageItem } from "../../lib/thread-items";
 import { useUnchanged } from "../../lib/use-unchanged";
-import type { CallThread } from "../CallView";
 import type { Roster } from "./use-roster";
 
 export function isWorking(
@@ -38,17 +35,6 @@ export function messageIdOf(view: ThreadView, message: MessageItem): string | un
   const rowId = view.rowOf.get(message.id) ?? message.id;
   const row = view.rows.find((candidate) => candidate.item.id === rowId);
   return row?.item.id === message.id ? row.messageId : row?.imageStack?.messageIds.get(message.id);
-}
-
-/** The card the thread waits on, and the run and entry its answer goes to: the one that asked last. */
-export function waitingAsk(
-  view: ThreadView,
-): { block: AskBlock; target: Omit<CardAnswerTarget, "thread"> } | null {
-  const waiting = view.waiting;
-  const block = waitingAskBlock(view);
-  return waiting && block
-    ? { block, target: { runId: waiting.runId, messageId: waiting.entryId } }
-    : null;
 }
 
 /** What the open thread's snapshot shows: its rows, who is working, and who a send answers. */
@@ -138,17 +124,6 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
     () => (inGroup ? { groupId: groupId ?? "" } : { botId: active?.id ?? "" }),
     [active?.id, groupId, inGroup],
   );
-  const callThread = useMemo<CallThread>(() => {
-    const ask = waitingAsk(view);
-    return {
-      messages: messageItems,
-      running: isWorking(activeSnapshot?.run, view),
-      ask: ask && {
-        block: ask.block,
-        target: { thread: transcriptArtifactTarget, ...ask.target },
-      },
-    };
-  }, [view, messageItems, activeSnapshot?.run, transcriptArtifactTarget]);
   const transcriptMembers = activeSnapshot?.members ?? activeGroup?.members;
   const authorBots = activeSnapshot?.authorBots;
   // Only what a row draws of a bot: its status and latest message change while the thread is read.
@@ -250,7 +225,6 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
     takeoverItemId,
     takeoverRun,
     recentWriting,
-    callThread,
     transcriptArtifactTarget,
     resolveTranscriptBot,
     resolveTranscriptMemberName,

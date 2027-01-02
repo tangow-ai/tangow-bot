@@ -136,6 +136,7 @@ import {
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
   isPiProvider,
+  isSpokenRefusal,
   isValidTimezone,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   nextCronDateAcrossStrict,
@@ -164,7 +165,6 @@ import {
   defaultHomeWidget,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
-  findDefaultVoiceCredential,
   findModelCategories,
   findModelCredential,
   findSpaceDecisionConfig,
@@ -305,23 +305,30 @@ import {
   reactToThreadMessage,
   readSessionEntries,
   resolveThreadTarget,
+  runsSentenceReaches,
   sendThreadMessage,
   setThreadUnreadState,
   stopThreadRuns,
   threadHead,
   threadSnapshot,
+  VoiceInputRequired,
 } from "./thread-target.js";
 import {
+  canSpeak,
+  chooseLiveVoice,
   disconnectVoiceCredential,
+  findLiveVoice,
   listVoiceCatalog,
-  loadDefaultVoiceCredential,
   loadVoiceCredential,
+  loadVoiceStatus,
   persistVoiceCredential,
   prepareVoice,
   toVoiceCredential,
-  toVoiceStatus,
   voiceContext,
 } from "./voice.js";
+import { writeVoiceExchange } from "./voice-exchange.js";
+import type { createLiveVoiceSessions } from "./voice-live.js";
+import { voiceLoop } from "./voice-loop.js";
 import { loadWebhookSecret, WEBHOOK_SECRET_KIND } from "./webhook-inbound.js";
 
 const MAX_COMPUTER_TEXT_FILE_BYTES = 2 * 1024 * 1024;
@@ -486,6 +493,7 @@ export interface RouterDeps {
   memory: MemoryStore;
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
+  liveVoice: ReturnType<typeof createLiveVoiceSessions>;
   oauthLogins: PiOAuthLogins;
   harnessLogins: ClaudeCodeLogins;
   decisionProviders: DecisionProviderResolver;
@@ -610,12 +618,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
 
   const cachedAppName = (connectorId: string, provider: string) =>
     deps.connectors.managed(connectorId)?.cachedAppName?.(provider);
-  const onboardingDeps = {
-    prisma: deps.prisma,
-    events: deps.events,
-    connectors: deps.connectors,
-    mcpStdio: deps.env,
-  };
+  const onboardingDeps = onboardingDependencies(deps);
   const mcpOAuth = deps.mcpOAuth ?? new McpOAuthBroker(deps.prisma, deps.secrets);
   const groupRepos = createGroupRepos(deps.prisma);
   /** Cancels the jobs and stops the computers of the runs a group archive or delete just cancelled. */
@@ -1671,6 +1674,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           bot,
           computerContext(context.actor, bot.id, "archive"),
         );
+        deps.liveVoice.endForBot(bot.id);
         return { ok: true as const };
       }),
       setPrimary: authed.bots.setPrimary.handler(async ({ context, input }) => {
@@ -1719,6 +1723,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           }
           throw error;
         });
+        deps.liveVoice.endForBot(bot.id);
         return { ok: true as const };
       }),
       webhookSecret: authed.bots.webhookSecret.handler(async ({ context, input }) => {
@@ -1977,49 +1982,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (forwarded) yield forwarded;
         }
       }),
-      send: authed.threads.send.handler(async ({ context, input }) => {
-        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const send = input.replyRequestId
-          ? {
-              ...input,
-              answering: await questionReply(
-                deps.prisma,
-                context.actor,
-                target,
-                input.replyRequestId,
-              ),
-            }
-          : input;
-        const bots =
-          target.kind === "bot"
-            ? [target.bot]
-            : await groupSendBots(deps.prisma, context.actor, target, send);
-        const setups = await Promise.all(bots.map((bot) => modelSetup(deps, context.actor, bot)));
-        const issue = await agentModelIssue(
-          { ...deps, secretStore: deps.secrets },
-          context.actor,
-          setups,
-        );
-        if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
-        if (target.kind === "bot")
-          await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
-        const sent = await sendThreadMessage(deps, context.actor, target, send).catch(
-          (error: unknown) => {
-            // A replaced draft's recipients the server refused: the reply goes back to the composer.
-            if (error instanceof InvalidAnswerError) {
-              throw new ORPCError("BAD_REQUEST", { message: error.message });
-            }
-            throw error;
-          },
-        );
-        if (target.kind === "bot") {
-          // The connector catalog can be slow: the cards follow the message, never hold it up.
-          void offerMissingApps(onboardingDeps, context.actor, target).catch((error) => {
-            getLogger().error("missing app cards", error);
-          });
-        }
-        return sent;
-      }),
+      send: authed.threads.send.handler(({ context, input }) =>
+        sendMessage(deps, context.actor, input),
+      ),
       react: authed.threads.react.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const result = await reactToThreadMessage(deps, context.actor, target, input);
@@ -2255,10 +2220,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             message: "This prompt is no longer awaiting an answer",
           });
         }
-        await deps.jobs.enqueue(runContinueJob(input.runId)).catch((error) => {
-          // The answer and queued run are durable; the reconciler repairs a missed immediate wake.
-          getLogger().error("thread answer enqueue", error);
-        });
+        await wakeAnsweredRun(deps, input.runId);
         return { ok: true as const };
       }),
       dismissQuestion: authed.threads.dismissQuestion.handler(async ({ context, input }) => {
@@ -2346,7 +2308,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         // A shared bot's computer starts for its runs or its owner.
         if (memberId) throw new ORPCError("FORBIDDEN");
-        const ctx = computerContext(context.actor, bot.id, "boot");
         const manualRunId = `boot:${randomUUID()}`;
         let lease: ComputerExecutionLease | null;
         try {
@@ -2362,11 +2323,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           throw error;
         }
         try {
-          await provisionComputer(deps, bot.computer.id, {
-            ...ctx,
-            screenLeaseId: screenLeaseIdForRun(lease, manualRunId),
-          });
-          scheduleComputerSleep(deps.jobs, bot.computer.id);
+          const screenLeaseId = screenLeaseIdForRun(lease, manualRunId);
+          await bootComputer(deps, context.actor, bot.id, bot.computer.id, screenLeaseId);
         } catch (error) {
           if (error instanceof ComputerBusyError) {
             throw new ORPCError("CONFLICT", { message: "Computer is busy" });
@@ -5340,9 +5298,29 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     voice: {
       catalog: authed.voice.catalog.handler(async () => listVoiceCatalog()),
-      status: authed.voice.status.handler(async ({ context }) => {
-        const cred = await findDefaultVoiceCredential(deps.prisma, context.actor);
-        return toVoiceStatus(cred);
+      status: authed.voice.status.handler(async ({ context }) =>
+        loadVoiceStatus(deps, context.actor),
+      ),
+      live: authed.voice.live.handler(async ({ context, input }) => {
+        const voice = await findLiveVoice(deps, context.actor);
+        if (!voice) throw new ORPCError("BAD_REQUEST");
+        const stream = await deps.liveVoice.start(
+          context.actor,
+          input,
+          context.signal ?? new AbortController().signal,
+          voiceLoop(
+            deps,
+            deps.liveVoice.tracked(sendVoiceMessage),
+            deps.liveVoice.tracked(writeVoiceExchange),
+          ),
+          voice,
+        );
+        void wakeComputer(deps, context.actor, input.botId);
+        return stream.values();
+      }),
+      relay: authed.voice.relay.handler(async ({ context, input }) => {
+        deps.liveVoice.relay(context.actor.userId, input);
+        return { ok: true as const };
       }),
       credentials: authed.voice.credentials.handler(async ({ context }) => {
         const rows = await deps.prisma.userVoiceCredential.findMany({
@@ -5375,7 +5353,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         disconnectVoiceCredential(deps, context.actor, { provider: input.provider }),
       ),
       setVoice: authed.voice.setVoice.handler(async ({ context, input }) => {
-        const cred = await withSerializableRetry(() =>
+        await withSerializableRetry(() =>
           deps.prisma.$transaction(
             async (tx) => {
               const found = input.provider
@@ -5394,31 +5372,30 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
                     })
                   )?.credential;
-              if (!found) {
+              if (!found || !canSpeak(found.provider)) {
                 throw new ORPCError("BAD_REQUEST", { message: "Connect a voice provider first." });
               }
               // Picking a voice also makes its provider the one speak/transcribe use.
               await selectSpaceVoicePreference(tx, context.actor, found.id, input.voiceId);
-              return { ...found, voiceId: input.voiceId, isDefault: true };
             },
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
           ),
         );
-        return toVoiceStatus(cred);
+        return loadVoiceStatus(deps, context.actor);
+      }),
+      setLive: authed.voice.setLive.handler(async ({ context, input }) => {
+        await chooseLiveVoice(deps, context.actor, input);
+        return loadVoiceStatus(deps, context.actor);
       }),
       voices: authed.voice.voices.handler(async ({ context, input }) => {
-        const loaded = await loadDefaultVoiceCredential(deps, context.actor);
+        const loaded = await loadVoiceCredential(deps, context.actor, input.provider);
         if (!loaded) return [];
-        const providerId = input.provider ?? loaded.cred.provider;
-        const row =
-          providerId === loaded.cred.provider
-            ? loaded
-            : await loadVoiceCredential(deps, context.actor, providerId);
-        if (!row) return [];
-        return createVoiceProvider(row.cred.provider).listVoices(
-          row.apiKey,
+        const provider = createVoiceProvider(loaded.cred.provider);
+        const listed = provider.listVoices?.(
+          loaded.apiKey,
           voiceContext(context.actor, context.signal),
         );
+        return listed ?? [];
       }),
       prepare: authed.voice.prepare.handler(async ({ context, input }) =>
         prepareVoice(deps, context.actor, input),
@@ -5785,6 +5762,100 @@ function assertPiProvider(provider: string) {
     });
 }
 
+function onboardingDependencies(deps: RouterDeps) {
+  return {
+    prisma: deps.prisma,
+    events: deps.events,
+    connectors: deps.connectors,
+    mcpStdio: deps.env,
+  };
+}
+
+export async function sendVoiceMessage(
+  deps: RouterDeps,
+  actor: Actor,
+  { answering, ...input }: { botId: string; text: string; clientNonce: string; answering?: string },
+) {
+  try {
+    return await sendMessage(deps, actor, {
+      ...input,
+      voice: true,
+      refuseWhileWaiting: true,
+    });
+  } catch (error) {
+    if (!(error instanceof VoiceInputRequired)) throw error;
+    const { waiting, runId } = error;
+    const refused =
+      answering &&
+      (waiting === "approval" || waiting === "draft") &&
+      isSpokenRefusal(input.text) &&
+      (await refuseCard(deps, actor, { botId: input.botId, runId, messageId: answering }));
+    if (refused) return { refused, runId };
+    return { waiting, runId };
+  }
+}
+
+async function refuseCard(
+  deps: RouterDeps,
+  actor: Actor,
+  { botId, ...card }: { botId: string; runId: string; messageId: string },
+) {
+  const { threadId } = await resolveThreadTarget(deps.prisma, actor, { botId });
+  const waiting = await deps.prisma.run.count({
+    where: { ...runsSentenceReaches(threadId, botId), status: "waiting_input" },
+  });
+  if (waiting !== 1) return false;
+  const { spaceId, userId } = actor;
+  const answer = { spaceId, threadId, ...card, answeredByUserId: userId, answer: "deny" };
+  const refused = await deps.events.answerRunInput(answer);
+  if (refused) await wakeAnsweredRun(deps, card.runId);
+  return refused;
+}
+
+async function wakeAnsweredRun(deps: RouterDeps, runId: string) {
+  await deps.jobs.enqueue(runContinueJob(runId)).catch((error) => {
+    // The answer and queued run are durable; the reconciler repairs a missed immediate wake.
+    getLogger().error("thread answer enqueue", error);
+  });
+}
+
+async function sendMessage(
+  deps: RouterDeps,
+  actor: Actor,
+  input: Omit<Parameters<typeof sendThreadMessage>[3], "answering"> & {
+    botId?: string;
+    groupId?: string;
+    replyRequestId?: string;
+  },
+) {
+  const target = await resolveThreadTarget(deps.prisma, actor, input);
+  const { replyRequestId } = input;
+  const send = replyRequestId
+    ? { ...input, answering: await questionReply(deps.prisma, actor, target, replyRequestId) }
+    : input;
+  const bots =
+    target.kind === "bot" ? [target.bot] : await groupSendBots(deps.prisma, actor, target, send);
+  const setups = await Promise.all(bots.map((bot) => modelSetup(deps, actor, bot)));
+  const issue = await agentModelIssue({ ...deps, secretStore: deps.secrets }, actor, setups);
+  if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
+  if (target.kind === "bot")
+    await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
+  const sent = await sendThreadMessage(deps, actor, target, send).catch((error: unknown) => {
+    // A replaced draft's recipients the server refused: the reply goes back to the composer.
+    if (error instanceof InvalidAnswerError) {
+      throw new ORPCError("BAD_REQUEST", { message: error.message });
+    }
+    throw error;
+  });
+  if (target.kind === "bot") {
+    // The connector catalog can be slow: the cards follow the message, never hold it up.
+    void offerMissingApps(onboardingDependencies(deps), actor, target).catch((error) => {
+      getLogger().error("missing app cards", error);
+    });
+  }
+  return sent;
+}
+
 function modelSetup(deps: RouterDeps, actor: Actor, bot?: Parameters<typeof agentModelSetup>[3]) {
   return agentModelSetup(
     deps.prisma,
@@ -5864,6 +5935,34 @@ async function computerBot(deps: RouterDeps, actor: Actor, botId: string) {
   const shared = await sharedBotThread(deps.prisma, actor, botId);
   if (!shared) throw new IsolationError();
   return { bot: { ...shared.bot, thread: shared.thread }, memberId: actor.userId };
+}
+
+async function bootComputer(
+  deps: RouterDeps,
+  actor: Actor,
+  botId: string,
+  computerId: string,
+  screenLeaseId?: string,
+) {
+  const context = { ...computerContext(actor, botId, "boot"), screenLeaseId };
+  await provisionComputer(deps, computerId, context);
+  scheduleComputerSleep(deps.jobs, computerId);
+}
+
+/**
+ * Wakes the bot's computer while the person talks, so their first request finds it running. It
+ * takes no execution lease: a run of the bot would be refused its own instead of waiting.
+ */
+async function wakeComputer(deps: RouterDeps, actor: Actor, botId: string) {
+  try {
+    const { computer } = await createRepos(deps.prisma).getBot(actor, botId);
+    if (!computer) return;
+    if (computer.state === "running" && computer.providerRef)
+      return scheduleComputerSleep(deps.jobs, computer.id);
+    await bootComputer(deps, actor, botId, computer.id);
+  } catch (error) {
+    getLogger().warn("computer could not wake for live voice", { error, botId });
+  }
 }
 
 /**

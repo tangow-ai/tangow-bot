@@ -284,6 +284,8 @@ export const space = {
   railChrome: 88,
   thread: 800,
   header: 56,
+  voicePill: 400,
+  voicePillWide: 440,
   panel: 384,
   /** The bot page: `w-panel-wide`, and `pe-panel-wide` on the thread beside it. */
   panelWide: 640,
@@ -391,7 +393,7 @@ export type MotionTokens = {
   flow: number;
   /** A chosen answer filling with the user's bubble colour before it settles. */
   fill: number;
-  /** The answer flying into its bubble while the card folds, on `spring`, until it rests. */
+  /** A movement on `spring` until it rests: the answer flying into its bubble while the card folds, the voice's pill changing place. */
   flight: number;
   /** One spring for that movement: `response` in ms, `bounce` 0 (none) to 1. */
   spring: { response: number; bounce: number };
@@ -407,6 +409,10 @@ export type MotionTokens = {
   /** Dan's eyes closed on the onboarding plate, and the wait between two blinks. */
   blink: number;
   blinkEvery: number;
+  /** From one light sweeping down the window's edges to the next, while a voice opens. */
+  sweep: number;
+  /** That light going back up into the voice's pill once the voice is on. */
+  gather: number;
 };
 
 export const motion: MotionTokens = {
@@ -428,6 +434,8 @@ export const motion: MotionTokens = {
   dots: 1200,
   blink: 130,
   blinkEvery: 5200,
+  sweep: 3000,
+  gather: 460,
 };
 
 /** How far `motion.spring` has gone, from 0 to 1 with its small overshoot, `ms` after it starts. */
@@ -450,6 +458,14 @@ export const springEasing = (() => {
   return `linear(${[...points, "1"].join(", ")})`;
 })();
 
+/** Voice-reply mark: lucide's `audio-lines`, cropped so the first bar starts on the box's left edge. */
+export const voiceGlyph = {
+  size: 14,
+  viewBox: "0.95 0.95 22.1 22.1",
+  strokeWidth: 2.1,
+  path: "M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3",
+} as const;
+
 /** Sizes — avatars and round controls, in px. Consumed via primitive `size` props. */
 export const sizes = {
   receipt: 14,
@@ -459,7 +475,6 @@ export const sizes = {
   stack: 20,
   message: 32,
   row: 28,
-  call: 120,
   hoverIcon: 28,
   quickReply: 32,
   composerIcon: 34,
@@ -490,7 +505,6 @@ export const sizes = {
   mobilePrimary: 56,
   /** Mobile: an action in a decision card's row, round or capsule (a mail draft's). */
   mobileAction: 48,
-  callButton: 52,
   /** The ring of a chosen option, or of an answer field being typed in. */
   selectedRing: 1.5,
   /** The composer's attachment thumbnail / file-tile height (both devices). */

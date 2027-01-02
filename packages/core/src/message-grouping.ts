@@ -11,6 +11,7 @@ export type GroupableMessage = Pick<ThreadMessage, "role" | "blocks" | "replyToM
   createdAt?: ThreadMessage["createdAt"];
   /** The person who wrote a user message in a group; absent, the thread's own person. */
   authorId?: string;
+  voice?: boolean;
   /** The external agent that sent it for the person. */
   agentName?: string;
 };
@@ -101,6 +102,8 @@ function continuesGroup(
   if (previous == null) return false;
   if (previous.createdAt == null || message.createdAt == null) return false;
   if (message.replyToMessageId != null) return false;
+  // The mark under a voice reply would sit nearer the next bubble than its own.
+  if (previous.role === "bot" && previous.voice) return false;
 
   const bothBotNarration =
     message.role === "bot" &&
@@ -180,7 +183,13 @@ export function groupableItem(item: ThreadItem): GroupableMessage {
         authorId: item.authorId,
         agentName: item.agent?.name,
       }
-    : { role: "bot", blocks: item.blocks, createdAt: item.ts, botId: item.botId };
+    : {
+        role: "bot",
+        blocks: item.blocks,
+        createdAt: item.ts,
+        botId: item.botId,
+        voice: item.voice,
+      };
 }
 
 export function computeItemGroups(

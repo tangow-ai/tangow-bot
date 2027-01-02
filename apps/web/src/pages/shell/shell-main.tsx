@@ -1,15 +1,15 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { EntityMentions } from "@tangow/chat-ui/web";
 import { EntityMentionsProvider } from "@tangow/chat-ui/web";
 import type { AgentSkillCatalogEntry, Bot, RunFailureKind } from "@tangow/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import type { ComposerMention, SkillSourceBlock } from "@tangow/core";
-import { failureRepair } from "@tangow/core";
+import { failureRepair, voiceWordsRow } from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
 import { Paperclip } from "lucide-react";
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
-import { dictation } from "../../lib/dictation";
+import { desktopBridge } from "../../lib/desktop";
 import { rpc } from "../../lib/rpc";
 import { useUnchanged } from "../../lib/use-unchanged";
 import { Composer } from "./composer";
@@ -22,6 +22,7 @@ import { ThreadHeader } from "./thread-header";
 import { Transcript } from "./transcript";
 import type { ComposerDraft } from "./use-composer-draft";
 import type { Panels } from "./use-panels";
+import { useRequestedVoice } from "./use-requested-voice";
 import type { Roster } from "./use-roster";
 import type { ShellOverlayState } from "./use-shell-overlays";
 import type { ThreadSend } from "./use-thread-send";
@@ -30,18 +31,20 @@ import type { ThreadSync } from "./use-thread-sync";
 import type { ThreadViewState } from "./use-thread-view";
 import type { TranscriptWindow } from "./use-transcript-window";
 import type { Voice } from "./use-voice";
+import { useVoiceNotice } from "./use-voice-notice";
+import { useVoicePress } from "./use-voice-press";
+import type { VoiceFix, VoiceLineCopy } from "./voice-line";
 
 const ATTACHMENT_MAX_MB = ATTACHMENT_MAX_BYTES / (1024 * 1024);
 
-const CallView = lazy(() => import("../CallView").then((module) => ({ default: module.CallView })));
-
-/** The conversation column: the call view over it, the thread header, transcript and composer. */
+/** The conversation column: the thread header, transcript and composer. */
 export function ShellMain({
   roster,
   store,
   panels,
   overlays,
   voice,
+  voiceLine,
   thread,
   transcriptWindow,
   draft,
@@ -65,6 +68,7 @@ export function ShellMain({
   panels: Panels;
   overlays: ShellOverlayState;
   voice: Voice;
+  voiceLine: VoiceLineCopy | undefined;
   thread: ThreadViewState;
   transcriptWindow: TranscriptWindow;
   draft: ComposerDraft;
@@ -95,10 +99,57 @@ export function ShellMain({
   const sharedHistory = inGroup && (activeGroup?.people.length ?? 0) > 1;
   const { panel, setPanel, pickedBotId, showBotPage, showBotModel, panelOpen, panelSize } = panels;
   const { panelCoversColumn } = panels;
-  const { callOpen, setCallOpen, voiceStatus } = voice;
+  const { voiceStatus } = voice;
+  const voiceOn = voice.live !== null;
+  const { t } = useLingui();
   const { activeSnapshot, view } = thread;
-  const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
+  const company = useVoiceNotice({
+    userId,
+    voice,
+    snapshot: activeSnapshot,
+    historyPage: transcriptWindow.historyPage,
+  });
+  const name = voice.live?.bot?.name;
+  const writer = voice.live?.bot?.id;
+  const writes = voice.live?.writes;
+  const voiceWords = useMemo(
+    () => (writer && writes ? voiceWordsRow(writer, writes) : undefined),
+    [writer, writes],
+  );
+  const {
+    openCustomize,
+    openSettings,
+    openVoiceSettings,
+    setPeerConversation,
+    runView,
+    setRunView,
+  } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
+  const openLiveVoice = () => {
+    transcriptWindow.showLatest();
+    voice.openLive();
+  };
+  useRequestedVoice({
+    request: overlays.voiceRequest,
+    botId: active?.id,
+    canOpen: voice.canOpenLive,
+    onStart: () => {
+      overlays.setVoiceRequest(null);
+      overlays.setSettingsOpen(false);
+      openLiveVoice();
+    },
+    onDrop: () => overlays.setVoiceRequest(null),
+  });
+  const pressVoice = useVoicePress({
+    botId: active?.id,
+    reading: voice.readingStatus,
+    covered: voice.covered,
+    press: voice.canOpenLive
+      ? openLiveVoice
+      : voice.needsService && active
+        ? () => openVoiceSettings(active)
+        : undefined,
+  });
   const [composerDictating, setComposerDictating] = useState(false);
   const { draggingFiles, dropHandlers } = useComposerFileDrop({
     disabled: recording || composerDictating || !(active || activeGroup),
@@ -125,6 +176,21 @@ export function ShellMain({
       return undefined;
     },
     [ownBotIds, openSettings, showBotModel],
+  );
+  const { dismissLine, composerFocusRef } = voice;
+  const fixVoice = useCallback(
+    (opens: VoiceFix) => {
+      // The line's button goes with it: closing Settings returns to what had the focus before.
+      composerFocusRef.current?.focus();
+      dismissLine();
+      if (opens === "microphoneSettings")
+        void desktopBridge()
+          ?.openMicrophoneSettings?.()
+          .catch(() => undefined);
+      else if (opens === "voiceSettings") openVoiceSettings();
+      else openSettings("providers", { connection: opens });
+    },
+    [composerFocusRef, dismissLine, openSettings, openVoiceSettings],
   );
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {
@@ -161,37 +227,16 @@ export function ShellMain({
           yourTurn === "hidden"
             ? "hidden"
             : yourTurn === "beside"
-              ? "flex-1 lg:m-2 lg:w-panel lg:flex-none xl:w-panel-wide lg:overflow-hidden lg:rounded-pane lg:bg-sheet lg:shadow-sheet"
-              : `flex-1 ${panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""}`
+              ? "rk-voice-room rk-voice-beside flex-1 lg:m-2 lg:w-panel lg:flex-none xl:w-panel-wide lg:overflow-hidden lg:rounded-pane lg:bg-sheet lg:shadow-sheet"
+              : `rk-voice-room flex-1 ${panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""}`
         }`}
       >
-        {callOpen && active ? (
-          <Suspense fallback={null}>
-            {/* Above the composer (z-30), so it never hides Mute and End call. */}
-            <div className="rk-ambient absolute inset-0 z-40 flex flex-col">
-              <CallView
-                botId={active.id}
-                botName={active.name}
-                botColor={active.color}
-                botAvatarCharacter={active.avatarCharacter}
-                transcribe={Boolean(voiceStatus?.transcribe)}
-                // Older messages opened from a search are not what the call follows.
-                thread={activeSnapshot && !store.pinnedAroundRef.current ? thread.callThread : null}
-                onSend={send.sendMessage}
-                onFollowUp={send.followUpMessage}
-                onAnswer={send.answerCard}
-                onClose={() => setCallOpen(false)}
-              />
-            </div>
-          </Suspense>
-        ) : null}
-        {/* Stays mounted behind an open call, or behind a panel that covers it
-          below `lg`, so the composer's draft and the thread's scroll
-          position survive, exactly as they did with the old dialog. */}
+        {/* Stays mounted behind a panel that covers it below `lg`, so the composer's
+          draft and the thread's scroll position survive. */}
         <div
           data-testid="conversation-column"
-          aria-hidden={callOpen || panelCoversColumn || undefined}
-          inert={callOpen || panelCoversColumn}
+          aria-hidden={panelCoversColumn || undefined}
+          inert={panelCoversColumn}
           data-dragging={draggingFiles ? "files" : undefined}
           {...dropHandlers}
           className="relative flex min-h-0 flex-1 flex-col"
@@ -221,24 +266,8 @@ export function ShellMain({
             refreshThread={sync.refreshThread}
             disabled={recording}
             onClose={yourTurn === "beside" ? onCloseBeside : undefined}
-            onVoice={
-              !inGroup && active
-                ? () => {
-                    // The composer's dictation and the call share the same
-                    // `Dictation` instance; starting the call must cancel a
-                    // dictation in progress first (the composer restores its
-                    // draft once it sees dictation get cut off from under it).
-                    dictation.stop("cancel");
-                    if (!voiceStatus?.ready || voice.voiceStatusRefresh.current) {
-                      openSettings(voiceStatus?.configured ? "voice" : "providers");
-                      return;
-                    }
-                    transcriptWindow.showLatest();
-                    setCallOpen(true);
-                  }
-                : undefined
-            }
-            voiceButtonRef={voice.voiceButtonRef}
+            liveVoice={voice.live?.detached ? null : voice.live}
+            onResumeVoice={openLiveVoice}
           />
           <div className="mx-auto flex min-h-0 w-full max-w-thread flex-1 flex-col px-3.5">
             {!active && !activeGroup && initialBotsLoaded ? (
@@ -304,9 +333,18 @@ export function ShellMain({
                   onOpenIntegrations={openIntegrations}
                   failureFix={failureFix}
                   onOpenSpaceChat={onOpenSpaceChat}
-                  voiceReady={Boolean(voiceStatus?.ready)}
+                  voiceReady={Boolean(voiceStatus?.ready) && !voiceOn}
                   speakingMessageId={voice.speakingMessageId}
                   onSpeak={voice.speakMessage}
+                  voiceNotice={
+                    company && name
+                      ? t`Your voice and ${name}’s replies go through ${company}.`
+                      : undefined
+                  }
+                  voiceLine={voice.line?.here ? voiceLine : undefined}
+                  onFixVoice={fixVoice}
+                  voiceWords={voiceWords}
+                  announcesReplies={voice.live?.silent && !voice.live.detached}
                 />
               </RecentThread>
             )}
@@ -359,6 +397,9 @@ export function ShellMain({
                 previewLink={send.previewLink}
                 onStop={send.stopRun}
                 dictationTranscribe={Boolean(voiceStatus?.transcribe)}
+                onVoice={pressVoice}
+                voiceOn={voiceOn}
+                composerFocusRef={voice.composerFocusRef}
                 replyTarget={draft.activeReplyTarget}
                 replyTargetName={draft.replyTargetName}
                 onClearReply={() => setReplyTarget(null)}

@@ -709,6 +709,16 @@ tags:
 - runFlow:
     file: subflows/open-link.yaml
     env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_VOICE_BOT_ID}&name=Guide"
+- extendedWaitUntil:
+    visible: ".*scorched top.*"
+    timeout: 10000
+- assertVisible: "Voice"
+- takeScreenshot: "37-voice-replies"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_FOCUS_BOT_ID}&name=Planner"
 - extendedWaitUntil:
     visible: "What do you want me on first?"
@@ -1071,6 +1081,15 @@ tags:
     timeout: 20000
     centerElement: true
 - takeScreenshot: "26-thread-dark"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_VOICE_BOT_ID}&name=Guide"
+- extendedWaitUntil:
+    visible: ".*scorched top.*"
+    timeout: 10000
+- takeScreenshot: "37b-voice-replies-dark"
 
 - runFlow:
     file: subflows/open-link.yaml

@@ -1,7 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
+import type { SpaceBot } from "@tangow/contracts";
 import { yourTurnItems } from "@tangow/core";
-import { preloadClayBodies } from "@tangow/ui-web";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { DialogCompanion, preloadClayBodies } from "@tangow/ui-web";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { authClient } from "../lib/auth";
@@ -12,12 +13,14 @@ import { canTakeComputerControl } from "../lib/thread-events";
 import { useMediaQuery } from "../lib/use-media-query";
 import { userInitials } from "../lib/user-initials";
 import { forgetPlate } from "./onboarding-screen";
+import { providerDetailOf } from "./provider-detail";
 import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
+import { FloatingVoicePill } from "./shell/floating-voice-pill";
 import { useHomeWidgets } from "./shell/home-widgets";
-import { PHONE_MEDIA } from "./shell/layout";
+import { conversationAway, PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
 import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
 import type { RailCommand, RailVia, RailView } from "./shell/rail-state";
@@ -29,13 +32,14 @@ import { BotsSidebar } from "./shell/sidebar";
 import type { RailState } from "./shell/sidebar-rail";
 import { SidebarRail } from "./shell/sidebar-rail";
 import { resolveSpaceRoute, spaceChatPaths, spaceOfRoute } from "./shell/space-column";
-import { useBrowserNotifications } from "./shell/use-browser-notifications";
+import { reportingVoice, useBrowserNotifications } from "./shell/use-browser-notifications";
 import { useComposerDraft } from "./shell/use-composer-draft";
 import { useComposerMentions } from "./shell/use-composer-mentions";
 import { useComputerControl } from "./shell/use-computer-control";
 import { useComputerScreen } from "./shell/use-computer-screen";
 import { useCreateChat } from "./shell/use-create-chat";
 import { useMobileSidebar } from "./shell/use-mobile-sidebar";
+import { useFullscreenElement, useOpenDialogs } from "./shell/use-open-dialogs";
 import { usePanels } from "./shell/use-panels";
 import { useRoster } from "./shell/use-roster";
 import { useShellOverlays } from "./shell/use-shell-overlays";
@@ -46,6 +50,10 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
+import { useVoiceAnnouncement, useVoiceLine } from "./shell/use-voice-line";
+import { VoiceLight } from "./shell/voice-light";
+import { DetachedVoicePill } from "./shell/voice-pill";
+import { VoicePillTravel } from "./shell/voice-pill-travel";
 import { OpenHomeWidget } from "./shell/widget-block";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
 import { usePrimaryShortcut } from "./use-primary-shortcut";
@@ -102,7 +110,8 @@ export function ShellPage() {
   const computerRunStatus = inGroup ? thread.takeoverRun?.status : store.snapshot?.run?.status;
   const screen = useComputerScreen({ panel, botId: computerBot?.id, store });
   const [agentSkills, refreshAgentSkills] = useAgentSkillCatalog(roster.activeBotId);
-  const notifications = useBrowserNotifications(roster.botsRef);
+  const voiceRef = useRef<ReturnType<typeof reportingVoice>>(undefined);
+  const notifications = useBrowserNotifications(roster.botsRef, voiceRef);
   // The bot page's commands are built below from state these hooks own; reads go through the ref.
   const botCommandsRef = useRef<BotCommands>(null);
   const refreshRoutines = useCallback(
@@ -149,7 +158,6 @@ export function ShellPage() {
     refreshRoutines,
     showBotPage: panels.showBotPage,
   });
-  const voice = useVoice({ roster, snapshot: store.snapshot, view: thread.view, setPanel });
   const mentionTargets = useComposerMentions(roster);
   const activeTaughtSkills = store.taughtSkillsBotId === active?.id ? store.taughtSkills : [];
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
@@ -173,15 +181,6 @@ export function ShellPage() {
     navigate,
     setPanel,
   });
-  const send = useThreadSend({
-    roster,
-    store,
-    sync,
-    thread,
-    draft,
-    showLatest: transcriptWindow.showLatest,
-    flushPendingBrowserNotifications: notifications.flushPendingBrowserNotifications,
-  });
   const control = useComputerControl({
     panel,
     roster,
@@ -191,6 +190,50 @@ export function ShellPage() {
     screen,
     sync,
   });
+  const dialogs = useOpenDialogs();
+  const fullscreen = useFullscreenElement();
+  // The computer's own controls fill its header, and what lies under it is a screen to act on.
+  const voiceHidden = screen.computerOpen || control.booting || fullscreen;
+  const [afloat, setAfloat] = useState<Window | null>(null);
+  const voice = useVoice({
+    roster,
+    snapshot: store.snapshot,
+    view: thread.view,
+    hidden: voiceHidden,
+    covered: Boolean(dialogs.top) || panels.panelCoversColumn,
+    away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
+    afloat,
+  });
+  voiceRef.current = reportingVoice(voice.live, afloat !== null);
+  const voiceLine = useVoiceLine(voice.line);
+  const voiceAnnouncement = useVoiceAnnouncement(voice.live, voiceLine);
+  const send = useThreadSend({
+    roster,
+    store,
+    sync,
+    thread,
+    draft,
+    showLatest: transcriptWindow.showLatest,
+    onSentToBot: voice.messageSent,
+    flushPendingBrowserNotifications: notifications.flushPendingBrowserNotifications,
+  });
+  // One card at a time: over the other apps, the one in their midst.
+  const pageVoice = voice.live && afloat ? { ...voice.live, reads: undefined } : voice.live;
+  const detachedVoice = pageVoice?.detached && !voiceHidden ? pageVoice : null;
+  const besidePill =
+    yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null;
+  function returnToVoice({ id, spaceId }: SpaceBot) {
+    if (!dialogs.closeAll()) return;
+    if (panels.panelCoversColumn) setPanel(null);
+    sidebar.openSpaceChat(spaceId, `/app/${id}`);
+  }
+  function reconnectVoice() {
+    const opens = voiceLine?.fix?.opens;
+    // First: uncovering the bot's conversation ends a voice that still has a failure to show.
+    voice.dismissLine();
+    const connection = typeof opens === "object" ? opens : undefined;
+    if (dialogs.closeAll()) overlays.openSettings("providers", { connection });
+  }
   // The transcript is memoized, so its Needs you card calls the latest openComputer through a ref.
   const openComputerRef = useRef(control.openComputer);
   openComputerRef.current = control.openComputer;
@@ -272,9 +315,8 @@ export function ShellPage() {
   railKeyRef.current = (event) => {
     const command = railHotkey(event, commandModifierKey() === "⌘");
     if (!command) return;
-    // The palette keeps its own ⌘1–9; a call, a dialog or a menu keeps the keyboard.
-    if (overlays.commandPaletteOpen || voice.callOpen || keyboardHeld(document.activeElement))
-      return;
+    // The palette keeps its own ⌘1–9; a dialog or a menu keeps the keyboard.
+    if (dialogs.top || keyboardHeld(document.activeElement)) return;
     if (phone && command === "toggle-column") return;
     if (command === "primary" && !primaryBot) return;
     event.preventDefault();
@@ -341,7 +383,10 @@ export function ShellPage() {
     panelCoversThread: panels.panelCoversThread,
     closePanel: () => setPanel(null),
     viewRun: overlays.setRunView,
-    openProviders: (account) => overlays.openSettings("providers", account),
+    openProviders: (account) =>
+      overlays.openSettings("providers", {
+        connection: account && providerDetailOf(account, t`Account`),
+      }),
     activityEpoch: sync.activityEpoch,
     settingsOpen: overlays.settingsOpen,
     refreshSkills: refreshAgentSkills,
@@ -354,6 +399,10 @@ export function ShellPage() {
       data-ready={shellReady}
       className="rk-ambient relative flex h-full min-w-0 overflow-hidden text-foreground/90"
     >
+      {/* Radix hides what lies under an open dialog, except `aria-live`. */}
+      <span role="status" aria-live="polite" className="sr-only">
+        {voiceAnnouncement}
+      </span>
       <ComputerUpdateProgress
         onCompleted={() => {
           if (active) void sync.refreshThread(active.id);
@@ -409,78 +458,115 @@ export function ShellPage() {
         openSearch={() => overlays.setCommandPaletteOpen(true)}
       />
 
-      {yourTurn.open ? (
-        <YourTurnFeed
-          items={yourTurnList}
-          viewerUserId={userId}
-          showSpace={roster.spaces.length > 1}
-          onAnswered={() => void refreshBots()}
-          onReconnect={() => overlays.openCustomize("integrations")}
-          openEntryId={yourTurn.peek}
-          onOpen={yourTurn.openItem}
-          className={yourTurn.peek ? "max-lg:hidden" : ""}
-        />
-      ) : null}
-
-      {library.open ? (
-        <LibraryPage
-          widgets={widgets}
-          spaces={roster.spaces}
-          userId={userId}
-          openSpaceChat={sidebar.openSpaceChat}
-        />
-      ) : null}
-
-      {phone && (mobileSidebarOpen || pageOpen) ? (
-        // At phone width the rail lies along the foot of the list and of its pages.
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex px-tab-bar-inset pb-safe">
-          <SidebarRail
-            {...rail}
-            orientation="horizontal"
-            primaryBot={primaryBot}
-            primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
-            openSearch={() => overlays.setCommandPaletteOpen(true)}
-            botMenuAnchor={overlays.botMenuAnchor}
-            setBotMenu={overlays.setBotMenu}
-            className="pointer-events-auto mb-4 flex-1"
+      <div className="relative flex min-w-0 flex-1">
+        {yourTurn.open ? (
+          <YourTurnFeed
+            items={yourTurnList}
+            viewerUserId={userId}
+            showSpace={roster.spaces.length > 1}
+            onAnswered={() => void refreshBots()}
+            onReconnect={() => overlays.openCustomize("integrations")}
+            openEntryId={yourTurn.peek}
+            onOpen={yourTurn.openItem}
+            className={yourTurn.peek ? "max-lg:hidden" : ""}
           />
-        </div>
-      ) : null}
+        ) : null}
 
-      <ShellMain
-        roster={roster}
-        store={store}
-        panels={panels}
-        overlays={overlays}
-        voice={voice}
-        thread={thread}
-        transcriptWindow={transcriptWindow}
-        draft={draft}
-        send={send}
-        sync={sync}
-        navigate={navigate}
-        userId={userId}
-        openedPlainly={
-          active !== undefined && botId === active.id && !groupId && !searchParams.has("m")
-        }
-        mobileSidebarOpen={mobileSidebarOpen}
-        recording={Boolean(recordingSkill)}
-        mentionTargets={mentionTargets}
-        agentSkills={agentSkills}
-        refreshAgentSkills={refreshAgentSkills}
-        onOpenComputer={openComputerFromThread}
-        yourTurn={
-          yourTurn.open
-            ? yourTurn.peek
-              ? "beside"
-              : "hidden"
-            : library.open
-              ? "hidden"
-              : undefined
-        }
-        onCloseBeside={yourTurn.closePeek}
-        onOpenSpaceChat={sidebar.openSpaceChat}
-      />
+        {library.open ? (
+          <LibraryPage
+            widgets={widgets}
+            spaces={roster.spaces}
+            userId={userId}
+            openSpaceChat={sidebar.openSpaceChat}
+          />
+        ) : null}
+
+        {phone && (mobileSidebarOpen || pageOpen) ? (
+          // At phone width the rail lies along the foot of the list and of its pages.
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex px-tab-bar-inset pb-safe">
+            <SidebarRail
+              {...rail}
+              orientation="horizontal"
+              primaryBot={primaryBot}
+              primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
+              openSearch={() => overlays.setCommandPaletteOpen(true)}
+              botMenuAnchor={overlays.botMenuAnchor}
+              setBotMenu={overlays.setBotMenu}
+              className="pointer-events-auto mb-4 flex-1"
+            />
+          </div>
+        ) : null}
+
+        <ShellMain
+          roster={roster}
+          store={store}
+          panels={panels}
+          overlays={overlays}
+          voice={voice}
+          voiceLine={voiceLine}
+          thread={thread}
+          transcriptWindow={transcriptWindow}
+          draft={draft}
+          send={send}
+          sync={sync}
+          navigate={navigate}
+          userId={userId}
+          openedPlainly={
+            active !== undefined && botId === active.id && !groupId && !searchParams.has("m")
+          }
+          mobileSidebarOpen={mobileSidebarOpen}
+          recording={Boolean(recordingSkill)}
+          mentionTargets={mentionTargets}
+          agentSkills={agentSkills}
+          refreshAgentSkills={refreshAgentSkills}
+          onOpenComputer={openComputerFromThread}
+          yourTurn={
+            yourTurn.open
+              ? yourTurn.peek
+                ? "beside"
+                : "hidden"
+              : library.open
+                ? "hidden"
+                : undefined
+          }
+          onCloseBeside={yourTurn.closePeek}
+          onOpenSpaceChat={sidebar.openSpaceChat}
+        />
+
+        {voice.live ? (
+          <DetachedVoicePill
+            voice={detachedVoice}
+            onReturn={returnToVoice}
+            onReconnect={reconnectVoice}
+            dialog={dialogs.top}
+            pillRef={dialogs.pillRef}
+            beside={besidePill}
+          />
+        ) : null}
+        <FloatingVoicePill
+          voice={voice.live}
+          afloat={afloat}
+          onAfloat={setAfloat}
+          onReturn={returnToVoice}
+        />
+        <VoicePillTravel
+          place={
+            !voice.live
+              ? null
+              : !voice.live.detached
+                ? "header"
+                : !detachedVoice?.bot
+                  ? "hidden"
+                  : dialogs.top
+                    ? "dialog"
+                    : `page ${besidePill}`
+          }
+        />
+        <VoiceLight
+          phase={voice.live && !voice.live.detached ? voice.live.phase : null}
+          character={voice.live?.bot?.avatarCharacter}
+        />
+      </div>
 
       <SidePanel
         // Reopen the picker with the latest connections when Settings closes.
@@ -502,7 +588,7 @@ export function ShellPage() {
         activeGroup={activeGroup}
         computer={store.computer}
         computerOpen={screen.computerOpen}
-        escapeCloses={!screen.computerOpen && !voice.callOpen}
+        escapeCloses={!screen.computerOpen}
         booting={control.booting}
         embeddedScreenUrl={screen.embeddedScreenUrl}
         computerScreenError={screen.computerScreenError}
@@ -578,9 +664,11 @@ export function ShellPage() {
   );
 
   return (
-    <OpenHomeWidget.Provider value={widgets.open}>
-      {shell}
-      {widgets.viewer}
-    </OpenHomeWidget.Provider>
+    <DialogCompanion value={dialogs.companion}>
+      <OpenHomeWidget.Provider value={widgets.open}>
+        {shell}
+        {widgets.viewer}
+      </OpenHomeWidget.Provider>
+    </DialogCompanion>
   );
 }

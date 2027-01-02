@@ -47,7 +47,11 @@ export function Group({
     <View style={styles.group}>
       {label || trailing ? (
         <View style={styles.groupHead}>
-          <Text style={styles.groupLabel} accessibilityRole="header" numberOfLines={1}>
+          <Text
+            style={styles.groupLabel}
+            accessibilityRole="header"
+            numberOfLines={trailing ? 1 : undefined}
+          >
             {label}
           </Text>
           {trailing}

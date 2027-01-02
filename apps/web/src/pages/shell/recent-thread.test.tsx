@@ -3,13 +3,15 @@
 import { ORPCError } from "@orpc/client";
 import type { Bot, ThreadEntry, ThreadMessagePage, ThreadSnapshot } from "@tangow/contracts";
 import { ThreadEntrySchema, ThreadSnapshotSchema } from "@tangow/contracts";
+import { createSaveStore } from "@tangow/core";
+import { SaveStoreProvider } from "@tangow/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { NavigateFunction } from "react-router-dom";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type ShellOverlaysProps = ComponentProps<typeof import("./shell-overlays").ShellOverlays>;
 
@@ -25,6 +27,7 @@ vi.mock("@lingui/core/macro", () => ({
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: identityTag, i18n: { locale: "en" } }),
   Trans: ({ children }: { children?: ReactNode }) => children,
+  Plural: () => null,
 }));
 // Only the conversation column is under test; its neighbours read nothing of the preview.
 vi.mock("./sidebar", () => ({ BotsSidebar: () => null }));
@@ -56,8 +59,11 @@ const server = vi.hoisted(() => ({
   feeds: new Map<string, (event: unknown) => void>(),
   calls: [] as string[],
   voiceStatus: vi.fn(),
+  openVoice: vi.fn(),
+  answers: {} as Record<string, (input: never) => unknown>,
   widgetLibrary: vi.fn(),
 }));
+vi.mock("../../lib/live-voice", () => ({ openLiveVoice: server.openVoice }));
 vi.mock("../../lib/auth", () => ({
   authClient: { useSession: () => server.session },
 }));
@@ -124,11 +130,13 @@ vi.mock("../../lib/rpc", () => {
       get: (_target, key) => node(path ? `${path}.${String(key)}` : String(key)),
       apply: async (_target, _self, [input, options]) => {
         server.calls.push(path);
-        return answers[path] ? answers[path](input as never, options) : [];
+        const answer = answers[path] ?? server.answers[path];
+        return answer ? answer(input as never, options) : [];
       },
     });
   return {
     rpc: node(""),
+    harnessAuth: node("harnessAuth"),
     selectedSpaceId: () => server.selectedSpace,
     selectSpace: () => true,
     clearSpaceSelection: () => undefined,
@@ -215,6 +223,8 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // jsdom animates nothing.
+  Element.prototype.getAnimations = () => [];
+  Element.prototype.animate = () => ({}) as Animation;
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query.includes("reduced-motion"),
     addEventListener: () => undefined,
@@ -255,6 +265,8 @@ beforeEach(async () => {
   server.calls.length = 0;
   server.head.mockReset().mockRejectedValue(new Error("offline"));
   server.voiceStatus.mockReset().mockResolvedValue({ ready: false });
+  server.openVoice.mockReset();
+  server.answers = {};
   for (const id of ["A", "B", "C", "G"]) reads(id, 3);
   answer("A:around", async () => thread("A", 2));
   container = document.createElement("div");
@@ -269,14 +281,16 @@ async function load(path: string) {
   root = createRoot(container);
   await act(async () =>
     root.render(
-      <BrowserRouter>
-        <Navigator />
-        <Routes>
-          <Route path="/app" element={<ShellPage />} />
-          <Route path="/app/g/:groupId" element={<ShellPage />} />
-          <Route path="/app/:botId" element={<ShellPage />} />
-        </Routes>
-      </BrowserRouter>,
+      <SaveStoreProvider store={createSaveStore()}>
+        <BrowserRouter>
+          <Navigator />
+          <Routes>
+            <Route path="/app" element={<ShellPage />} />
+            <Route path="/app/g/:groupId" element={<ShellPage />} />
+            <Route path="/app/:botId" element={<ShellPage />} />
+          </Routes>
+        </BrowserRouter>
+      </SaveStoreProvider>,
     ),
   );
   await settle();
@@ -857,6 +871,21 @@ it.each(
   expect(count("threads.get")).toBe(2);
 });
 
+it("reads a reply that the voice gave alone in the open conversation", async () => {
+  server.bots = [bot("A")];
+  await go("/app/A");
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  server.calls.length = 0;
+  const reply = {
+    ...part("A", 12, 12).entries[0],
+    type: "bot.text",
+    botId: "A",
+    payload: { blocks: [{ kind: "text", text: "Rome." }], voice: true },
+  };
+  await emit("A", 12, "session.entry.appended", { payload: { entries: [reply] } });
+  expect(count("threads.markRead")).toBe(1);
+});
+
 it("drops the earlier messages it had loaded when the thread was cleared while disconnected", async () => {
   longThread("B");
   await go("/app/B");
@@ -882,31 +911,296 @@ it("drops the earlier messages it had loaded when the thread was cleared while d
   expect(count("threads.get")).toBe(2);
 });
 
-it("closes Settings before voice readiness is back, and sends a call to Settings until it is", async () => {
-  act(() => root.unmount());
-  server.voiceStatus.mockResolvedValue({ ready: true, configured: true });
-  await load("/app/A");
+describe("the voice button pressed while the change made in Settings is still being read", () => {
+  let refreshes: ((status: unknown) => void)[];
   const settings = () => document.querySelector("[data-testid=user-settings]");
-  const press = async (selector: string) => {
-    await act(async () => document.querySelector<HTMLButtonElement>(selector)?.click());
+  const answer = (index: number, live: boolean) =>
+    act(async () => refreshes.at(index)!({ ready: true, configured: true, live }));
+
+  beforeEach(async () => {
+    act(() => root.unmount());
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    server.voiceStatus.mockResolvedValue({ ready: true, configured: true });
+    server.openVoice.mockReturnValue({
+      close: vi.fn(),
+      setMicrophone: vi.fn(),
+      setSilent: vi.fn(),
+    });
+    await load("/app/A");
+    refreshes = [];
+    server.voiceStatus.mockImplementation(() => new Promise((resolve) => refreshes.push(resolve)));
+    for (const visit of [1, 2]) {
+      await act(async () => ui.overlays.openSettings("usage"));
+      await settle();
+      await act(async () =>
+        document.querySelector<HTMLButtonElement>('[aria-label="Close user settings"]')!.click(),
+      );
+      await settle();
+      expect(settings()).toBeNull();
+      expect(refreshes).toHaveLength(visit);
+    }
+    await act(async () => document.querySelector<HTMLElement>("[data-testid=open-voice]")!.click());
     await settle();
-  };
-  const refreshes: ((status: unknown) => void)[] = [];
-  server.voiceStatus.mockImplementation(() => new Promise((resolve) => refreshes.push(resolve)));
+    expect(settings()).toBeNull();
+  });
 
-  await act(async () => ui.overlays.openSettings("usage"));
-  await settle();
-  expect(settings()).not.toBeNull();
-  await press('[aria-label="Close user settings"]');
-  expect(settings()).toBeNull();
+  it("opens the voice once the latest answer says that it can, not on an older one", async () => {
+    await answer(0, true);
+    expect(server.openVoice).not.toHaveBeenCalled();
+    await answer(1, true);
+    expect(server.openVoice).toHaveBeenCalledOnce();
+    expect(settings()).toBeNull();
+  });
 
-  await press("[data-testid=open-voice-call]");
-  expect(settings()).not.toBeNull();
-  await press('[aria-label="Close voice settings"]');
+  it("opens Settings when no service is connected after all", async () => {
+    await answer(1, false);
+    await settle();
+    expect(settings()).not.toBeNull();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
 
-  // The first answer predates whatever the second visit changed.
-  await act(async () => refreshes[0]?.({ ready: true, configured: true }));
-  await press("[data-testid=open-voice-call]");
-  expect(settings()).not.toBeNull();
-  expect(document.querySelector("[data-testid=call-view]")).toBeNull();
+  it("opens nothing once Settings cover the conversation again", async () => {
+    await act(async () => ui.overlays.openSettings("usage"));
+    await settle();
+    await answer(1, true);
+    await settle();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing while the person is in another window", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    await answer(1, true);
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing once the person went to another bot", async () => {
+    await go("/app/B");
+    await answer(1, true);
+    await go("/app/A");
+    expect(server.openVoice).not.toHaveBeenCalled();
+    expect(settings()).toBeNull();
+  });
+});
+
+it("leaves why the voice stopped out of the preview, since it may be open again by then", async () => {
+  server.voiceStatus.mockResolvedValue({ live: true });
+  server.openVoice.mockReturnValue({
+    close: vi.fn(),
+    setMicrophone: vi.fn(),
+    setSilent: vi.fn(),
+  });
+  act(() => root.unmount());
+  await load("/app/A");
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>("[data-testid=open-voice]")!.click(),
+  );
+  await act(async () => server.openVoice.mock.lastCall![0].onEnd("idle"));
+  expect(live()!.textContent).toContain("Voice stopped");
+
+  await go("/app/B");
+  hold("A");
+  await go("/app/A");
+  expect(texts(preview())).toEqual(["A 0", "A 1", "A 2"]);
+  expect(preview()!.textContent).not.toContain("Voice stopped");
+});
+
+describe("the voice button with no voice service connected", () => {
+  const button = (name: string | RegExp) =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find((item) => {
+      const label = item.getAttribute("aria-label") ?? item.textContent ?? "";
+      return typeof name === "string" ? label === name : name.test(label);
+    });
+  async function press(name: string | RegExp) {
+    expect(button(name), String(name)).toBeDefined();
+    await act(async () => button(name)!.click());
+    await settle();
+  }
+  const settings = () => document.querySelector("[data-testid=user-settings]");
+  const title = () => settings()?.querySelector("h2")?.textContent;
+  const caption = () => settings()?.querySelector("[data-testid=voice-page] h2")?.textContent;
+  const openedFor = () => server.openVoice.mock.calls.map(([{ botId }]) => botId);
+
+  let connected: string[];
+  beforeEach(async () => {
+    connected = [];
+    server.voiceStatus.mockImplementation(async () => ({
+      live: connected.length > 0,
+      liveProvider: connected[0],
+      liveConnections: Object.fromEntries(connected.map((id) => [id, "connected"])),
+      relay: connected[0] === "gemini",
+    }));
+    server.openVoice.mockReturnValue({
+      close: vi.fn(),
+      setMicrophone: vi.fn(),
+      setSilent: vi.fn(),
+    });
+    const service = { description: "", transcribe: false, synthesize: false };
+    server.answers = {
+      "voice.catalog": () => [
+        {
+          ...service,
+          id: "openai",
+          name: "OpenAI",
+          live: { name: "ChatGPT", subscription: "openai-codex" },
+        },
+        { ...service, id: "gemini", name: "Google Gemini", live: { name: "Google Gemini" } },
+        { ...service, id: "cartesia", name: "Cartesia", synthesize: true },
+      ],
+      "voice.connect": ({ provider }: { provider: string }) => connected.push(provider),
+      "models.list": () => [
+        {
+          id: "model",
+          label: "Model",
+          provider: "openai-codex",
+          providerName: "ChatGPT",
+          auth: "oauth",
+          signIn: "device-code",
+        },
+      ],
+      "models.beginOAuth": () => ({
+        loginId: "login",
+        mode: "device-code",
+        verificationUri: "https://example.com/device",
+        userCode: "FAKE-CODE",
+      }),
+      "models.completeOAuth": () => ({ status: "ready" }),
+      "models.finishOAuth": () => connected.push("openai"),
+    };
+    vi.stubGlobal("open", vi.fn());
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    act(() => root.unmount());
+    await load("/app/A");
+  });
+
+  async function pasteKey() {
+    const key = settings()!.querySelector<HTMLInputElement>("input[type=password]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        key,
+        "fixture-key",
+      );
+      key.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Connect");
+  }
+
+  it.each([
+    ["a key", /^Google Gemini/, pasteKey, true],
+    ["a subscription", /^ChatGPT/, () => press(/^Sign in/), false],
+  ])("leads through connecting %s to that bot's voice", async (_how, service, connect, relays) => {
+    await press("Voice");
+    expect(title()).toBe("Voice mode");
+    expect(caption()).toBe("Choose a service to talk to A");
+    await press(service);
+    expect(server.openVoice).not.toHaveBeenCalled();
+    await connect();
+    expect(settings()).toBeNull();
+    expect(openedFor()).toEqual(["A"]);
+    expect(server.openVoice.mock.calls[0]?.[0].relays).toBe(relays);
+  });
+
+  it("waits for the person to come back from the sign-in page", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    await press("Voice");
+    await press(/^ChatGPT/);
+    await press(/^Sign in/);
+    expect(server.openVoice).not.toHaveBeenCalled();
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    await rosterChanges();
+    expect(openedFor()).toEqual(["A"]);
+    expect(settings()).toBeNull();
+  });
+
+  it("starts nothing if Settings closed before the person came back", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    await press("Voice");
+    await press(/^ChatGPT/);
+    await press(/^Sign in/);
+    await press("Close user settings");
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    await rosterChanges();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["closing Settings", () => press("Close user settings")],
+    ["opening another section", () => press("Usage")],
+    ["choosing another connection", () => press(/^Cartesia/)],
+    ["changing bot", () => go("/app/B")],
+  ])("starts nothing later after %s", async (_way, leave) => {
+    await press("Voice");
+    await press(/^Google Gemini/);
+    await leave();
+    if (!settings()) await act(async () => ui.overlays.openSettings("voice"));
+    await act(async () =>
+      document.querySelector<HTMLElement>("[data-testid=settings-nav-voice]")!.click(),
+    );
+    await settle();
+    if (button(/^Voice mode/)) await press(/^Voice mode/);
+    expect(caption()).toBeUndefined();
+    await press(/^Google Gemini/);
+    await pasteKey();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("starts nothing for a service connected from another window", async () => {
+    await press("Voice");
+    connected.push("gemini");
+    await rosterChanges();
+    await press("Close voice settings");
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("leads from a voice that could not open to what repairs it, starting nothing", async () => {
+    connected = ["openai"];
+    act(() => root.unmount());
+    await load("/app/A");
+    async function failWith(end: "refused" | "quota") {
+      await press("Voice");
+      await act(async () => server.openVoice.mock.lastCall![0].onEnd(end));
+      await settle();
+    }
+    await failWith("refused");
+    await press("Reconnect");
+    expect(live()!.textContent).not.toContain("ChatGPT");
+    expect(button(/^Sign in/)).toBeDefined();
+    await press("Close user settings");
+
+    await failWith("quota");
+    await press("Change service");
+    expect(title()).toBe("Voice mode");
+    expect(caption()).toBeUndefined();
+    await press(/^Google Gemini/);
+    await pasteKey();
+    expect(title()).toBe("Voice mode");
+    expect(server.openVoice).toHaveBeenCalledTimes(2);
+  });
+
+  it("comes back to Voice mode from a connection opened in Settings, starting nothing", async () => {
+    await act(async () => ui.overlays.openSettings("voice"));
+    await settle();
+    await press(/^Voice mode/);
+    expect(caption()).toBeUndefined();
+    await press(/^Google Gemini/);
+    await pasteKey();
+    expect(title()).toBe("Voice mode");
+    expect(button("Google Gemini")?.getAttribute("aria-pressed")).toBe("true");
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens Settings straight on a connection, or on Voice mode asking for no bot", async () => {
+    const connection = { key: "model:openai-codex", title: "ChatGPT" } as const;
+    await act(async () => ui.overlays.openSettings("providers", { connection }));
+    await settle();
+    expect(button(/^Sign in/)).toBeDefined();
+    await press("Close user settings");
+
+    await act(async () => ui.overlays.openVoiceSettings());
+    await settle();
+    expect(title()).toBe("Voice mode");
+    expect(caption()).toBeUndefined();
+    await press(/^Google Gemini/);
+    await pasteKey();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
 });

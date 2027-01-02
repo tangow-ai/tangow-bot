@@ -9,6 +9,7 @@ import type {
 import { BackgroundTaskSchema } from "@tangow/contracts";
 import type { ThreadEntries } from "@tangow/core";
 import {
+  activeThreadRuns,
   applyEntryEvent,
   isActive,
   isRunTerminalEvent,
@@ -27,6 +28,7 @@ const runTriggers = new Set<Run["trigger"]>([
   "routine",
   "resume",
   "follow_up",
+  "reaction",
   "spawn",
   "skill",
   "bot_message",
@@ -71,12 +73,6 @@ const computerStates: ReadonlySet<unknown> = new Set<ComputerStatus["state"]>([
   "suspended",
   "error",
 ]);
-
-export function activeThreadRuns(
-  thread: Pick<ThreadState, "activeRuns" | "run"> | null,
-): NonNullable<ThreadState["activeRuns"]> {
-  return thread?.activeRuns ?? (thread?.run ? [thread.run] : []);
-}
 
 /**
  * Reflect a committed direct-message send before its follow-up snapshot arrives.

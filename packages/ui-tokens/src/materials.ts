@@ -106,6 +106,59 @@ export const narrowBackgroundFade = 22;
 /** Widths below this take the `narrow` ambient (Tailwind's `md`). */
 export const narrowMaxWidth = 767;
 
+/**
+ * The light on the window's edges while a voice opens: one pale tint per clay, from its own hue
+ * (red leans to peach, so it never reads as an alarm). It is blended over the whole app, so that it
+ * tints what is pale and leaves ink as it is in light, and only adds light in dark.
+ */
+export const voiceLight = {
+  tint: {
+    ball: { light: "rgba(252, 192, 165, 0.88)", dark: "rgba(192, 112, 83, 0.53)" },
+    capsule: { light: "rgba(186, 195, 255, 0.88)", dark: "rgba(121, 127, 214, 0.53)" },
+    block: { light: "rgba(186, 240, 206, 0.88)", dark: "rgba(40, 126, 82, 0.53)" },
+  },
+  blend: { light: "multiply", dark: "screen" },
+  /** How far it reaches inwards, in px, and at phone width. */
+  reach: 50,
+  reachNarrow: 32,
+  /** Opacity of the frame that stays lit, of the light that sweeps down, and of the still frame under reduced motion. */
+  frame: 0.32,
+  sweep: 0.69,
+  still: 0.58,
+} as const satisfies {
+  tint: Record<string, PerAppearance>;
+  blend: PerAppearance;
+  [key: string]: unknown;
+};
+
+/** A bot's clay for thin marks on glass, its voice in the pill's bars: its hue, at 3:1 or more. */
+export const voiceClay = {
+  ball: { light: "#a34b50", dark: "#c9757a" },
+  capsule: { light: "#8287ad", dark: "#9297be" },
+  block: { light: "#67937a", dark: "#96bca3" },
+} as const satisfies Record<string, PerAppearance>;
+
+/**
+ * The low wave of the voice's bars while the bot thinks, in shares of the tallest bar: all rise to
+ * `base`, and a `crest` goes from the microphone, past the last bar, to the bot's head, over and over.
+ */
+export const voiceWave = {
+  base: 0.3,
+  crest: 0.3,
+  spread: 1.1,
+  msPerBar: 200,
+  /** In bars: the five it crosses, and enough on each side for it to come and go unseen. */
+  length: 8,
+  riseMs: 50,
+  fallMs: 170,
+  /** Long enough to learn whether an answer is coming: the bars wait for it at the wave's height. */
+  holdMs: 700,
+  holdFadeMs: 500,
+} as const;
+
+/** Each bar's height in the arch that stands in for the wave and the bot's voice under reduced motion. */
+export const voiceArch = [0.3, 0.45, 0.6, 0.45, 0.3] as const;
+
 /** The scroll edge's backdrop blur under the header, in px. */
 export const scrollEdgeBlur = 20;
 

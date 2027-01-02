@@ -123,7 +123,8 @@ import {
   startTeamChatBridge,
   TEAM_CHAT_STARTUP_SHUTDOWN_MS,
 } from "./team-chat-startup.js";
-import { mountVoiceHttpRoutes } from "./voice.js";
+import { mountVoiceHttpRoutes, openLiveVoice } from "./voice.js";
+import { createLiveVoiceSessions } from "./voice-live.js";
 import { mountWebhookHttpRoutes } from "./webhook.js";
 
 export interface AppHandles {
@@ -140,6 +141,8 @@ export interface AppHandles {
   mcpGrants: McpGrants;
   executor: ReturnType<typeof createRunExecutor>;
   runtime: AgentRuntime;
+  /** Stopped before the HTTP server closes; `stop` covers callers without one. */
+  liveVoice: { shutdown: () => Promise<void> };
   stop: () => Promise<void>;
 }
 
@@ -495,7 +498,11 @@ export async function createApp(
   const oauthEnabled = mcpOAuthEnabled(env);
   const oauthHandler = createMcpOAuthHandler(auth, prisma, env.authSecret, oauthEnabled);
   const externalAgents = createExternalAgents(prisma, env);
+  const liveVoice = createLiveVoiceSessions(prisma, (request, context) =>
+    openLiveVoice({ prisma, secrets }, request, context),
+  );
   const router = createRouter({
+    liveVoice,
     prisma,
     workerLifecycle: workers.lifecycle,
     skillLock,
@@ -938,7 +945,9 @@ export async function createApp(
     mcpGrants: grants,
     executor,
     runtime,
+    liveVoice,
     stop: async () => {
+      await liveVoice.shutdown();
       // Abort in-flight continueRun boot waits before draining jobs so stop() cannot sit
       // on waitForComputerReady for the full boot-wait window during shared Postgres journeys.
       shutdown.abort();

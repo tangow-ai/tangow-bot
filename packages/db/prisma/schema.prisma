@@ -34,6 +34,10 @@ model User {
   tidiedHash                  String?
   memoryModelProvider         String?
   memoryModelId               String?
+  /// The voice catalog entry the person chose for voice mode. Null, or no longer connected: automatic.
+  liveVoiceProvider           String?
+  /// The voice they chose for voice mode. Null, or not one of the service in effect: its first voice.
+  liveVoiceId                 String?
   /// The person's primary bot: a top-level bot of theirs in their personal space. The only marker.
   primaryBotId                String?                      @unique
   primaryBot                  Bot?                         @relation("UserPrimaryBot", fields: [primaryBotId], references: [id], onDelete: SetNull)
@@ -618,6 +622,10 @@ model Thread {
   dreamedSeq             Int?
   nextEventSeq           Int                   @default(0)
   unread                 Boolean               @default(false)
+  /// While this is in the future, a live voice is on in this thread.
+  liveVoiceUntil         DateTime?
+  /// When the latest live voice began: it does not say what an earlier one was asked.
+  liveVoiceSince         DateTime?
   // The main session. The database fills it: a uuid default, and the threads_create_main_session
   // trigger inserts the matching sessions row, so every thread has its log from its first insert.
   sessionId              String                @unique @default(dbgenerated("(gen_random_uuid())::text"))

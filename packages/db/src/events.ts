@@ -34,6 +34,7 @@ import {
   validateSpawnBotArgs,
   valueAt,
   withValueAt,
+  withVoiceContext,
 } from "@tangow/core";
 import { approvalEffectKey } from "@tangow/core/node/approval-effect-key";
 import { getLogger } from "@tangow/logging";
@@ -872,7 +873,10 @@ export async function claimSteering(
       return {
         id: item.id,
         messageId: item.messageId,
-        text: run.trigger === "helper" ? fromParent(text) : text,
+        text:
+          run.trigger === "helper"
+            ? fromParent(text)
+            : withVoiceContext(text, valueAt(item.message.payload, ["voice"]) === true),
         blocks,
         untrusted: item.untrusted,
       };
@@ -1427,6 +1431,7 @@ export interface ResumeAskWithComposerTextInput {
   spaceId: string;
   threadId: string;
   runId: string;
+  voice?: true;
   agent?: { name: string };
   /** Free text typed in the main composer while the run is parked on an ask. */
   text: string;
@@ -1521,7 +1526,7 @@ export async function resumeAskWithComposerTextInTransaction(
     data: {
       prompt: input.agent
         ? renderExternalAgentMessage(input.agent, input.text)
-        : buildComposerResumePrompt(text, pendingAsk.questions),
+        : buildComposerResumePrompt(withVoiceContext(text, input.voice), pendingAsk.questions),
     },
   });
   if (task.count !== 1) throw new Error("Run task was not available to answer");

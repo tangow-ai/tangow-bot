@@ -33,6 +33,8 @@ import {
   personSpaces,
   readableMemoryGroups,
   visibleObservations,
+  voiceMessage,
+  voiceReply,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { localIso } from "./current-time.js";
@@ -115,6 +117,7 @@ type Conversation = { userId: string; sessionId: string } & (
 );
 type Message = Pick<SessionEntry, "id" | "seq" | "type" | "payload" | "createdAt" | "runId"> & {
   author: string;
+  voice: boolean | null;
   authorId: string;
   name?: string;
   replyTo: string | null;
@@ -175,12 +178,13 @@ async function messages(
   const rows: (Message & { text: string })[] = [];
   for (let offset = 0; rows.length < limit; offset += limit) {
     const page = await db.$queryRaw<Message[]>`
-      SELECT e.id, e.seq, e.type, e.payload, e."createdAt",
+      SELECT e.id, e.seq, e.type, e.payload, ${voiceMessage} AS voice, e."createdAt",
         e.payload->'replyTo'->>'entryId' AS "replyTo", e.payload->'replyTo'->>'quote' AS quote,
         CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
           THEN NULL ELSE e."runId" END AS "runId",
         COALESCE(e.payload->>'authorId', t."userId") AS "authorId", b.name,
-        CASE WHEN ${channel ? channelPersonMessage : personMessage} THEN 'person' WHEN e.type = 'user.message' THEN 'external' ELSE 'bot' END AS author
+        CASE WHEN ${channel ? channelPersonMessage : personMessage} THEN 'person' WHEN e.type = 'user.message' THEN 'external'
+          WHEN ${voiceReply} THEN 'voice' ELSE 'bot' END AS author
       FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
       LEFT JOIN bots b ON b.id = e."botId"
       WHERE t."userId" = ${scope.userId} AND ${thread} AND e."sessionId" = ${scope.sessionId}
@@ -265,6 +269,7 @@ async function nightBatch(
     id: row.id,
     date: date(row.createdAt),
     author: row.author,
+    voice: row.voice || undefined,
     name: row.name,
     text: row.text,
     quote: row.quote ?? undefined,
@@ -782,10 +787,11 @@ async function reviewApps(
         select: { text: true },
       });
       const recent = await messages(prisma, scope, Prisma.sql`TRUE`, messageLimit, true);
-      const history = recent.reverse().map(({ id, createdAt, author, text }) => ({
+      const history = recent.reverse().map(({ id, createdAt, author, voice, text }) => ({
         id,
         date: createdAt,
         author,
+        voice: voice || undefined,
         text: text.slice(0, 2000),
       }));
       const prompt = JSON.stringify({

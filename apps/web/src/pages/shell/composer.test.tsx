@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ComponentProps, ReactNode, Ref } from "react";
-import { act, forwardRef } from "react";
+import { act, createRef, forwardRef } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -444,7 +444,7 @@ describe("Composer dictation forced-cancel paths", () => {
     container.remove();
   });
 
-  it("starting the call cuts dictation off and the composer keeps its draft", () => {
+  it("starting voice mode cuts dictation off and the composer keeps its draft", () => {
     const { container, root } = mount();
     act(() => {
       typeInto(draftTextarea(container), "keep me");
@@ -453,8 +453,8 @@ describe("Composer dictation forced-cancel paths", () => {
       button(container, "Dictate").click();
     });
 
-    // The thread header's call button cancels the shared `dictation` instance
-    // before opening the call; simulate that external stop reaching it.
+    // Opening voice mode cancels the shared `dictation` instance; simulate that
+    // external stop reaching it.
     act(() => {
       dictationMock.stop("cancel");
     });
@@ -511,6 +511,45 @@ describe("Composer while a bot runs", () => {
     expect(onStop).not.toHaveBeenCalled();
     expect(field.value).toBe("");
     expect(queryButton(container, "Stop")).toBeTruthy();
+    unmount(root, container);
+  });
+
+  it("offers voice only in an empty composer at rest, and drops dictation while it is on", () => {
+    const onVoice = vi.fn();
+    const { container, root } = mount({ onVoice });
+    act(() => button(container, "Voice").click());
+    expect(onVoice).toHaveBeenCalledOnce();
+    const enter = (repeat: boolean) =>
+      button(container, "Voice").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true, cancelable: true }),
+      );
+    act(() => expect([enter(false), enter(true)]).toEqual([true, false]));
+    act(() => typeInto(draftTextarea(container), "a draft"));
+    expect(queryButton(container, "Voice")).toBeNull();
+    unmount(root, container);
+
+    const working = mount({ onVoice, running: true });
+    expect(queryButton(working.container, "Stop")).not.toBeNull();
+    expect(queryButton(working.container, "Voice")).toBeNull();
+    unmount(working.root, working.container);
+
+    const sending = mount({ onVoice, sending: true });
+    expect(queryButton(sending.container, "Voice")).toBeNull();
+    unmount(sending.root, sending.container);
+
+    const on = mount({ voiceOn: true });
+    expect(queryButton(on.container, "Dictate")).toBeNull();
+    unmount(on.root, on.container);
+  });
+
+  it.each([
+    ["the voice disc at rest", {}, "Voice"],
+    ["the message field while a bot runs", { running: true }, "Message Maya"],
+  ])("takes focus back on %s", (_where, change, label) => {
+    const composerFocusRef: ComponentProps<typeof Composer>["composerFocusRef"] = createRef();
+    const { container, root } = mount({ onVoice: vi.fn(), composerFocusRef, ...change });
+    act(() => composerFocusRef.current?.focus());
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(label);
     unmount(root, container);
   });
 });

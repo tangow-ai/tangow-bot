@@ -1,10 +1,12 @@
 import type { Bot, ProductEvent } from "@tangow/contracts";
+import { botWordsOf, isSecretAskBlock } from "@tangow/core";
 import type { RefObject } from "react";
 import { useCallback, useRef } from "react";
 import {
   deliverBrowserNotification as deliverNativeBrowserNotification,
   shouldNotifyBrowser,
 } from "../../lib/browser-notifications";
+import type { LiveVoice } from "./use-voice";
 
 type PendingBrowserNotification = {
   event: ProductEvent;
@@ -13,11 +15,36 @@ type PendingBrowserNotification = {
   groupNotification: boolean;
 };
 
+/** The voice whose reports replace desktop notifications: none while it opens or is paused, and a
+    silent one only while its card floats over the other apps and no secret is awaited: its card
+    then hides what it says. */
+export function reportingVoice(
+  live: Pick<LiveVoice, "phase" | "silent" | "reports" | "microphone"> | null,
+  afloat: boolean,
+) {
+  if (live?.phase !== "on") return undefined;
+  if (live.silent && (!afloat || live.microphone === "held")) return undefined;
+  return { silent: live.silent, reports: live.reports };
+}
+
 /**
  * Notifies the browser when a run the person is not watching finishes, and
  * holds notifications back until the permission prompt is answered.
  */
-export function useBrowserNotifications(botsRef: RefObject<Bot[]>) {
+export function useBrowserNotifications(
+  botsRef: RefObject<Bot[]>,
+  voiceRef: RefObject<ReturnType<typeof reportingVoice>>,
+) {
+  const voiceReports = useCallback((event: ProductEvent): boolean => {
+    const voice = voiceRef.current;
+    const words = botWordsOf(event);
+    const runId = words[0]?.runId ?? event.runId;
+    if (!voice || !runId || !voice.reports.has(runId)) return false;
+    return !(
+      voice.silent &&
+      words.some((said) => said.type === "assistant.ask" && isSecretAskBlock(said.payload.block))
+    );
+  }, []);
   const notifiedBrowserEvents = useRef(new Set<string>());
   const pendingBrowserNotifications = useRef(new Map<string, PendingBrowserNotification>());
   const deliverBrowserNotification = useCallback((pending: PendingBrowserNotification): boolean => {
@@ -56,6 +83,7 @@ export function useBrowserNotifications(botsRef: RefObject<Bot[]>) {
     ) => {
       const botId = event.botId;
       if (typeof botId !== "string") return;
+      if (voiceReports(event)) return;
       const eligible = shouldNotifyBrowser(event, {
         subscribedThreadId: subscribedThreadId ?? "",
         initialCursor,
@@ -83,7 +111,7 @@ export function useBrowserNotifications(botsRef: RefObject<Bot[]>) {
         pendingBrowserNotifications.current.set(event.threadId, pending);
       }
     },
-    [deliverBrowserNotification],
+    [deliverBrowserNotification, voiceReports],
   );
   return { notifyBrowserForEvent, flushPendingBrowserNotifications };
 }

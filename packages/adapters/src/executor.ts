@@ -2730,7 +2730,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           : routedTools;
         // A worker does file work and commands itself, so its computer starts on first use.
         if (!refusal && !plansWorker && storedComputer) {
-          await runComputer?.start(context);
+          await runComputer?.use(context);
         }
         let currentTurnFiles: Awaited<ReturnType<typeof materializeCurrentTurnFiles>>;
         try {
@@ -8091,9 +8091,19 @@ async function computerScreenToolResult(
   return finish ? finish(result) : result;
 }
 
+type NotifyingRun = {
+  id: string;
+  spaceId: string;
+  userId: string;
+  botId: string;
+  threadId: string;
+  trigger: string;
+  sourceMessageId: string | null;
+};
+
 export async function runNotificationsEnabled(
   prisma: PrismaClient,
-  run: { spaceId: string; userId: string; botId: string; threadId: string },
+  run: NotifyingRun,
   opts?: {
     /** A subscribed routine (`notify === true`) pages regardless of the bot's own
         notifyOnFinish preference — the user opted into this routine specifically. */
@@ -8112,6 +8122,8 @@ export async function runNotificationsEnabled(
       thread: {
         select: {
           groupId: true,
+          liveVoiceUntil: true,
+          liveVoiceSince: true,
           group: {
             select: { people: { where: { userId: run.userId }, select: { muted: true } } },
           },
@@ -8119,6 +8131,22 @@ export async function runNotificationsEnabled(
       },
     },
   });
+  // A live voice says what comes of what the person asked it aloud, so those runs stay silent while
+  // it is on. What they typed or asked an earlier voice, and a run that started by itself, notify.
+  const { liveVoiceUntil: until, liveVoiceSince: since } = source?.thread ?? {};
+  if (until && since && until > new Date() && run.sourceMessageId) {
+    const asked = await prisma.sessionEntry.findUnique({
+      where: { id: run.sourceMessageId },
+      select: { type: true, payload: true, seq: true, createdAt: true },
+    });
+    if (
+      asked &&
+      asked.createdAt >= since &&
+      (asked.payload as { voice?: true }).voice &&
+      (run.trigger === "user" || (await followUpSourceRole(prisma, run, asked)) === "user")
+    )
+      return false;
+  }
   // A group its person silenced stays quiet, even for a routine they subscribed to.
   return notificationsEnabled({
     groupId: source?.thread.groupId ?? null,
@@ -8178,7 +8206,7 @@ export async function notificationAvatar(
 
 async function notifyRun(
   deps: ExecutorDeps,
-  run: { spaceId: string; userId: string; botId: string; threadId: string },
+  run: NotifyingRun,
   message: NotificationMessage,
   opts?: { forceEnabled?: boolean },
 ) {

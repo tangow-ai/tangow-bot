@@ -6,6 +6,11 @@
   "expo": {
     "autolinking": {
       "nativeModulesDir": "./modules",
+      "android": {
+        "exclude": [
+          "react-native-webrtc"
+        ]
+      },
       "ios": {
         "buildFromSource": [
           "react-native-screens"
@@ -77,6 +82,7 @@
     "react-native-screens": "4.26.2",
     "react-native-svg": "15.15.4",
     "react-native-web": "0.21.2",
+    "react-native-webrtc": "155.0.2",
     "react-native-webview": "13.16.1",
     "react-native-worklets": "0.10.1"
   },

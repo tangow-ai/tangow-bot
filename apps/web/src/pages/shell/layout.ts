@@ -117,6 +117,15 @@ export function panelIsOpen(
   return Boolean(panel && (active || activeGroup || panel === "create"));
 }
 
+export function conversationAway(shell: {
+  mobileSidebarOpen: boolean;
+  library: { open: boolean };
+  yourTurn: { open: boolean; peek: unknown };
+}): boolean {
+  const { yourTurn } = shell;
+  return shell.mobileSidebarOpen || shell.library.open || (yourTurn.open && !yourTurn.peek);
+}
+
 /** Below Tailwind's `md`: the phone layout, where the bot list is its own page. */
 export const PHONE_MEDIA = "(max-width: 767px)";
 

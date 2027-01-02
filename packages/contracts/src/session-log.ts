@@ -219,6 +219,7 @@ const EntryShapes = z.discriminatedUnion("type", [
   entry(
     "user.message",
     UserMessagePayload.extend({
+      voice: z.literal(true).optional(),
       ...risen,
       /** The bots a group send addressed, in order: a replay of the send lists their runs so. */
       targets: z.array(z.string().min(1)).optional(),
@@ -333,7 +334,7 @@ const EntryShapes = z.discriminatedUnion("type", [
     botId: Id,
     runId: z.never().optional(),
     type: z.literal("bot.text"),
-    payload: BlocksPayload,
+    payload: BlocksPayload.extend({ voice: z.literal(true).optional() }),
   }),
   entry(
     "handoff",
@@ -772,6 +773,8 @@ export const ThreadItemSchema = z.discriminatedUnion("kind", [
       blocks: z.array(MessageBlock),
       /** It holds the open run's streamed text, which its next entry replaces. */
       live: z.literal(true).optional(),
+      /** The voice assistant said it alone: never the bot's own words. */
+      voice: z.literal(true).optional(),
       ...itemOrigin,
     }),
   ]),

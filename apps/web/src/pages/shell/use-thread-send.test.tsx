@@ -22,6 +22,7 @@ import { useThreadSend } from "./use-thread-send";
 const UNSENT = "Argh, your message didn't send";
 const setSendError = vi.fn();
 const refreshThread = vi.fn();
+const onSentToBot = vi.fn();
 let rewindArtifacts: { id: string; name: string }[] = [];
 let pendingAttachments: { id: string; threadKey: string; file: File }[] = [];
 let entries: unknown[] = [];
@@ -56,6 +57,7 @@ function Sender() {
       setSendError,
     },
     showLatest: () => undefined,
+    onSentToBot,
     flushPendingBrowserNotifications: () => undefined,
   } as unknown as Parameters<typeof useThreadSend>[0]);
   return null;
@@ -81,6 +83,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setSendError.mockClear();
   refreshThread.mockReset();
+  onSentToBot.mockReset();
   rpc.threads.send.mockReset();
   rpc.routines.testRun.mockReset();
   rpc.artifacts.create.mockReset();
@@ -123,6 +126,15 @@ it("does not call a delivered message unsent when the refresh after it fails", a
   refreshThread.mockRejectedValue(new TypeError("Failed to fetch"));
   expect(await send()).toBe(true);
   expect(setSendError).toHaveBeenLastCalledWith(null);
+});
+
+it("tells of a message to the bot once it is delivered, not when it fails", async () => {
+  rpc.threads.send.mockRejectedValueOnce(lost());
+  rpc.threads.send.mockResolvedValue({ runId: null, taskId: null });
+  await send();
+  expect(onSentToBot).not.toHaveBeenCalled();
+  await send();
+  expect(onSentToBot).toHaveBeenCalledExactlyOnceWith("bot");
 });
 
 it("does not start a mentioned routine again when its message is sent again", async () => {

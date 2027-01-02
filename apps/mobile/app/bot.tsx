@@ -10,6 +10,7 @@ import { KnowledgeTab } from "../components/bot-page/knowledge-tab";
 import { RoutinesTab, useRoutines } from "../components/bot-page/routines-tab";
 import { SettingsTab } from "../components/bot-page/settings-tab";
 import { useHeaderMenu } from "../components/native-menu";
+import { VoiceRoom } from "../components/voice-layer";
 import type { MobileMe } from "../lib/api";
 import { rpc } from "../lib/api";
 import {
@@ -24,6 +25,7 @@ import { botRunEpoch, subscribeBotRunEnds } from "../lib/bot-page-state";
 import type { BotTab } from "../lib/bot-tab";
 import { useI18n } from "../lib/i18n";
 import { backToTabList } from "../lib/tab-navigation";
+import { DETACHED_DROP } from "../lib/voice-pill-shape";
 
 /**
  * The bot's page, pushed from its thread: who it is at the top, then Activity, Routines, Knowledge
@@ -167,6 +169,7 @@ export default function BotPageScreen() {
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
       >
+        <VoiceRoom height={DETACHED_DROP} />
         {page ? (
           <>
             <BotHero
