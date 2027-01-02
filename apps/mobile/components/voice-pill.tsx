@@ -1,5 +1,6 @@
 import MaskedView from "@react-native-masked-view/masked-view";
-import { materials, motion, radii, sizes } from "@tangow/ui-tokens";
+import { characterById } from "@tangow/contracts";
+import { materials, motion, radii, sizes, voiceLight } from "@tangow/ui-tokens";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -19,6 +20,7 @@ import { commitHaptic, microphoneHaptic } from "../lib/haptics";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
+import { pillFillAt } from "../lib/voice-light";
 import { AVATAR, END, GAP, NAME_GAP, pillAt, pillStops, START } from "../lib/voice-pill-shape";
 import { BotAvatar } from "./bot-avatar";
 import { GlassBackdrop } from "./glass";
@@ -59,6 +61,7 @@ export function VoicePill({
   bot,
   voice,
   place,
+  gathered,
   onPressBot,
   onResume,
   onToggleMicrophone,
@@ -70,6 +73,8 @@ export function VoicePill({
   voice: VoiceView | null;
   /** From 0 in the header to 1 on the row below it, on the finger's own progress. */
   place: SharedValue<number>;
+  /** How long the opening light has been on its way into the pill, in ms. */
+  gathered: SharedValue<number>;
   onPressBot: () => void;
   onResume: () => void;
   onToggleMicrophone: () => void;
@@ -137,6 +142,7 @@ export function VoicePill({
   const lifted = useAnimatedStyle(() => ({
     opacity: interpolate(place.get(), [0, DROP_SPAN], [0, 1], "clamp"),
   }));
+  const filled = useAnimatedStyle(() => ({ opacity: 0.5 * pillFillAt(gathered.get()) }));
   const lead = useAnimatedStyle(() => ({
     transform: [{ translateX: inset.get() + START * shape.get().ends }],
   }));
@@ -170,6 +176,7 @@ export function VoicePill({
   if (!view) return null;
   const muted = view.microphone !== "open";
   const ink = tokens.foreground;
+  const light = voiceLight.tint[characterById(bot.avatarCharacter).shape][appearance];
   const title = nativeTextStyle("title", { size: 17, weight: 600 });
   const stop = stops[!present ? "title" : paused ? "paused" : opens ? "talk" : "cross"];
   return (
@@ -195,6 +202,18 @@ export function VoicePill({
               lifted,
             ]}
           />
+          <Animated.View style={[StyleSheet.absoluteFill, filled]}>
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  borderRadius: radii.pill,
+                  backgroundColor: light,
+                  boxShadow: `0 0 22px 6px ${light}`,
+                },
+              ]}
+            />
+          </Animated.View>
         </Animated.View>
         <Animated.View style={[styles.lead, lead]}>
           <PressScale

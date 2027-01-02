@@ -17,7 +17,7 @@ const LEAST_NAME = 48;
 
 /** One state of the pill at rest: how wide it is, and how much of the bot's name it shows. */
 type Stop = { width: number; name: number };
-const mix = (from: number, to: number, share: number) => {
+export const mix = (from: number, to: number, share: number) => {
   "worklet";
   return from + (to - from) * share;
 };
