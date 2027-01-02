@@ -86,6 +86,8 @@ let peer: FakePeer;
 let meter: { close: ReturnType<typeof vi.fn>; state: string };
 /** macOS hands the app zeros in place of the microphone. */
 let silenced: boolean;
+/** The speakers started: until then the meter holds zeros, though its context says it runs. */
+let renders: boolean;
 /** Each tone the app played. */
 let tones: ReturnType<typeof vi.fn>;
 /** How loud each side is, from 0 to 255. */
@@ -157,6 +159,7 @@ beforeEach(() => {
   tones = vi.fn();
   loud = { microphone: 255, voice: 0 };
   silenced = false;
+  renders = true;
   track = new FakeTrack();
   sound = new FakeTrack();
   getUserMedia = vi.fn(async () => new FakeStream([track]));
@@ -175,6 +178,11 @@ beforeEach(() => {
     class {
       close = vi.fn();
       state = "running";
+      rendered = 0;
+      get currentTime() {
+        if (this.state === "running" && renders) this.rendered = performance.now() / 1_000;
+        return this.rendered;
+      }
       createAnalyser = () => {
         const analyser = {
           fftSize: 2_048,
@@ -207,7 +215,6 @@ beforeEach(() => {
         start: tones,
         stop() {},
       });
-      currentTime = 0;
       constructor() {
         meter = this;
       }
@@ -519,6 +526,11 @@ describe("a microphone turned off in macOS while the app runs", () => {
       () => (meter.state = "suspended"),
       () => (meter.state = "running"),
     ],
+    [
+      "the speakers take time to start, as Bluetooth ones do when the microphone opens",
+      () => (renders = false),
+      () => (renders = true),
+    ],
   ])("does not count the time when %s", async (_why, start, stop) => {
     const opened = await openReady();
     start(opened);
@@ -548,8 +560,12 @@ describe("a microphone turned off in macOS while the app runs", () => {
     expect(onEnd).toHaveBeenCalledExactlyOnceWith("blocked");
   });
 
-  it("keeps a virtual microphone, which may give zeros until the person speaks", async () => {
-    track.label = "Noise remover (Virtual)";
+  it.each([
+    "Noise remover (Virtual)",
+    "Noise remover and headset (Aggregate)",
+    "iPhone Microphone",
+  ])("keeps %s, which may give zeros while it works", async (label) => {
+    track.label = label;
     const { onEnd } = await openReady();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(onEnd).not.toHaveBeenCalled();

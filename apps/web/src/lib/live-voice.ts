@@ -7,6 +7,8 @@ import { rpc } from "./rpc";
 const ICE_GATHERING_LIMIT_MS = 1_000;
 const SILENCE_SAMPLE_MS = 50;
 const SILENT_SAMPLES = 40;
+/** How Chromium ends the name of a real Mac microphone: with its connection, or its USB ids. */
+const REAL_MICROPHONE = /\((Built-in|Bluetooth|Bluetooth LE|[0-9a-f]{4}:[0-9a-f]{4})\)$/;
 const BAR_BINS = [4, 2, 1, 3, 5];
 /** Two soft rising notes, 0.3 s in all. */
 const CUE_NOTES = [
@@ -172,16 +174,16 @@ function listen(stream: MediaStream) {
 /**
  * macOS gives an app exact zeros, not an error, once its microphone is turned off while the app runs.
  * A live microphone gives noise even in a quiet room. Once heard, only the Mac's own one is still
- * watched: a headset muted by its own button looks the same. A virtual one may give zeros between
- * two sentences.
+ * watched: a headset muted by its own button looks the same. A virtual or combined one may give zeros
+ * between two sentences, and an iPhone while it connects.
  */
 function watchSilence(stream: MediaStream, meter: ReturnType<typeof listen>, onSilent: () => void) {
   const track: CountedTrack | undefined = stream.getTracks()[0];
-  // Chromium ends a Mac microphone's name with the way it is connected.
-  if (!track || track.label.endsWith("(Virtual)")) return;
+  if (!track || !REAL_MICROPHONE.test(track.label)) return;
   const builtIn = track.label.endsWith("(Built-in)");
   let silentSamples = 0;
   let delivered = 0;
+  let rendered = 0;
   const timer = setInterval(() => {
     if (!meter.microphone.silent()) {
       silentSamples = 0;
@@ -190,9 +192,11 @@ function watchSilence(stream: MediaStream, meter: ReturnType<typeof listen>, onS
     }
     const before = delivered;
     delivered = track.stats?.deliveredFrames ?? 0;
-    // A Bluetooth microphone gives no frame at all while it wakes.
-    const listening = track.enabled && !track.muted && meter.context.state === "running";
-    if (listening && delivered > before) silentSamples += 1;
+    const renderedBefore = rendered;
+    rendered = meter.context.currentTime;
+    // The meter holds zeros until both sides run, and the context says "running" before it renders.
+    const fresh = delivered > before && rendered > renderedBefore;
+    if (track.enabled && !track.muted && fresh) silentSamples += 1;
     if (silentSamples >= SILENT_SAMPLES) onSilent();
   }, SILENCE_SAMPLE_MS);
   return () => clearInterval(timer);
