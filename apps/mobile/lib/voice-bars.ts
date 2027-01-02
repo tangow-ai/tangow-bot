@@ -35,12 +35,7 @@ export function drawBars(
   const reach = (value: number, target: number, up: number, down: number) =>
     value + (target - value) * (1 - Math.exp(-elapsed / (target > value ? up : down)));
   const loudness = reach(from.loudness, level, LOUDER_MS, QUIETER_MS);
-  const wave = reach(
-    from.wave,
-    next.thinking && !silent ? 1 : 0,
-    voiceWave.riseMs,
-    voiceWave.fallMs,
-  );
+  const wave = reach(from.wave, next.thinking ? 1 : 0, voiceWave.riseMs, voiceWave.fallMs);
   const soundAt = level > SOUND_FLOOR ? at : from.soundAt;
   const holdLeft = (soundAt + voiceWave.holdMs + voiceWave.holdFadeMs - at) / voiceWave.holdFadeMs;
   const held = silent ? 0 : voiceWave.base * Math.min(1, Math.max(0, holdLeft));
