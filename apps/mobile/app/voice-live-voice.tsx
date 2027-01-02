@@ -1,14 +1,12 @@
 import { useNavigation, useRouter } from "expo-router";
 import { ScrollView } from "react-native";
 import { ChoiceSections, LoadFailed, LoadingRows, QuietLine } from "../components/bot-page/kit";
-import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
 import { liveVoiceChoice } from "../lib/voice-live";
 
 /** The voice of the chosen service; a tap saves it and goes back, a failure stays here. */
 export default function VoiceModeVoiceScreen() {
-  const { t } = useI18n();
   const router = useRouter();
   const navigation = useNavigation();
   const tokens = useMobileTokens();
