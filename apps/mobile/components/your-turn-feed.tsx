@@ -14,7 +14,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import type { MobileSpace } from "../lib/api";
-import { captureApiRequestContext, rpc } from "../lib/api";
 import { resolveMobileAppearance } from "../lib/appearance";
 import { questionCardOf } from "../lib/ask-card";
 import { CHAT_MOTION } from "../lib/chat-motion";
@@ -25,7 +24,7 @@ import { native, useThemedStyles } from "../lib/native";
 import { sharedWithMe } from "../lib/shared-bot";
 import { nativeTextStyle } from "../lib/typography";
 import type { Answered, Phase } from "../lib/your-turn-feed";
-import { visibleItems } from "../lib/your-turn-feed";
+import { answerYourTurn, visibleItems } from "../lib/your-turn-feed";
 import { ApprovalCard } from "./approval-card";
 import { BotAvatar } from "./bot-avatar";
 import type { MessageActionProps } from "./message-actions-sheet";
@@ -99,20 +98,8 @@ export function YourTurnFeed({
   const visible = useMemo(() => visibleItems(items, done), [items, done]);
 
   async function answer(item: YourTurnItem, question: boolean, text: string, edits?: CardEdits) {
-    // The card's own space, whichever space is selected.
-    const requestContext = await captureApiRequestContext(item.spaceId);
     try {
-      await rpc(
-        "threads/answer",
-        {
-          ...(item.groupId ? { groupId: item.groupId } : { botId: item.botId }),
-          runId: item.runId,
-          messageId: item.entryId,
-          answer: text,
-          ...(edits ? { edits } : {}),
-        },
-        { requestContext },
-      );
+      await answerYourTurn(item, text, edits);
     } catch (error) {
       // The answer may have landed anyway: reload, and let the card show its own error.
       onAnswered();

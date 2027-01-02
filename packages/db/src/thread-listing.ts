@@ -59,6 +59,7 @@ const PREVIEW_TYPES = [
   "bot.text",
   "routine.finished",
   "skill.learnt",
+  "home_widget.deleted",
   "system.note",
 ] as const satisfies readonly SessionEntryType[];
 /**
@@ -82,6 +83,8 @@ export function entryPreview(entry: SessionEntry): string {
       return plainText(entry.payload.result);
     case "skill.learnt":
       return `${SKILL_LINE_PREVIEW[entry.payload.change]} · ${entry.payload.name}`;
+    case "home_widget.deleted":
+      return `Widget deleted · ${entry.payload.title}`;
     case "system.note":
       return plainText(entry.payload.text);
     default:

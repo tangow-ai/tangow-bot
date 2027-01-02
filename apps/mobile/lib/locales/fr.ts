@@ -1,4 +1,30 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "iOS widgets": "Widgets iOS",
+  "New widget": "Nouveau widget",
+  Shown: "Affiché",
+  "Chosen by {bot}": "Choisi par {bot}",
+  "I’d like a new iOS widget.": "Je voudrais un nouveau widget iOS.",
+  "In the widget “{title}”: ": "Dans le widget « {title} » : ",
+  "On the Home Screen, content chosen by {bot} will replace it.":
+    "Sur l'écran d'accueil, le contenu choisi par {bot} le remplacera.",
+  "Widget deleted · {title}": "Widget supprimé · {title}",
+  "Nothing to report": "Rien à signaler",
+  "Show on Home Screen": "Afficher sur l'écran d'accueil",
+  "On Home Screen": "Sur l'écran d'accueil",
+  "Show {title}": "Afficher {title}",
+  "Touch and hold an empty area.": "Touchez longuement un endroit vide.",
+  "Tap Edit, then Add Widget.": "Touchez Modifier, puis Ajouter un widget.",
+  "Choose Tangow.": "Choisissez Tangow.",
+  "Touch and hold the Tangow widget.": "Touchez longuement le widget Tangow.",
+  "Tap Edit Widget.": "Touchez Modifier le widget.",
+  "Choose {title}.": "Choisissez {title}.",
+  "To also keep the content chosen by {bot}, add a second Tangow widget first.":
+    "Pour garder aussi le contenu choisi par {bot}, ajoutez d'abord un deuxième widget Tangow.",
+  "Tap Edit, then Add Widget, and choose Tangow.":
+    "Touchez Modifier, puis Ajouter un widget, et choisissez Tangow.",
+  "Touch and hold this widget, then tap Edit Widget.":
+    "Touchez longuement ce widget, puis Modifier le widget.",
+  "Got it": "Compris",
   "Add this address as a remote MCP server in your app.":
     "Ajoutez cette adresse comme serveur MCP distant dans votre application.",
   "Claude can't reach this server over the internet.":
@@ -19,6 +45,10 @@ export const FR_MESSAGES: Record<string, string> = {
   Revoke: "Révoquer",
   "Revoke access": "Révoquer l’accès",
   "Revoke access for {revokingName}?": "Révoquer l’accès de {revokingName} ?",
+  "Talk to your primary bot": "Parler à votre bot principal",
+  "It acts with your apps and bots, in all your spaces. What you always allow happens without asking.":
+    "Il agit avec vos apps et vos bots, dans tous vos espaces. Ce que vous autorisez toujours se fait sans demander.",
+  "via {name}": "via {name}",
   "Unnamed agent": "Agent sans nom",
   "View, create and update your bots, channels, routines and skills in this space.":
     "Voir, créer et modifier vos bots, channels, routines et compétences dans cet espace.",
@@ -809,6 +839,9 @@ export const FR_MESSAGES: Record<string, string> = {
   "Message {name}": "Écrire à {name}",
   Waiting: "En attente",
   "No model connected": "Aucun modèle connecté",
+  "Sign-in expired": "Connexion expirée",
+  "No usage left": "Limite atteinte",
+  "Model unavailable": "Modèle indisponible",
   "Computer unavailable": "Ordinateur indisponible",
   "Model error": "Erreur de modèle",
   "Available when {name} is idle": "Disponible quand {name} est inactif",

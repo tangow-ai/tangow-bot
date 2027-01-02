@@ -3,16 +3,28 @@ import type { RouterClient } from "@orpc/server";
 import { createRouterClient, ORPCError } from "@orpc/server";
 import { readUserTimeContext } from "@tangow/adapters";
 import type { McpAccessScope } from "@tangow/auth";
-import { MCP_CONFIGURE_SCOPE, MCP_MEMORY_SCOPE } from "@tangow/auth";
+import { MCP_CHAT_SCOPE, MCP_CONFIGURE_SCOPE, MCP_MEMORY_SCOPE } from "@tangow/auth";
 import type { Actor, AgentSkill, Group } from "@tangow/contracts";
 import { groupLeadBotId, isValidTimezone, parseSkillMd } from "@tangow/core";
 import { IsolationError, RESOURCE_NOT_FOUND } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { z } from "zod";
 import type { createRouter } from "../router.js";
+import type { ChatAccess } from "./conversation.js";
+import { sendMessage, stopWork, waitForReply } from "./conversation.js";
 import type { MemoryAccess, ToolContext } from "./memory.js";
 import { askMemory, primaryBot, readMessages, ToolError } from "./memory.js";
-import { answer, bot, channel, messages, routine, skill, skillSummary, TOOLS } from "./schemas.js";
+import {
+  answer,
+  bot,
+  channel,
+  messages,
+  routine,
+  skill,
+  skillSummary,
+  TOOLS,
+  turn,
+} from "./schemas.js";
 
 type Router = ReturnType<typeof createRouter>;
 export type Client = RouterClient<Router>;
@@ -24,6 +36,7 @@ interface McpToolContext {
   router: Router;
   actor: Actor;
   memory: MemoryAccess;
+  chat: ChatAccess;
   scopes: readonly McpAccessScope[];
   signal: AbortSignal;
   guide: string;
@@ -150,6 +163,17 @@ export function registerTools(context: McpToolContext): void {
   if (scopes.includes(MCP_MEMORY_SCOPE)) {
     register("ask_memory", answer, (_client, input, ctx) => askMemory(ctx, input.question));
     register("read_messages", messages, (_client, input, ctx) => readMessages(ctx, input));
+  }
+  if (scopes.includes(MCP_CHAT_SCOPE)) {
+    register("send_message", turn, (_, input, ctx) =>
+      sendMessage({ ...ctx, ...context.chat }, input),
+    );
+    register("wait_for_reply", turn, (_, input, ctx) =>
+      waitForReply({ ...ctx, ...context.chat }, input.runId),
+    );
+    register("stop_work", turn, (_, input, ctx) =>
+      stopWork({ ...ctx, ...context.chat }, input.runId),
+    );
   }
   if (!scopes.includes(MCP_CONFIGURE_SCOPE)) return;
 

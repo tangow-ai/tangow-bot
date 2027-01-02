@@ -244,11 +244,15 @@ export function normalizeHomeWidget(input: unknown, now: Date): Result {
         `${prefix}at: Schedule frames in order at least 5 minutes apart, starting from now.`,
       );
     previous = at;
+    const tree = reduce(entry.layout.tree);
+    // Text never touches the edge by omission. A zstack may draw up to it.
+    if (tree.type === "vstack" || tree.type === "hstack" || tree.type === "text")
+      tree.padding ??= 16;
     const frame = HomeWidgetFrame.safeParse({
       at: at.toISOString(),
       summary: entry.summary ?? data.summary,
       background: entry.layout.background,
-      tree: reduce(entry.layout.tree),
+      tree,
     });
     if (frame.success) frames.push(frame.data);
     else for (const issue of frame.error.issues) errors.push(describe(issue, `${prefix}layout`));

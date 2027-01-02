@@ -1,6 +1,8 @@
 import type { HomeWidgetFrame } from "@tangow/contracts";
 import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
-import type { HomeWidget, Prisma, PrismaClient } from "./client.js";
+import { homeWidgetHtml } from "@tangow/core/home-widget";
+import type { HomeWidget, PrismaClient } from "./client.js";
+import { Prisma } from "./client.js";
 
 type WidgetRun = { id: string; userId: string; botId: string; threadId: string; spaceId: string };
 
@@ -36,8 +38,17 @@ function ownDefault(run: WidgetRun) {
 }
 
 export async function deleteHomeWidget(db: PrismaClient, run: WidgetRun, id: string) {
-  const { count } = await db.homeWidget.deleteMany({ where: { id, ...reachable(run) } });
-  if (count) return { ok: true };
+  const widget = await db.homeWidget
+    .delete({
+      where: { id, AND: reachable(run) },
+      select: { title: true, groupId: true },
+    })
+    .catch((error) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
+        return null;
+      throw error;
+    });
+  if (widget) return { ok: true, id, ...widget };
   return (await db.homeWidget.findFirst({ where: { id, ...ownDefault(run) } }))
     ? clearDefault
     : missing;
@@ -90,7 +101,7 @@ export async function appendHomeWidgetVersion(
         return missing;
       }
     }
-    await tx.homeWidgetVersion.create({
+    const saved = await tx.homeWidgetVersion.create({
       data: {
         widgetId: widget.id,
         runId: run.id,
@@ -104,14 +115,12 @@ export async function appendHomeWidgetVersion(
       },
       select: { id: true },
     });
-    if (!choice) return { ok: true };
     return {
       ok: true,
       id: widget.id,
       title: widget.title,
-      ...(choice.id === undefined && {
-        note: `Tell the user to press and hold the Tangow widget on the home screen (add it first if it isn't there), tap Edit Widget, then choose “${widget.title}”.`,
-      }),
+      groupId: widget.groupId,
+      versionId: String(saved.id),
     };
   });
 }
@@ -126,12 +135,17 @@ const latestVersion = {
     setAt: true,
     expiresAt: true,
     threadId: true,
-    run: { select: { botId: true, spaceId: true } },
+    run: { select: { botId: true, spaceId: true, bot: { select: { archivedAt: true } } } },
   },
 } as const;
 
+/** One query per widget: nested under several widgets, Prisma reads their whole history. */
+function readLatest(db: PrismaClient, widgetId: string) {
+  return db.homeWidgetVersion.findFirst({ where: { widgetId }, ...latestVersion });
+}
+
 function currentVersion(
-  latest: Prisma.HomeWidgetVersionGetPayload<typeof latestVersion> | undefined,
+  latest: Prisma.HomeWidgetVersionGetPayload<typeof latestVersion> | null | undefined,
 ) {
   const now = Date.now();
   // Never look past a clear, expiry, unknown format or deleted bot to an older version.
@@ -146,12 +160,19 @@ function currentVersion(
     setAt: latest.setAt.toISOString(),
     expiresAt: latest.expiresAt?.toISOString() ?? null,
     threadId: latest.threadId,
-    ...latest.run,
+    botId: latest.run.botId,
+    spaceId: latest.run.spaceId,
+    botArchived: latest.run.bot.archivedAt !== null,
     frames: current < 0 ? [] : frames.slice(current),
   };
 }
 
-export async function listHomeWidgets(db: PrismaClient, run: WidgetRun, id?: string) {
+export async function listHomeWidgets(
+  db: PrismaClient,
+  run: WidgetRun,
+  id?: string,
+  version?: string,
+) {
   const widgets = await db.homeWidget.findMany({
     where: { id, OR: [ownDefault(run), reachable(run)] },
     select: {
@@ -159,15 +180,34 @@ export async function listHomeWidgets(db: PrismaClient, run: WidgetRun, id?: str
       title: true,
       defaultOf: true,
       bot: { select: { name: true } },
-      versions: { ...latestVersion, select: { ...latestVersion.select, input: !!id } },
     },
     orderBy: { id: "asc" },
   });
   if (id && !widgets.length) return missing;
+  const versions = await Promise.all(
+    widgets.map((widget) =>
+      db.homeWidgetVersion.findFirst({
+        where: { widgetId: widget.id },
+        ...latestVersion,
+        select: { ...latestVersion.select, input: !!id },
+      }),
+    ),
+  );
+  // Version ids are positive PostgreSQL bigint values.
+  const previous =
+    version && id && /^[1-9]\d{0,18}$/.test(version) && BigInt(version) < 2n ** 63n
+      ? await db.homeWidgetVersion.findUnique({
+          where: { id: BigInt(version), widgetId: id },
+          select: { input: true },
+        })
+      : null;
+  if (version !== undefined && !previous) return missing;
   return {
-    widgets: widgets.map((widget) => {
-      const latest = widget.versions[0];
+    widgets: widgets.map((widget, index) => {
+      const latest = versions[index];
       const current = currentVersion(latest);
+      const expired = current?.expiresAt && !current.frames.length;
+      const prior = previous ?? (id && expired ? latest : null);
       return {
         id: widget.id,
         title: widget.title,
@@ -175,19 +215,122 @@ export async function listHomeWidgets(db: PrismaClient, run: WidgetRun, id?: str
         bot: widget.bot?.name ?? null,
         summary: current?.frames[0]?.summary ?? null,
         expires_at: current?.expiresAt ?? null,
-        ...(id && { input: latest?.input ?? null }),
+        ...(id && { input: current?.frames.length ? latest?.input : null }),
+        ...(prior && { version_input: prior.input }),
       };
     }),
   };
 }
 
+const HOUR = 60 * 60 * 1000;
+
+function shown({ lastShownAt }: { lastShownAt: Date | null }) {
+  return !!lastShownAt && lastShownAt.getTime() > Date.now() - 24 * HOUR;
+}
+
 export async function homeWidgetChoices(db: PrismaClient, userId: string) {
   const widgets = await db.homeWidget.findMany({
     where: choices(userId),
-    select: { id: true, title: true, bot: { select: { name: true } } },
+    select: { id: true, title: true, lastShownAt: true, bot: { select: { name: true } } },
     orderBy: { id: "asc" },
   });
-  return widgets.map(({ id, title, bot }) => ({ id, title: title!, botName: bot?.name ?? null }));
+  return widgets.map((widget) => ({
+    id: widget.id,
+    title: widget.title!,
+    botName: widget.bot?.name ?? null,
+    shown: shown(widget),
+  }));
+}
+
+export async function defaultHomeWidget(db: PrismaClient, userId: string) {
+  const widget = await db.homeWidget.findUnique({
+    where: { defaultOf: userId },
+    select: { id: true, lastShownAt: true },
+  });
+  return widget && { id: widget.id, shown: shown(widget) };
+}
+
+/** Records that a home screen shows this widget. Phones refresh often: one write an hour is enough. */
+export async function markHomeWidgetShown(db: PrismaClient, id: string) {
+  const now = Date.now();
+  await db.homeWidget.updateMany({
+    where: { id, OR: [{ lastShownAt: null }, { lastShownAt: { lt: new Date(now - HOUR) } }] },
+    data: { lastShownAt: new Date(now) },
+  });
+}
+
+function widgetGroup(userId: string) {
+  return {
+    select: {
+      id: true,
+      spaceId: true,
+      archivedAt: true,
+      people: { where: { userId } },
+      members: { where: { bot: { archivedAt: null } }, take: 1 },
+    },
+  } as const;
+}
+
+function openGroup(group: Prisma.ChatGroupGetPayload<ReturnType<typeof widgetGroup>> | null) {
+  return group?.people.length && group.members.length && !group.archivedAt
+    ? { groupId: group.id, spaceId: group.spaceId }
+    : null;
+}
+
+export async function removeHomeWidget(db: PrismaClient, userId: string, id: string) {
+  const { count } = await db.homeWidget.deleteMany({ where: { id, ...choices(userId) } });
+  return count > 0;
+}
+
+export async function homeWidgetLibrary(db: PrismaClient, userId: string) {
+  const [primary, widgets] = await Promise.all([
+    db.bot.findFirst({
+      where: {
+        primaryFor: { id: userId },
+        archivedAt: null,
+        space: { deletingAt: null, memberships: { some: { userId } } },
+      },
+      select: { id: true, name: true, spaceId: true },
+    }),
+    db.homeWidget.findMany({
+      where: { OR: [{ defaultOf: userId }, choices(userId)] },
+      select: {
+        id: true,
+        title: true,
+        defaultOf: true,
+        spaceId: true,
+        lastShownAt: true,
+        bot: { select: { id: true, name: true, spaceId: true, archivedAt: true } },
+        group: widgetGroup(userId),
+      },
+      orderBy: { id: "desc" },
+    }),
+  ]);
+  const main = primary && { botId: primary.id, spaceId: primary.spaceId };
+  const enabled = widgets.some((widget) => widget.defaultOf !== null);
+  const shelf = enabled ? widgets : [];
+  const versions = await Promise.all(shelf.map((widget) => readLatest(db, widget.id)));
+  const items = shelf.map((widget, index) => {
+    const isDefault = widget.defaultOf !== null;
+    const maker = widget.bot;
+    const frame = currentVersion(versions[index])?.frames[0];
+    return {
+      id: widget.id,
+      title: widget.title,
+      isDefault,
+      shown: shown(widget),
+      botName: (isDefault ? primary : maker)?.name ?? null,
+      spaceId: isDefault ? (primary?.spaceId ?? null) : widget.spaceId,
+      html: frame ? homeWidgetHtml(frame) : null,
+      open:
+        openGroup(widget.group) ??
+        (maker && !maker.archivedAt ? { botId: maker.id, spaceId: maker.spaceId } : main),
+    };
+  });
+  return {
+    primaryBot: primary && { botId: primary.id, spaceId: primary.spaceId, name: primary.name },
+    widgets: items.sort((a, b) => Number(b.shown) - Number(a.shown)),
+  };
 }
 
 export async function readHomeWidget(db: PrismaClient, userId: string, id?: string) {
@@ -195,18 +338,26 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
     db.homeWidget.findUnique({
       where,
       select: {
+        id: true,
         bot: {
           select: {
             id: true,
             spaceId: true,
             avatarCharacter: true,
+            archivedAt: true,
             thread: { select: { id: true } },
           },
         },
-        versions: latestVersion,
+        group: widgetGroup(userId),
       },
     });
   const selected = id && (await read({ id, AND: choices(userId) }));
   const widget = selected || (await read({ defaultOf: userId }));
-  return { current: currentVersion(widget?.versions[0]), creator: widget?.bot };
+  return {
+    id: widget?.id,
+    current: currentVersion(widget && (await readLatest(db, widget.id))),
+    creator: widget?.bot?.archivedAt ? null : widget?.bot,
+    // Only a group the person can still open.
+    group: openGroup(widget?.group ?? null),
+  };
 }

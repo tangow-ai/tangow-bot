@@ -147,6 +147,7 @@ import { useReduceTransparency } from "../../../components/glass";
 import { GroupAvatar } from "../../../components/group-avatar";
 import { useInboxNow } from "../../../components/home/inbox-provider";
 import { useTabBarTop } from "../../../components/home/tab-bar";
+import { DrawingPreview } from "../../../components/home-widget-viewer";
 import { ImageStack } from "../../../components/image-stack";
 import { HandoffDivider, Interstitial } from "../../../components/interstitial";
 import { LinkMentionIcon } from "../../../components/link-mention-icon";
@@ -172,7 +173,7 @@ import { TablePreview } from "../../../components/table-preview";
 import { ThreadProviders } from "../../../components/thread-providers";
 import { TypingBubble } from "../../../components/typing-bubble";
 import { UserAvatar } from "../../../components/user-avatar";
-import { UserBubble } from "../../../components/user-bubble";
+import { AgentLabel, UserBubble } from "../../../components/user-bubble";
 import { WidgetCard } from "../../../components/widget-card";
 import type {
   MobileBot,
@@ -180,7 +181,6 @@ import type {
   MobileMe,
   MobileMessage,
   MobileSnapshot,
-  MobileSpaceNavigation,
   MobileThreadResponse,
 } from "../../../lib/api";
 import {
@@ -192,6 +192,9 @@ import {
   loadSessionToken,
   mergeMobileSnapshot,
   messagingProviderLabel,
+  newClientNonce,
+  refreshHomeWidgetLibrary,
+  refreshHomeWidgets,
   rpc,
   selectedSpaceId,
   selectSpace,
@@ -226,7 +229,6 @@ import {
   useThreadHeldByImageViewer,
 } from "../../../lib/image-viewer";
 import { userInitials } from "../../../lib/inbox";
-import { unreadConversationCount } from "../../../lib/inbox-spaces";
 import { useKeyboardSlide } from "../../../lib/keyboard-slide";
 import { saveLastBotId } from "../../../lib/last-bot";
 import {
@@ -238,7 +240,6 @@ import {
   dismissThreadNotifications,
   resumeLiveNotifications,
   setOpenNotificationThread,
-  syncAppBadge,
 } from "../../../lib/live-notifications";
 import { messageArrivalStaggerMs, useMessageArrivals } from "../../../lib/message-arrivals";
 import {
@@ -268,16 +269,21 @@ import { rosterMuted, sharedWithMe, threadBotActions } from "../../../lib/shared
 import { closeSheet, openSheet } from "../../../lib/sheet";
 import { syncSpawnBotEdit } from "../../../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../../../lib/stop-contour-math";
+import { openChat } from "../../../lib/tab-navigation";
 import { shadowsForAppearance } from "../../../lib/theme";
 import type { ThreadScrollAction, ThreadScrollState } from "../../../lib/thread-scroll";
 import { ThreadScrollBehavior } from "../../../lib/thread-scroll";
 import { nativeTextStyle } from "../../../lib/typography";
-import type { ComposerContent, ThreadComposerOptions } from "../../../lib/use-thread-composer";
+import type {
+  ComposerContent,
+  ComposerHandle,
+  ThreadComposerOptions,
+} from "../../../lib/use-thread-composer";
 import { useThreadComposer } from "../../../lib/use-thread-composer";
 import { speakText } from "../../../lib/voice";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
-type ReplyTarget = { message: MobileMessage; messageId: EntryId };
+type ReplyTarget = { message: MobileMessage; messageId: EntryId; artifactId?: string };
 type NoteItem = Extract<ThreadItem, { kind: "note" }>;
 type CardTarget = { runId: string; entryId: string };
 
@@ -311,14 +317,6 @@ const WITHIN_GROUP_GAP = 3;
  * reactions, and a card's indent, line up under its group's prose in multi.
  * 0 in mono, which has no avatar column. */
 const FRAMED_INDENT = sizes.message + 8;
-
-function newClientNonce(): string {
-  const webCrypto = globalThis.crypto;
-  if (webCrypto && typeof webCrypto.randomUUID === "function") {
-    return webCrypto.randomUUID();
-  }
-  return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 function formatAttachmentSkip(item: { name: string; reason: string }): string {
   const name = item.name === "camera" ? t("Camera") : item.name;
@@ -513,11 +511,13 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const keyboardSlide = useKeyboardSlide(keyboardSlides, closedBottomInset - 10);
   // What of the thread's top sits under the bar.
   const underBar = barTransparent ? headerHeight : 0;
-  const { botId, groupId, name, messageId } = useLocalSearchParams<{
+  const { botId, groupId, name, messageId, jumpId, editWidget } = useLocalSearchParams<{
     botId?: string;
     groupId?: string;
     name?: string;
     messageId?: string;
+    jumpId?: string;
+    editWidget?: string;
   }>();
   const inGroup = Boolean(groupId);
   const scroll = useRef<FlatList<ThreadRow>>(null);
@@ -541,6 +541,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     botId?: string;
     groupId?: string;
     messageId: string;
+    generation: number;
   } | null>(null);
   const jumpScrollTarget = useRef<string | null>(null);
   const activeBotId = useRef(botId);
@@ -600,7 +601,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   // Android only: the attach dialog's open state, closed by `presentAttachSheet` on every path
   // out, and as a safety net below when the app returns to the foreground.
   const [attachSheetOpen, setAttachSheetOpen] = useState(false);
-  const composer = useRef<{ load: (text: string) => void }>(null);
+  const composer = useRef<ComposerHandle>(null);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [rewindTarget, setRewindTarget] = useState<MobileMessage | null>(null);
   // ponytail: artifact ids ride along invisibly — mobile has no attachment chips to restore into.
@@ -667,7 +668,9 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const drawnRows = useRef<ReadonlyMap<string, ThreadRow>>(new Map());
   const liveView = useMemo((): ThreadView => {
     const projected = projectThreadView(snap?.entries ?? [], {
+      // A failed run still shows in the box above the composer here, not as a line in the thread.
       rendersNothing: (item) =>
+        item.kind === "failure" ||
         drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)),
       progress: snap?.layer,
       imageStacks: true,
@@ -731,7 +734,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const currentBot = botId ? mentionBots.find((bot) => bot.id === botId) : undefined;
   // Your own thread with a bot shared with you: nothing here leads to its owner's screens.
   const shared = !inGroup && sharedWithMe(currentBot);
-  const displayName = currentBot?.name ?? name;
+  const displayName = currentBot?.name ?? currentGroup?.name ?? name;
   const notificationThreadId = snap?.threadId ?? currentBot?.threadId;
   activeThreadId.current = notificationThreadId;
   const [attachmentsRowWidth, setAttachmentsRowWidth] = useState<number | undefined>();
@@ -790,6 +793,10 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const stoppable = inGroup
     ? threadRuns.some((run) => isActiveStatus(run.status))
     : isActiveStatus(currentBotStatus);
+  // A run may have renamed or deleted a widget that a card shows.
+  useEffect(() => {
+    if (!stoppable) void refreshHomeWidgets();
+  }, [stoppable]);
   // A send without a mention goes to the bot, or to a group's lead.
   const sendsTo = inGroup
     ? groupLeadBotId(
@@ -1179,7 +1186,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     const threadTarget = target.groupId ? { groupId: target.groupId } : { botId: target.botId! };
     const epoch = historyEpoch.current;
     jumpGeneration.current += 1;
-    const jumpId = jumpGeneration.current;
+    const generation = jumpGeneration.current;
     const [response, page] = await Promise.all([
       rpc<MobileThreadResponse>("threads/get", threadTarget),
       rpc<ThreadMessagePage>("threads/messages", {
@@ -1191,13 +1198,13 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     const snap = threadEntriesOf(response);
     // The epoch check drops a jump that raced a conversation clear (or a bot switch); the
     // generation check drops an older same-thread jump that finished after a newer one.
-    if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
+    if (epoch !== historyEpoch.current || generation !== jumpGeneration.current) return;
     if (target.groupId && activeGroupId.current !== target.groupId) return;
     if (target.botId && activeBotId.current !== target.botId) return;
     const targetInPage = page.entries.some((entry) => entry.id === target.messageId);
     expandedHistoryThread.current = targetInPage ? page.threadId : null;
     pinnedAroundRef.current = targetInPage
-      ? { ...threadTarget, messageId: target.messageId }
+      ? { ...threadTarget, messageId: target.messageId, generation }
       : null;
     jumpScrollTarget.current = targetInPage ? target.messageId : null;
     // The page remounts around the target: wait for its own content size, not the previous page's.
@@ -1243,16 +1250,12 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       }).catch(() => undefined);
     }
     void rpc("threads/markRead", groupId ? { groupId } : { botId: botId! }).then(
-      () => {
-        void rpc<MobileSpaceNavigation>("spaces/list")
-          .then((next) => syncAppBadge(unreadConversationCount(next.spaces)))
-          .catch(() => undefined);
-      },
+      () => inboxNow().loadBots(),
       () => {
         if (readVisibleTarget.current === target) readVisibleTarget.current = null;
       },
     );
-  }, [botId, groupId, navigation]);
+  }, [botId, groupId, inboxNow, navigation]);
 
   useEffect(() => {
     if (!notificationThreadId || AppState.currentState !== "active" || !navigation.isFocused())
@@ -1286,6 +1289,9 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       void refreshMentionBots();
       void refreshGroups();
       markReadIfVisible();
+      return () => {
+        readVisibleTarget.current = null;
+      };
     }, [threadSettled, markReadIfVisible, refreshMentionBots, refreshGroups]),
   );
 
@@ -1343,6 +1349,19 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               cursor = Math.max(cursor, event.seq);
               retryMs = 250;
               const appended = appendedEntries(event);
+              if (
+                appended.some(
+                  (entry) =>
+                    entry.type === "home_widget.deleted" ||
+                    (entry.type === "assistant.text" &&
+                      entry.payload.blocks.some(
+                        (block) => block.kind === "widget" && block.homeWidgetId,
+                      )),
+                )
+              ) {
+                void refreshHomeWidgetLibrary();
+                void refreshHomeWidgets();
+              }
               if (appended.some((entry) => entry.type === "clear")) {
                 expandedHistoryThread.current = null;
                 pinnedAroundRef.current = null;
@@ -1365,7 +1384,16 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               ) {
                 void refreshGroups();
               }
-              if (botWordsOf(event).length > 0) {
+              if (
+                botWordsOf(event).length > 0 ||
+                appended.some(
+                  (entry) =>
+                    entry.type === "bot.message.received" ||
+                    entry.type === "bot.message.sent" ||
+                    entry.type === "handoff" ||
+                    (groupId && entry.type === "user.message"),
+                )
+              ) {
                 readVisibleTarget.current = null;
                 markReadIfVisible();
               }
@@ -1394,7 +1422,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     return () => {
       abort.abort();
     };
-  }, [botId, groupId, markReadIfVisible, refreshMentionBots, refreshGroups]);
+  }, [botId, groupId, messageId, markReadIfVisible, refreshMentionBots, refreshGroups]);
 
   useEffect(() => {
     if (!botId && !groupId) return;
@@ -1433,7 +1461,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     return () => {
       left = true;
     };
-  }, [botId, groupId, messageId]);
+  }, [botId, groupId, messageId, jumpId]);
 
   useEffect(() => {
     setPendingAttachments((current) => attachmentsForThread(current, threadKey));
@@ -1446,9 +1474,36 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     setError(null);
   }, [threadKey]);
 
+  const pinnedMessageId = pinnedAroundRef.current?.messageId;
+  // A drawing can open another version in this same chat. Wait for its own page, even
+  // when the thread had already settled, then consume the edit so it can be used again.
+  useEffect(() => {
+    if (!threadSettled || !editWidget) return;
+    if (messageId) {
+      if (pinnedMessageId !== messageId) return;
+      const message = repliedMessage(messageId as EntryId);
+      if (
+        !message?.blocks.some(
+          (block) =>
+            block.kind === "widget" && block.homeWidgetId && block.artifactId === editWidget,
+        )
+      )
+        return;
+      setReplyTarget({ message, messageId: messageId as EntryId, artifactId: editWidget });
+    }
+    cancelRewind();
+    composer.current?.prefill(messageId ? "" : editWidget);
+    router.setParams({ editWidget: undefined });
+  }, [threadSettled, editWidget, messageId, pinnedMessageId, router]);
+
   function cancelRewind() {
     setRewindTarget(null);
     setRewindArtifactIds([]);
+  }
+
+  function startReply(message: MobileMessage, messageId: EntryId) {
+    cancelRewind();
+    setReplyTarget({ message, messageId });
   }
 
   function startRewind(message: MobileMessage) {
@@ -1608,6 +1663,15 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         .then((token) => resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? ""))
         .catch(() => undefined);
       if (isCurrentTarget(botTarget, groupTarget)) {
+        // A delivered reply leaves the around-page. The inverted live list mounts at the latest message.
+        if (pinnedAroundRef.current) {
+          pinnedAroundRef.current = null;
+          jumpScrollTarget.current = null;
+          expandedHistoryThread.current = null;
+          scrollBehavior.current.jumpToLatest();
+          setThreadScrollState(scrollBehavior.current.state());
+          router.setParams({ messageId: undefined, jumpId: undefined });
+        }
         await refresh();
       }
     } catch (err) {
@@ -1703,11 +1767,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
 
   const openBot = useCallback(
     (id: string, botName: string) =>
-      router.push({
+      openChat({
         pathname: "/thread",
         params: { botId: id, name: botName },
       }),
-    [router],
+    [],
   );
   const openComputerFromCard = useCallback(
     (id: string) =>
@@ -1837,10 +1901,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   );
   const pinnedTarget = pinnedAroundRef.current;
   const showPinnedPage = Boolean(
-    jumpScrollTarget.current ||
-      (pinnedTarget &&
-        ((pinnedTarget.botId && pinnedTarget.botId === botId) ||
-          (pinnedTarget.groupId && pinnedTarget.groupId === groupId))),
+    messageId &&
+      (jumpScrollTarget.current ||
+        (pinnedTarget &&
+          ((pinnedTarget.botId && pinnedTarget.botId === botId) ||
+            (pinnedTarget.groupId && pinnedTarget.groupId === groupId)))),
   );
   pinnedPageShowing.current = showPinnedPage;
 
@@ -1970,11 +2035,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 name: "reply",
                 text: t("Reply"),
                 icon: { ios: "arrowshape.turn.up.left", android: "arrow-undo-outline" } as const,
-                onPress: () => setReplyTarget({ message, messageId }),
+                onPress: () => startReply(message, messageId),
               },
             ]
           : []),
-        ...(message.role === "user" && !sharedHistory
+        ...(message.role === "user" && !message.agent && !sharedHistory
           ? [
               {
                 name: "rewind",
@@ -2323,7 +2388,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       ? cardReplacesBubble(drawnBlocks, previewCard)
       : false;
     const replyToRow = () => {
-      if (row.messageId) setReplyTarget({ message, messageId: row.messageId });
+      if (row.messageId) startReply(message, row.messageId);
     };
     const bubble = (
       <MessageBubble
@@ -2349,7 +2414,10 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             stack.front.item.id !== message.id &&
             newMessageIds.has(stack.front.item.id),
         )}
-        authorName={person?.name ?? (message.role === "user" ? t("You") : author.name)}
+        authorName={
+          person?.name ??
+          (message.role === "user" ? (message.agent?.name ?? t("You")) : author.name)
+        }
         incoming={Boolean(person)}
         // The card shows the link, so the bubble does not repeat the line that is only that link.
         previewedUrl={previewCard && !cardReplacesBubbleView ? previewCard.url : undefined}
@@ -2511,6 +2579,9 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         ) : (
           <View>{bubble}</View>
         )}
+        {message.role === "user" && message.agent && row.lastOfGroup ? (
+          <AgentLabel name={message.agent.name} />
+        ) : null}
         {renderReactions(row, chrome === "row" && !mine && inGroup ? FRAMED_INDENT : 0, mine)}
       </>
     );
@@ -2626,6 +2697,13 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     : null;
   const renderItem = ({ item, index }: { item: ThreadRow; index: number }) =>
     renderRow(item, { previous: liveRows[index + 1] });
+
+  const replyDrawing = replyTarget?.message.blocks.find(
+    (block): block is Extract<MessageBlock, { kind: "widget" }> =>
+      block.kind === "widget" &&
+      !!block.homeWidgetId &&
+      (!replyTarget.artifactId || block.artifactId === replyTarget.artifactId),
+  );
 
   function renderThreadBody(
     composerHeight: number,
@@ -3018,7 +3096,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         <View style={{ flex: 1, position: "relative" }}>
           {showPinnedPage ? (
             <ScrollView
-              key={jumpScrollTarget.current ?? pinnedTarget?.messageId ?? threadKey}
+              key={pinnedTarget?.generation}
               ref={pinnedScroll}
               style={[{ flex: 1 }, BLEED_STYLE]}
               contentContainerStyle={{
@@ -3103,13 +3181,15 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               renderItem={renderItem}
             />
           )}
-          {!showPinnedPage && threadScrollState.detached ? (
+          {(showPinnedPage ? jumpId : threadScrollState.detached) ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
                 threadScrollState.unread ? t("Jump to latest, new messages") : t("Jump to latest")
               }
               onPress={() => {
+                // The primary tab has no Back button to leave a message's bounded history page.
+                if (showPinnedPage) router.setParams({ messageId: undefined, jumpId: undefined });
                 performScroll(scrollBehavior.current.jumpToLatest());
                 setThreadScrollState(scrollBehavior.current.state());
               }}
@@ -3221,12 +3301,19 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 gap: 8,
               }}
             >
+              {replyDrawing && artifactTarget ? (
+                <DrawingPreview
+                  thumbnail
+                  target={artifactTarget}
+                  artifactId={replyDrawing.artifactId}
+                />
+              ) : null}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
                   {t("Replying to")}
                 </Text>
                 <Text style={{ color: tokens.foreground, fontSize: 13 }} numberOfLines={1}>
-                  {previewMessageText(replyTarget.message)}
+                  {replyDrawing?.title ?? previewMessageText(replyTarget.message)}
                 </Text>
               </View>
               <Pressable
@@ -3531,7 +3618,7 @@ function ComposerButton({
   );
 }
 
-function previewMessageText(message: MobileMessage): string {
+function previewMessageText(message: MobileMessage, quote?: string): string {
   const text = message.blocks
     .flatMap((block) => {
       if (block.kind === "channel_message" && block.text) {
@@ -3544,7 +3631,11 @@ function previewMessageText(message: MobileMessage): string {
     })
     .join(" ")
     .trim();
-  if (text) return text;
+  const preview = quote ? `“${quote}”` : text;
+  if (preview)
+    return message.role === "user" && message.agent
+      ? `${message.agent.name} · ${preview}`
+      : preview;
   if (message.blocks.some((block) => block.kind === "image" || block.kind === "file")) {
     return t("Attachment");
   }
@@ -4204,7 +4295,7 @@ const ItemRow = memo(function ItemRow({
           >
             {card.before}
             {peerThread ? (
-              <Text accessibilityRole="link" onPress={() => router.push(peerThread)}>
+              <Text accessibilityRole="link" onPress={() => openChat(peerThread)}>
                 {card.peer}
               </Text>
             ) : (
@@ -4281,6 +4372,21 @@ function NoteRow({ item, isNew }: { item: NoteItem; isNew: boolean }) {
   const router = useRouter();
   if (item.type === "system.note") {
     return <Interstitial avatars={null}>{item.payload.text}</Interstitial>;
+  }
+  if (item.type === "home_widget.deleted") {
+    return (
+      <BubbleMeta
+        lines={[
+          {
+            id: item.id,
+            label: t("Widget deleted · {title}", { title: item.payload.title }),
+            icon: { ios: "trash", android: "trash-outline" },
+            live: isNew,
+          },
+        ]}
+        standalone
+      />
+    );
   }
   if (item.type === "skill.learnt") {
     const { skillId, name, change } = item.payload;
@@ -4422,6 +4528,7 @@ function SessionSheet({
         ? projectThreadView(entries, {
             rendersNothing: (item) =>
               drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)) ||
+              item.kind === "failure" ||
               isViewedRunLine(item, session.runId),
           }).rows
         : [],
@@ -4466,7 +4573,11 @@ function SessionSheet({
                 onPreviewMarkdown={() => {}}
                 actionProps={NO_ACTIONS}
                 isNew={false}
-                authorName={row.item.role === "bot" ? botNameOf(row.item.botId) : t("You")}
+                authorName={
+                  row.item.role === "bot"
+                    ? botNameOf(row.item.botId)
+                    : (row.item.agent?.name ?? t("You"))
+                }
                 openImageViewer={openViewer}
               />
             ) : (
@@ -4481,6 +4592,12 @@ function SessionSheet({
                 readOnly
               />
             )}
+            {row.item.kind === "message" &&
+            row.item.role === "user" &&
+            row.item.agent &&
+            row.lastOfGroup ? (
+              <AgentLabel name={row.item.agent.name} />
+            ) : null}
           </View>
         ))}
         {report ? (
@@ -4692,8 +4809,8 @@ function ReplyQuote({
 function replyQuote(message: MobileMessage, replyPreview: MobileMessage | undefined): string {
   const replyTo = message.role === "user" ? message.replyTo : undefined;
   if (!replyTo) return "";
-  if (replyTo.quote) return `“${replyTo.quote}”`;
-  return replyPreview ? previewMessageText(replyPreview) : "";
+  if (replyPreview) return previewMessageText(replyPreview, replyTo.quote);
+  return replyTo.quote ? `“${replyTo.quote}”` : "";
 }
 
 /**
@@ -4737,6 +4854,7 @@ function MessageText({
       <View style={{ alignItems: incoming ? "flex-start" : "flex-end" }}>
         {parent}
         <UserBubble
+          agent={!!message.agent}
           style={incoming ? { alignSelf: "flex-start" } : undefined}
           accessibilityActions={actionProps.accessibilityActions}
           onAccessibilityAction={actionProps.onAccessibilityAction}

@@ -23,6 +23,10 @@ type RoutineItem = Extract<ThreadItem, { kind: "routine" }>;
 type MessageItem = Extract<ThreadItem, { kind: "message" }>;
 type DividerItem = Extract<ThreadItem, { kind: "divider" }>;
 
+type Recap = ThreadEntryOf<"run.recap">;
+/** Of the recaps, which are model context, the thread shows only a failed run's. */
+type ShownEntry = UiEntry | Recap;
+
 type CardSlot = { item: MessageItem; index: number } | { item: EffectItem };
 
 export type WaitingCard = { itemId: EntryId; entryId: EntryId; runId: string };
@@ -61,7 +65,9 @@ export function projectThread(
       entry.type === "run.finished" || entry.type === "run.recap" ? [[entry.runId, entry.seq]] : [],
     ),
   );
-  const visible = entries.filter(isUiEntry);
+  const visible = entries.filter(
+    (entry): entry is ShownEntry => isUiEntry(entry) || isFailedRecap(entry),
+  );
   const received = new Map<string, ThreadEntryOf<"bot.message.received">[]>();
   for (const entry of visible) {
     if (entry.type !== "bot.message.received") continue;
@@ -96,11 +102,23 @@ export function projectThread(
   >();
   const previewHosts = new Map<EntryId, EntryId>();
   const compactions = new Map<DividerItem, number>();
+  const failedRuns = new Set<string>();
 
   const push = (item: ThreadItem, ...shown: EntryId[]) => {
     items.push(item);
     itemById.set(item.id, item);
     for (const id of shown) shownBy.set(id, item.id);
+  };
+  /** A run that answers in the thread itself ends there; any other leaves its recap. Never both. */
+  const pushFailure = (
+    ending: ThreadEntryOf<"run.finished"> | Recap,
+    outcome: ThreadEntryOf<"run.finished">["payload"],
+  ) => {
+    const { id, ts, runId, botId } = ending;
+    if (outcome.status !== "failed" || failedRuns.has(runId)) return;
+    failedRuns.add(runId);
+    const failure = classifyRunFailure("failed", outcome.error) ?? "other";
+    push({ kind: "failure", id, ts, runId, botId, failure, error: outcome.error }, id);
   };
   const showWith = (entry: ThreadEntry, target: string | undefined) => {
     const itemId = target === undefined ? undefined : shownBy.get(target as EntryId);
@@ -213,8 +231,12 @@ export function projectThread(
           shownBy.set(segment.id, run.id);
           stampDuration(runMessages.get(segment.runId) ?? [], durationMs);
         }
+        pushFailure(segment, segment.payload);
         break;
       }
+      case "run.recap":
+        pushFailure(segment, segment.payload.outcome);
+        break;
       case "subagent":
         showWith(segment, answers.callOf.get(segment.id));
         break;
@@ -503,6 +525,7 @@ export function projectThread(
       case "computer.control":
       case "memory.revised":
       case "skill.learnt":
+      case "home_widget.deleted":
       case "attachment.added":
       case "session.title":
       case "system.note": {
@@ -514,7 +537,7 @@ export function projectThread(
         break;
       }
       default:
-        segment satisfies Exclude<ThreadEntry, UiEntry>;
+        segment satisfies Exclude<ThreadEntry, ShownEntry>;
     }
   }
 
@@ -541,6 +564,10 @@ export function projectThread(
   const waiting = last ? shown(last) : null;
   const openCards = open.flatMap((card) => shown(card) ?? []);
   return { items, shownBy, messageIds, previewHosts, waiting, open: openCards };
+}
+
+function isFailedRecap(entry: ThreadEntry): entry is Recap {
+  return entry.type === "run.recap" && entry.payload.outcome.status === "failed";
 }
 
 function stampDuration(messages: readonly MessageItem[], durationMs: number) {

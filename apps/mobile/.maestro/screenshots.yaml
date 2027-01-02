@@ -61,7 +61,7 @@ tags:
     env:
       LINK: "tangow:///account"
 - tapOn: "External agents(, .*)?"
-- assertVisible: "(?s).*Claude Code.*Read your memory.*Configure Studio.*"
+- assertVisible: "(?s).*Claude Code.*Read your memory.*Talk to your primary bot.*Configure Studio.*"
 - takeScreenshot: "04-agents"
 - tapOn: "Connect an agent"
 - assertVisible: "Other(, .*)?"
@@ -77,6 +77,7 @@ tags:
       LINK: "tangow:///external-agents"
 - tapOn: "(?s).*Claude Code.*Read your memory.*"
 - assertVisible: "Last used.*"
+- assertVisible: "Talk to your primary bot.*"
 - takeScreenshot: "04-agent-detail"
 - tapOn: "Revoke access(, .*)?"
 - assertVisible: "Revoke access for Claude Code[?]"
@@ -103,7 +104,7 @@ tags:
 - extendedWaitUntil:
     notVisible: "Bold and graphic.*"
     timeout: 10000
-- tapOn: "Home"
+- tapOn: "Home(, unread)?"
 
 # With the server gone, what is loaded stays under one line, which leaves once it answers again.
 - evalScript: ${output.api = http.get(TANGOW_API_CONTROL_URL + "/down")}
@@ -128,7 +129,7 @@ tags:
 - takeScreenshot: "04e-unreachable-your-turn"
 - tapOn: "Library"
 - assertVisible: "Oh no, can't reach the server"
-- tapOn: "Home"
+- tapOn: "Home(, unread)?"
 - evalScript: ${output.api = http.get(TANGOW_API_CONTROL_URL + "/up")}
 - assertTrue: ${output.api.ok}
 - extendedWaitUntil:
@@ -142,7 +143,50 @@ tags:
     visible: "launch-checklist.html.*"
     timeout: 10000
 - takeScreenshot: "04c-library"
-- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Spending, Shown · 2 versions"
+    timeout: 10000
+- tapOn: "Spending, Shown · 2 versions"
+- assertVisible: "Version 2 of 2"
+- tapOn: "Delete"
+- assertVisible: "On the Home Screen, content chosen by .*"
+- takeScreenshot: "04f-widget-delete"
+- tapOn: "Cancel"
+- assertVisible: "Version 2 of 2"
+- waitForAnimationToEnd
+- takeScreenshot: "04e-widget-viewer"
+- tapOn: "Version 2 of 2"
+- tapOn: "v1 · .*"
+- assertVisible: "Version 1 of 2"
+- assertVisible: "Show in conversation"
+- waitForAnimationToEnd
+- takeScreenshot: "04g-widget-history"
+- tapOn: "Close preview"
+- assertVisible: "Spending, Shown · 2 versions"
+- waitForAnimationToEnd
+- takeScreenshot: "04d-widget-shelf"
+- swipe:
+    from:
+      text: "Spending, Shown · 2 versions"
+    direction: LEFT
+- tapOn: "Chosen by .*"
+- assertVisible: "Show in conversation"
+- assertNotVisible: "Delete"
+- waitForAnimationToEnd
+- takeScreenshot: "04h-widget-default"
+- tapOn: "Close preview"
+# Other spaces still have widgets, so filtering to Studio must not offer ideas.
+- tapOn:
+    text: "Library.*"
+    index: 0
+- tapOn: "Studio"
+- assertNotVisible: "iOS widgets"
+- tapOn:
+    text: "Library.*"
+    index: 0
+- tapOn: "All spaces"
+- assertVisible: "Spending, Shown · 2 versions"
+- tapOn: "Home(, unread)?"
 
 - tapOn: "Search"
 - inputText: "fixture"
@@ -468,6 +512,38 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- extendedWaitUntil:
+    visible: "Widget deleted · Plants"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "15-widget-deleted"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Show on Home Screen"
+          timeout: 10000
+      - assertVisible: "08:04, track 12.*"
+      - assertVisible: "Next train"
+      - waitForAnimationToEnd
+      - takeScreenshot: "15-home-widget"
+      - tapOn: "Show on Home Screen"
+      - assertVisible: ".*Choose Tangow[.]"
+      - takeScreenshot: "15-home-widget-steps"
+      - tapOn: "Got it"
+      - assertNotVisible: "Got it"
+- scrollUntilVisible:
+    element: "via Claude Code"
+    direction: UP
+    timeout: 20000
+    centerElement: true
+- assertVisible: "Show more"
+- takeScreenshot: "15-agent-folded"
+- tapOn: "Show more"
+- assertVisible: "Show less"
+- takeScreenshot: "15-agent-open"
+- tapOn: "Show less"
 # The image stacks seeded after it push the exchange above the fold.
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
@@ -475,6 +551,13 @@ tags:
     timeout: 20000
     # Off center it can stop under the header, where a long press opens the bot's menu.
     centerElement: true
+# A primary link selects its tab. A copy pushed over Home would have a Back button.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible:
+          id: "BackButton"
 - assertNotVisible: "(.*, )?Reply"
 - assertNotVisible: "(.*, )?Select text"
 - takeScreenshot: "15-thread"
@@ -945,6 +1028,28 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Show on Home Screen"
+          timeout: 10000
+      - assertVisible: "08:04, track 12.*"
+      - assertVisible: "Next train"
+      - waitForAnimationToEnd
+      - takeScreenshot: "26-dark-home-widget"
+      - tapOn: "Show on Home Screen"
+      - assertVisible: ".*Choose Tangow[.]"
+      - takeScreenshot: "26-dark-home-widget-steps"
+      - tapOn: "Got it"
+      - assertNotVisible: "Got it"
+- scrollUntilVisible:
+    element: "via Claude Code"
+    direction: UP
+    timeout: 20000
+    centerElement: true
+- takeScreenshot: "26-agent-dark"
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
     direction: UP

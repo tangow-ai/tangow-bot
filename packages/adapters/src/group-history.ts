@@ -19,11 +19,13 @@ export function groupViewer(
 }
 
 /** Helpers post to the thread in their own name, without an envelope run id. */
+export function helperRunId(entry: SessionEntry) {
+  if (entry.type === "helper.report" || entry.type === "helper.question")
+    return entry.payload.helperId;
+}
+
 function contextRun(entry: SessionEntry) {
   switch (entry.type) {
-    case "helper.report":
-    case "helper.question":
-      return entry.payload.helperId;
     case "run.recap":
     case "tool.call":
     case "tool.result":
@@ -31,6 +33,8 @@ function contextRun(entry: SessionEntry) {
       return entry.runId;
     case "assistant.text":
       return entry.payload.blocks.some((block) => block.kind === "steps") ? entry.runId : undefined;
+    default:
+      return helperRunId(entry);
   }
 }
 
@@ -39,26 +43,29 @@ export async function groupHistory(
   prisma: PrismaClient,
   viewer: GroupViewer | null | undefined,
   entries: SessionEntry[],
+  externalAgentRunId: string | null = null,
 ): Promise<SessionEntry[]> {
-  // No group in a direct conversation. A missing membership in a group permits only public text.
-  if (viewer === undefined) return entries;
-  const ids = [...new Set(entries.flatMap((entry) => contextRun(entry) ?? []))];
+  // Direct threads share conversation history, but each external request has its own helpers.
+  const ownerRun = viewer === undefined ? helperRunId : contextRun;
+  const ids = [...new Set(entries.flatMap((entry) => ownerRun(entry) ?? []))];
+  if (viewer === undefined && !ids.length) return entries;
   const runs =
-    viewer && ids.length
+    viewer !== null && ids.length
       ? await prisma.run.findMany({
           where: {
-            userId: viewer.userId,
+            userId: viewer?.userId,
+            externalAgentRunId,
             id: { in: ids },
-            createdAt: viewer.sharedSince && { gte: viewer.sharedSince },
+            createdAt: viewer?.sharedSince && { gte: viewer.sharedSince },
           },
           select: { id: true },
         })
       : [];
   const own = new Set(runs.map((run) => run.id));
   return entries.flatMap((entry): SessionEntry[] => {
-    const id = contextRun(entry);
+    const id = ownerRun(entry);
     if (id !== undefined && own.has(id)) return [entry];
-    if (entry.type !== "assistant.text" && entry.type !== "bot.text")
+    if (viewer === undefined || (entry.type !== "assistant.text" && entry.type !== "bot.text"))
       return id === undefined ? [entry] : [];
     const blocks = entry.payload.blocks.filter((block) => block.kind !== "steps");
     if (blocks.length === entry.payload.blocks.length) return [entry];

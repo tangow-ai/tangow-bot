@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { selectionHaptic } from "../../lib/haptics";
 import { useI18n } from "../../lib/i18n";
-import { primaryInboxBot } from "../../lib/inbox-spaces";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native";
 import { shadowsForAppearance } from "../../lib/theme";
 import { BottomScrollEdge } from "../ambient-background";
@@ -29,6 +28,8 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 const BAR_HEIGHT = sizes.tabBar;
 const BAR_PADDING = sizes.tabBarPadding;
 const AVATAR = sizes.tabBarAvatar;
+const ICON_SIZE = 26;
+const DOT_TOP = -3;
 // Leaves an even 2 pt gap on each side of the 2 pt ring, between the avatar and the button's edge.
 const RING = AVATAR + 8;
 // `motion.ease`, the design system's one curve, as the other mobile animations spell it.
@@ -108,9 +109,13 @@ function createTabBarStyles() {
     pressed: {
       opacity: 0.7,
     },
+    principalDot: {
+      top: (BAR_HEIGHT - ICON_SIZE) / 2 + DOT_TOP,
+      right: (BAR_HEIGHT - RING) / 2,
+    },
     dot: {
       position: "absolute",
-      top: -3,
+      top: DOT_TOP,
       right: -5,
       width: 13,
       height: 13,
@@ -127,7 +132,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   const styles = useThemedStyles(createTabBarStyles);
   const tokens = useMobileTokens();
   const { t } = useI18n();
-  const { me, spaces, pending, spaceActionRef } = useInbox();
+  const { primaryBot: principal, unread, pending, spaceActionRef } = useInbox();
   const bottom = useTabBarBottom();
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const reduced = useReducedMotion();
@@ -137,12 +142,14 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
 
   const tabs = {
     "(home)": {
-      label: t("Home"),
+      label: unread.home ? `${t("Home")}, ${t("unread")}` : t("Home"),
+      dot: unread.home,
       ios: ["house", "house.fill"],
       android: ["home-outline", "home"],
     },
     "(your-turn)": {
       label: pending.length > 0 ? t("Your turn, things are waiting") : t("Your turn"),
+      dot: pending.length > 0,
       ios: ["tray", "tray.fill"],
       android: ["file-tray-outline", "file-tray"],
     },
@@ -174,7 +181,6 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   }, [index, tabWidth, reduced, x]);
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
 
-  const principal = primaryInboxBot(spaces, me?.primaryBotId);
   const principalRoute = state.routes.find((route) => route.name === "(primary)");
   const principalSelected = principalRoute?.key === state.routes[state.index]?.key;
 
@@ -204,7 +210,9 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
             <GlassBackdrop radius={BAR_HEIGHT / 2} />
             <Pressable
               accessibilityRole="tab"
-              accessibilityLabel={principal.name}
+              accessibilityLabel={
+                unread.primary ? `${principal.name}, ${t("unread")}` : principal.name
+              }
               accessibilityState={{ selected: principalSelected }}
               onPress={() => {
                 if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
@@ -218,6 +226,9 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
                 status={principal.status}
                 size={AVATAR}
               />
+              {unread.primary ? (
+                <View accessibilityElementsHidden style={[styles.dot, styles.principalDot]} />
+              ) : null}
             </Pressable>
           </View>
         ) : null}
@@ -246,10 +257,10 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
                   <NativeSymbol
                     ios={tab.ios[selected ? 1 : 0]}
                     android={tab.android[selected ? 1 : 0]}
-                    size={26}
+                    size={ICON_SIZE}
                     color={selected ? tokens.foreground : tokens.mutedForeground}
                   />
-                  {route.name === "(your-turn)" && pending.length > 0 ? (
+                  {"dot" in tab && tab.dot ? (
                     <View accessibilityElementsHidden style={styles.dot} />
                   ) : null}
                 </View>
