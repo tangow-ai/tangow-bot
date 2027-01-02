@@ -1,5 +1,5 @@
 import type { Bot, ProductEvent, Run } from "@tangow/contracts";
-import { answersSpokenRequest, botWordsOf } from "@tangow/core";
+import { answersSpokenRequest, botWordsOf, isSecretAskBlock } from "@tangow/core";
 import type { RefObject } from "react";
 import { useCallback, useRef } from "react";
 import {
@@ -17,12 +17,16 @@ type PendingBrowserNotification = {
 };
 
 /** The bot whose desktop notifications a live voice replaces: none while it opens or is paused, and
-    a silent one only while its card floats over the other apps, for what was asked `since`. */
+    a silent one only while its card floats over the other apps, for what was asked `since`, and
+    while no secret is awaited: its card then hides what it says. */
 export function voiceOnBot(
-  live: (Pick<LiveVoice, "phase" | "silent" | "since"> & { bot?: { id: string } }) | null,
+  live:
+    | (Pick<LiveVoice, "phase" | "silent" | "since" | "microphone"> & { bot?: { id: string } })
+    | null,
   afloat: boolean,
 ) {
-  if (live?.phase !== "on" || !live.bot || (live.silent && !afloat)) return undefined;
+  if (live?.phase !== "on" || !live.bot) return undefined;
+  if (live.silent && (!afloat || live.microphone === "held")) return undefined;
   return { id: live.bot.id, silent: live.silent, since: live.since };
 }
 
@@ -44,7 +48,10 @@ export function useBrowserNotifications(
     const voice = voiceOnBotRef.current;
     if (!voice || event.botId !== voice.id) return false;
     if (!voice.silent) return true;
-    const started = startedRuns.current.get(botWordsOf(event)[0]?.runId ?? event.runId ?? "");
+    const words = botWordsOf(event);
+    if (words.some((said) => said.type === "assistant.ask" && isSecretAskBlock(said.payload.block)))
+      return false;
+    const started = startedRuns.current.get(words[0]?.runId ?? event.runId ?? "");
     return (
       started !== undefined &&
       voice.since !== undefined &&

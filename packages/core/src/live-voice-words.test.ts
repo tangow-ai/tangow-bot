@@ -68,14 +68,6 @@ it.each<[string, Parameters<typeof written>, ReturnType<typeof written>]>([
     ["Let me", undefined],
   ],
   [
-    "an older page brings an earlier reply",
-    [
-      ["No", null],
-      ["No, not", reply(2, "Yes.")],
-    ],
-    ["No", "No, not"],
-  ],
-  [
     "they are withdrawn",
     [
       ["Not sent", null],

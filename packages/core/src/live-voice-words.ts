@@ -72,7 +72,7 @@ export function voiceWordsRow(botId: string, text: string): ThreadRow {
 /**
  * Whether the run answers what the person asked aloud after `since`, so that the voice reports it:
  * the last request before it started, or one that joined it. A sentence the voice answered alone is
- * no request.
+ * no request. Once a helper wrote back, it may be what woke a follow-up.
  */
 export function answersSpokenRequest(
   run: { trigger: Run["trigger"]; startedAt: string },
@@ -80,14 +80,20 @@ export function answersSpokenRequest(
   since: number,
 ): boolean {
   if (run.trigger !== "user" && run.trigger !== "follow_up") return false;
-  const causes = entries.filter(
-    (entry) =>
-      entry.type === "helper.report" ||
-      (entry.type === "user.message" && (!entry.payload.voice || entry.payload.clientNonce)),
+  const began = Date.parse(run.startedAt);
+  const requests = entries.filter(
+    (entry) => entry.type === "user.message" && (!entry.payload.voice || entry.payload.clientNonce),
   );
-  const startedAt = Date.parse(run.startedAt);
-  const last = causes.findLastIndex((entry) => Date.parse(entry.ts) <= startedAt);
-  return causes
-    .slice(Math.max(last, 0))
+  const last = requests.findLastIndex((entry) => Date.parse(entry.ts) <= began);
+  const mayBeWoken =
+    run.trigger === "follow_up" &&
+    entries.some(
+      ({ type, seq, ts }) =>
+        (type === "helper.report" || type === "helper.question") &&
+        seq > since &&
+        Date.parse(ts) <= began,
+    );
+  return requests
+    .slice(mayBeWoken ? last + 1 : Math.max(last, 0))
     .some((entry) => entry.seq > since && entry.type === "user.message" && entry.payload.voice);
 }

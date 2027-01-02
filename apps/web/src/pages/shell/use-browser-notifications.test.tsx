@@ -87,6 +87,7 @@ const typed = (second: number) => message(second, { clientNonce: `typed-${second
 const spoken = (second: number) => message(second, { clientNonce: `s-${second}`, voice: true });
 const chat = (second: number) => message(second, { voice: true });
 const report = (second: number) => entry(second, "helper.report", {});
+const question = (second: number) => entry(second, "helper.question", {});
 
 it.each<[string, ReturnType<typeof entry>[], trigger: string, notified: boolean]>([
   ["a spoken request", [typed(2), spoken(9)], "user", false],
@@ -95,6 +96,9 @@ it.each<[string, ReturnType<typeof entry>[], trigger: string, notified: boolean]
   ["a typed request, while the voice chats", [typed(9), chat(12)], "user", true],
   ["a spoken request left to a next run", [typed(7), spoken(9)], "follow_up", false],
   ["a helper that wrote back", [spoken(8), report(9)], "follow_up", true],
+  ["a helper that asks", [spoken(8), question(9)], "follow_up", true],
+  ["a helper, after a request the run before took", [report(8), spoken(9)], "follow_up", true],
+  ["a helper's wake a spoken request joined", [report(9), spoken(12)], "follow_up", false],
   ["a routine", [spoken(9)], "routine", true],
   ["a reaction", [spoken(9)], "reaction", true],
   ["a request spoken to an earlier voice", [spoken(4)], "user", true],
@@ -120,6 +124,19 @@ it.each<[string, ReturnType<typeof entry>[], trigger: string, notified: boolean]
   },
 );
 
+it("notifies of the secret a spoken request needs, which the card never says", () => {
+  const run = { id: "secret", botId: "Ada", trigger: "user", startedAt: at(10) };
+  snapshot.current = { entries: [spoken(9)], run } as unknown as ThreadState;
+  voice.current = { id: "Ada", silent: true, since: 5 };
+  const asks = (input: string) => {
+    const block = { kind: "ask", text: "Which one?", input };
+    const entries = [entry(20, "assistant.ask", { callId: "call", block }, "secret")];
+    return arrives({ type: "session.entry.appended", runId: "secret", payload: { entries } });
+  };
+  expect(asks("text")).toBe(false);
+  expect(asks("secret")).toBe(true);
+});
+
 it("notifies of a run it did not see start", () => {
   snapshot.current = { entries: [spoken(9)], run: null } as unknown as ThreadState;
   voice.current = { id: "Ada", silent: true, since: 5 };
@@ -127,15 +144,17 @@ it("notifies of a run it did not see start", () => {
 });
 
 it.each([
-  ["on", false, false, "Ada"],
-  ["on", true, false, undefined],
-  ["on", true, true, "Ada"],
-  ["opening", false, true, undefined],
-  ["paused", false, true, undefined],
+  ["on", false, false, "open", "Ada"],
+  ["on", false, false, "held", "Ada"],
+  ["on", true, false, "open", undefined],
+  ["on", true, true, "open", "Ada"],
+  ["on", true, true, "held", undefined],
+  ["opening", false, true, "open", undefined],
+  ["paused", false, true, "open", undefined],
 ] as const)(
-  "names the voice's bot only while it is heard, or read over the other apps: %s, silent %s, afloat %s",
-  (phase, silent, afloat, named) => {
-    const live = { phase, silent, since: 5, bot: { id: "Ada" } };
+  "names the voice's bot only while it is heard, or read over the other apps: %s, silent %s, afloat %s, microphone %s",
+  (phase, silent, afloat, microphone, named) => {
+    const live = { phase, silent, since: 5, microphone, bot: { id: "Ada" } };
     expect(voiceOnBot(live, afloat)?.id).toBe(named);
   },
 );
