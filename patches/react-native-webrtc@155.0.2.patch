@@ -1,0 +1,16 @@
+diff --git a/ios/RCTWebRTC/RCTConvert+WebRTC.m b/ios/RCTWebRTC/RCTConvert+WebRTC.m
+index 39b1cae4c3353b87b14d02e1a9ddae71c0e3fddf..8370f16cbe7c7c880646e597aedc143c56ccff54 100644
+--- a/ios/RCTWebRTC/RCTConvert+WebRTC.m
++++ b/ios/RCTWebRTC/RCTConvert+WebRTC.m
+@@ -125,6 +125,10 @@ + (nonnull RTCConfiguration *)RTCConfiguration:(id)json {
+         }
+     }
+-
++
++    if ([json[@"continualGatheringPolicy"] isEqual:@"gather_continually"]) {
++        config.continualGatheringPolicy = RTCContinualGatheringPolicyGatherContinually;
++    }
++
+     if (json[@"iceBackupCandidatePairPingInterval"] != nil &&
+         [json[@"iceBackupCandidatePairPingInterval"] isKindOfClass:[NSNumber class]]) {
+         config.iceBackupCandidatePairPingInterval = [RCTConvert int:json[@"iceBackupCandidatePairPingInterval"]];

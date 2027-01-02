@@ -63,7 +63,8 @@
     },
     "patchedDependencies": {
       "app-builder-lib@26.15.3": "patches/app-builder-lib@26.15.3.patch",
-      "react-native-keyboard-controller@1.21.9": "patches/react-native-keyboard-controller@1.21.9.patch"
+      "react-native-keyboard-controller@1.21.9": "patches/react-native-keyboard-controller@1.21.9.patch",
+      "react-native-webrtc@155.0.2": "patches/react-native-webrtc@155.0.2.patch"
     }
   }
 }
