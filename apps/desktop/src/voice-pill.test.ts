@@ -7,6 +7,7 @@ import {
   VOICE_PILL_MAX_WIDTH,
   VoicePill,
   voicePillWindowOptions,
+  windowHidden,
 } from "./voice-pill.js";
 
 const laptop = { id: 1, workArea: { x: 0, y: 25, width: 1512, height: 920 } };
@@ -83,6 +84,19 @@ it("keeps nothing of the window the page describes but its contents", () => {
   expect(options).toMatchObject({ width: VOICE_PILL_MAX_WIDTH, height: 56, resizable: false });
   for (const feature of ["minWidth", "minHeight", "opacity", "title"])
     expect(options).not.toHaveProperty(feature);
+});
+
+it.each([
+  ["covered by another app, which Electron still counts as visible", true, false, false],
+  ["minimized, even where Electron still counts it as visible", true, true, true],
+  ["hidden", false, false, true],
+])("knows a window %s", (_what, visible, minimized, hidden) => {
+  const win = {
+    isDestroyed: () => false,
+    isVisible: () => visible,
+    isMinimized: () => minimized,
+  };
+  expect(windowHidden(win)).toBe(hidden);
 });
 
 describe("VoicePill", () => {

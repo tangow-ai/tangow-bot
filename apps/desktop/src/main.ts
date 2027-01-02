@@ -51,7 +51,12 @@ import {
 } from "./setup-config.js";
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
 import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
-import { closePillWithPage, VoicePill, voicePillWindowOptions } from "./voice-pill.js";
+import {
+  closePillWithPage,
+  VoicePill,
+  voicePillWindowOptions,
+  windowHidden,
+} from "./voice-pill.js";
 import { WarmWindow } from "./warm-window.js";
 import { tellPageWhenMachineLeaves } from "./window-hidden.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
@@ -349,11 +354,7 @@ function livePage() {
 
 const voicePill = new VoicePill<BrowserWindow>({
   behindAnotherApp: () => process.platform === "darwin" && !app.isActive(),
-  windowHidden: () =>
-    mainWindow === null ||
-    mainWindow.isDestroyed() ||
-    !mainWindow.isVisible() ||
-    mainWindow.isMinimized(),
+  windowHidden: () => windowHidden(mainWindow),
   displays: () => screen.getAllDisplays(),
   appDisplay: () =>
     mainWindow !== null && !mainWindow.isDestroyed()
@@ -440,6 +441,8 @@ function createWindow(url: string, partition: string | null) {
     ) {
       event.preventDefault();
       win.hide();
+      // macOS emits no `hide` for a window that was not on the screen, as on another Space.
+      voicePill.update();
       warmWindow.closed(() => {
         if (mainWindow === win && !win.isDestroyed() && !win.isVisible()) win.destroy();
       });
@@ -775,6 +778,8 @@ function showSetupWindow(error: string | null = null) {
   // The pill would otherwise float in the place of the hidden app, and its voice go on.
   voicePill.close();
   if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.hide();
+  // Pauses the voice even when macOS emits no `hide`: the window may not have been on the screen.
+  voicePill.update();
   win.show();
   win.focus();
   return win;

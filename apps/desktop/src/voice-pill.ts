@@ -51,6 +51,13 @@ export interface VoicePillWindow {
   on(event: "show" | "hide" | "closed", listener: () => void): unknown;
 }
 
+/** A window that another app fully covers is still visible to Electron, so it is not hidden. */
+export function windowHidden(
+  win: { isDestroyed(): boolean; isVisible(): boolean; isMinimized(): boolean } | null,
+) {
+  return win === null || win.isDestroyed() || !win.isVisible() || win.isMinimized();
+}
+
 export interface VoicePillDesktop {
   behindAnotherApp(): boolean;
   /** Tangow's window is hidden, minimized or closed, not only covered by another app. */
