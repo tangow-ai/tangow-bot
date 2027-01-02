@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
 import { ServerUnreachable } from "../../../components/home/server-unreachable";
-import { createHomeStyles } from "../../../components/home/styles";
+import { createHomeStyles, TITLE_MAX_SCALE } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { HomeWidgetViewer, useWidgetConversation } from "../../../components/home-widget-viewer";
 import {
@@ -39,6 +39,7 @@ import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { SectionIcon } from "../../../components/section-icon";
 import { ViewerHeaderIcon } from "../../../components/viewer-header";
+import { VoiceRoom } from "../../../components/voice-layer";
 import { WidgetArtifactViewer } from "../../../components/widget-card";
 import { requestHomeWidget } from "../../../lib/api";
 import { mobileTokens } from "../../../lib/appearance";
@@ -268,7 +269,11 @@ export default function LibraryTab() {
   }
 
   const title = (
-    <Text accessibilityRole="header" style={styles.largeTitle}>
+    <Text
+      accessibilityRole="header"
+      maxFontSizeMultiplier={TITLE_MAX_SCALE}
+      style={styles.largeTitle}
+    >
       {t("Library")}
     </Text>
   );
@@ -392,7 +397,12 @@ export default function LibraryTab() {
         extraData={rows}
         viewabilityConfig={VIEWABLE}
         onViewableItemsChanged={onViewableRows}
-        ListHeaderComponent={<View style={{ paddingTop: top }}>{header}</View>}
+        ListHeaderComponent={
+          <View style={{ paddingTop: top }}>
+            {header}
+            <VoiceRoom />
+          </View>
+        }
         windowSize={5}
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
         refreshControl={

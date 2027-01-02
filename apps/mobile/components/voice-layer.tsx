@@ -1,15 +1,16 @@
 import { materials, motion, radii, sizes } from "@tangow/ui-tokens";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import { AccessibilityInfo, Platform, Pressable, StyleSheet } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   interpolate,
   ReduceMotion,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
@@ -21,6 +22,7 @@ import { openMobileSpace } from "../lib/open-space";
 import type { PhoneVoice } from "../lib/phone-voice";
 import { forgetPhoneVoice, usePhoneVoice, useRootStack, voicePlace } from "../lib/phone-voice";
 import { botInTabs, coversTabs, openChat, selectedTab } from "../lib/tab-navigation";
+import { DETACHED_DROP } from "../lib/voice-pill-shape";
 import { GlassBackdrop } from "./glass";
 import { NativeSymbol } from "./native-symbol";
 import { VoiceLight } from "./voice-light";
@@ -108,6 +110,43 @@ function Voice({ voice: { bot, view, resume, toggleMicrophone, end } }: { voice:
         pill
       )}
     </>
+  );
+}
+
+/** The pill's room at the top of a list. It closes as the pill goes out, and the list goes back up. */
+export function VoiceRoom({ height = 50 }: { height?: number }) {
+  const there = Boolean(usePhoneVoice()?.view);
+  const reducedMotion = useReducedMotion();
+  return (
+    <Animated.View
+      style={{
+        height: there ? height : 0,
+        transitionProperty: "height",
+        transitionDuration: there || reducedMotion ? 0 : motion.arrive,
+        transitionDelay: there ? 0 : HANDOVER_MS,
+        transitionTimingFunction: "ease-in-out",
+      }}
+    />
+  );
+}
+
+/**
+ * A page pushed over the tabs, whose content starts below the pill. A sheet stays lower than it, and
+ * a page that runs under its bar makes the room in its own list: here the bar's inset would absorb it.
+ */
+export function BelowVoice({
+  options,
+  children,
+}: {
+  options: { headerShown?: boolean; headerTransparent?: boolean; presentation?: string };
+  children: ReactElement;
+}) {
+  if (options.headerShown === false || options.presentation === "formSheet") return children;
+  return (
+    <View style={{ flex: 1 }}>
+      <VoiceRoom height={options.headerTransparent ? 0 : DETACHED_DROP} />
+      {children}
+    </View>
   );
 }
 

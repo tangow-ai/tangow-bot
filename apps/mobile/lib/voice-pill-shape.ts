@@ -6,6 +6,8 @@ export const NAME_GAP = 10;
 export const GAP = 12;
 export const START = 5;
 export const END = 6;
+/** From the header's row to the one below it, where the pill is once its conversation has left. */
+export const DETACHED_DROP = 68;
 /** A header button, its margin and 8 pt of air, on each side of the pill. */
 export const HEADER_SIDE = 69;
 /** A bar and the gap after it, in points. Whole ones, so that the five stay alike on any screen. */

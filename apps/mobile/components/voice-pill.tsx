@@ -23,6 +23,7 @@ import { nativeTextStyle } from "../lib/typography";
 import { pillFillAt } from "../lib/voice-light";
 import {
   AVATAR,
+  DETACHED_DROP,
   END,
   GAP,
   HEADER_NAME,
@@ -56,8 +57,6 @@ export type VoiceView = {
 const CROSS_ROOM = GAP + sizes.quickReply + END;
 /** Longer than any name gets. */
 const MASK = 320;
-/** From the header's row to the one below it, where the pill is once its conversation has left. */
-const DETACHED_DROP = 68;
 /** How long the closed pill stays over the title it gives its place to, which the header draws late. */
 export const HANDBACK_MS = 80;
 /** The share of the page's way out over which the pill goes down. */
