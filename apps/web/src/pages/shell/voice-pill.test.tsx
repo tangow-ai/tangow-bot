@@ -66,6 +66,26 @@ it("keeps a held microphone in reach, disabled", async () => {
   expect(voice.toggleMicrophone).not.toHaveBeenCalled();
 });
 
+it("draws a still arch once the person asks for less movement while the bot speaks", async () => {
+  let reduced = false;
+  const changed = new Set<() => void>();
+  vi.stubGlobal("matchMedia", () => ({
+    get matches() {
+      return reduced;
+    },
+    addEventListener: (_: string, listener: () => void) => changed.add(listener),
+    removeEventListener: (_: string, listener: () => void) => changed.delete(listener),
+  }));
+  await render(<VoiceControls voice={{ ...voice, speaking: true }} />);
+  reduced = true;
+  await act(async () => {
+    for (const listener of changed) listener();
+  });
+  const bars = [...container.querySelectorAll<HTMLElement>('[data-testid="voice-bars"] > span')];
+  const heights = bars.map((bar) => Number.parseFloat(bar.style.height));
+  expect(heights[2]).toBeGreaterThan(heights[0]!);
+});
+
 it("stays closed, its cross out of a held key's reach, until a first voice is on", async () => {
   const mute = () => container.querySelector('[aria-label="Mute microphone"]');
   await render(<VoiceControls voice={{ ...voice, phase: "opening" }} />);
