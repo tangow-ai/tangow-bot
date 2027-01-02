@@ -15,11 +15,11 @@ import Animated, {
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { drawBars, RESTING_BARS } from "../lib/voice-bars";
 
-const BAR = 3;
 const TALLEST = 20;
 
 /** Five bars for whoever speaks: in ink for the person, in the bot's clay for the bot. */
 export function VoiceBars({
+  bar,
   ready,
   open,
   thinking,
@@ -27,6 +27,8 @@ export function VoiceBars({
   level,
   character,
 }: {
+  /** How wide a bar is, and the gap after it. */
+  bar: number;
   ready: boolean;
   open: boolean;
   thinking: boolean;
@@ -63,11 +65,12 @@ export function VoiceBars({
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.bars, { opacity: ready ? 1 : 0 }]}
+      style={[styles.bars, { gap: bar, opacity: ready ? 1 : 0 }]}
     >
       {voiceArch.map((still, index) => (
         <Bar
           key={index}
+          width={bar}
           index={index}
           drawn={drawn}
           still={reducedMotion && bot ? still : null}
@@ -80,11 +83,13 @@ export function VoiceBars({
 
 /** Two halves, one the mirror of the other, that slide apart: the ends stay round and nothing is laid out again. */
 function Bar({
+  width,
   index,
   drawn,
   still,
   tint,
 }: {
+  width: number;
   index: number;
   drawn: SharedValue<typeof RESTING_BARS>;
   still: number | null;
@@ -92,26 +97,26 @@ function Bar({
 }) {
   // A number, so that a bar at rest updates no view.
   const height = useDerivedValue(() =>
-    Math.max(BAR, (still ?? drawn.get().heights[index] ?? 0) * TALLEST),
+    Math.max(width, (still ?? drawn.get().heights[index] ?? 0) * TALLEST),
   );
   const slide = useAnimatedStyle(() => ({
     transform: [{ translateY: (TALLEST - height.get()) / 2 }],
   }));
   return (
     <View>
-      <View style={styles.half}>
-        <Animated.View style={[styles.bar, tint, slide]} />
+      <View style={[styles.half, { width }]}>
+        <Animated.View style={[styles.bar, { width, borderRadius: width / 2 }, tint, slide]} />
       </View>
-      <View style={[styles.half, styles.mirrored]}>
-        <Animated.View style={[styles.bar, tint, slide]} />
+      <View style={[styles.half, styles.mirrored, { width }]}>
+        <Animated.View style={[styles.bar, { width, borderRadius: width / 2 }, tint, slide]} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bars: { flexDirection: "row", gap: BAR },
-  half: { width: BAR, height: TALLEST / 2, overflow: "hidden" },
+  bars: { flexDirection: "row" },
+  half: { height: TALLEST / 2, overflow: "hidden" },
   mirrored: { transform: [{ scaleY: -1 }] },
-  bar: { width: BAR, height: TALLEST, borderRadius: BAR / 2 },
+  bar: { height: TALLEST },
 });

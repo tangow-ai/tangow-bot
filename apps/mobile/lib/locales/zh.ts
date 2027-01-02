@@ -688,6 +688,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Use this model": "使用此模型",
   Voice: "语音",
   "End voice": "结束语音",
+  "Voice on": "语音已开启",
   "Mute microphone": "将麦克风静音",
   Resume: "继续",
   Webhook: "Webhook",

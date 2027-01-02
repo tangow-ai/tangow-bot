@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { redirectSystemPath } from "../app/+native-intent";
 import type { NavState } from "./tab-navigation";
 import {
+  botInTabs,
   chatAction,
   chatRoute,
   clearPendingChat,
@@ -39,6 +40,21 @@ describe("tab navigation state", () => {
     };
     expect(coversTabs(root)).toBe(true);
     expect(selectedTabRoutes(root).map((route) => route.name)).toEqual(["index", "thread"]);
+  });
+
+  it("names the bot whose conversation is open, covered or not, primary tab included", () => {
+    const open = (tab: number, ...over: string[]) =>
+      botInTabs({
+        index: over.length,
+        routes: [
+          tabs(tab, [["index", "thread"], ["your-turn"], ["thread", "group-thread"], ["index"]]),
+          ...over.map((name) => ({ name, params: { botId: "covering" } })),
+        ],
+      });
+    expect(open(0)).toBe("thread-bot");
+    expect(open(0, "account")).toBe("thread-bot");
+    expect(open(3)).toBe("index-bot");
+    expect(open(2)).toBeUndefined();
   });
 
   it("has no tab stack before the tabs exist", () => {
