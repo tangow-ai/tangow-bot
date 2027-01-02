@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
 import { SearchRow } from "../../../components/home/rows";
-import { createHomeStyles } from "../../../components/home/styles";
+import { createHomeStyles, TITLE_MAX_SCALE } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { LoadFailureLine } from "../../../components/load-failure";
 import { NativeSymbol } from "../../../components/native-symbol";
@@ -85,7 +85,11 @@ export default function SearchTab() {
     <View style={styles.screen}>
       <AmbientBackground />
       <View style={{ paddingTop: Math.max(insets.top, 20) }}>
-        <Text accessibilityRole="header" style={styles.largeTitle}>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={TITLE_MAX_SCALE}
+          style={styles.largeTitle}
+        >
           {t("Search")}
         </Text>
         {/* The field sits closer to the title than a list does. */}

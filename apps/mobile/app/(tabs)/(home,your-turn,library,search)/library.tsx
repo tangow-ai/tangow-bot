@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
 import { ServerUnreachable } from "../../../components/home/server-unreachable";
-import { createHomeStyles } from "../../../components/home/styles";
+import { createHomeStyles, TITLE_MAX_SCALE } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { HomeWidgetViewer, useWidgetConversation } from "../../../components/home-widget-viewer";
 import {
@@ -269,7 +269,11 @@ export default function LibraryTab() {
   }
 
   const title = (
-    <Text accessibilityRole="header" style={styles.largeTitle}>
+    <Text
+      accessibilityRole="header"
+      maxFontSizeMultiplier={TITLE_MAX_SCALE}
+      style={styles.largeTitle}
+    >
       {t("Library")}
     </Text>
   );
