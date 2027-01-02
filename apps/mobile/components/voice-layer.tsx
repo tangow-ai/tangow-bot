@@ -2,7 +2,7 @@ import { materials, motion, radii, sizes } from "@tangow/ui-tokens";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { AccessibilityInfo, Platform, Pressable, StyleSheet } from "react-native";
 import Animated, {
@@ -24,7 +24,7 @@ import { botInTabs, coversTabs, openChat, selectedTab } from "../lib/tab-navigat
 import { GlassBackdrop } from "./glass";
 import { NativeSymbol } from "./native-symbol";
 import { VoiceLight } from "./voice-light";
-import { DROP_SPAN, VoicePill } from "./voice-pill";
+import { DROP_SPAN, HANDBACK_MS, VoicePill } from "./voice-pill";
 
 /** How long a screen's own transition has to begin, before the pill moves without it. */
 const HANDOVER_MS = 100;
@@ -37,7 +37,15 @@ const MOVE = {
 /** The voice above the navigation: its light and its pill, on every screen. */
 export function VoiceLayer() {
   const voice = usePhoneVoice();
-  return voice ? <Voice key={voice.bot.id} voice={voice} /> : null;
+  const [kept, setKept] = useState(voice);
+  if (voice && voice !== kept) setKept(voice);
+  useEffect(() => {
+    if (voice) return;
+    const gone = setTimeout(() => setKept(null), HANDBACK_MS);
+    return () => clearTimeout(gone);
+  }, [voice]);
+  const shown = voice ?? kept;
+  return shown ? <Voice key={shown.bot.id} voice={shown} /> : null;
 }
 
 function Voice({ voice: { bot, view, resume, toggleMicrophone, end } }: { voice: PhoneVoice }) {

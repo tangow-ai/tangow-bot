@@ -58,6 +58,8 @@ const CROSS_ROOM = GAP + sizes.quickReply + END;
 const MASK = 320;
 /** From the header's row to the one below it, where the pill is once its conversation has left. */
 const DETACHED_DROP = 68;
+/** How long the closed pill stays over the title it gives its place to, which the header draws late. */
+export const HANDBACK_MS = 80;
 /** The share of the page's way out over which the pill goes down. */
 export const DROP_SPAN = 0.62;
 
@@ -120,8 +122,8 @@ export function VoicePill({
   useEffect(() => {
     if (!view) return;
     const close = () => {
-      setKept(null);
       closed.current?.();
+      setTimeout(() => setKept(null), HANDBACK_MS);
     };
     const go = (to: number, done?: () => void) =>
       withTiming(to, reducedMotion ? { duration: 0 } : SPRING_TIMING, (finished) => {
