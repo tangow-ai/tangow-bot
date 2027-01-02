@@ -24,6 +24,7 @@ const voice = {
   resume: vi.fn(),
   phase: "on" as const,
   resumed: false,
+  unexplained: false,
   microphone: "held" as const,
   toggleMicrophone: vi.fn(),
   speaking: false,
@@ -65,6 +66,26 @@ it("keeps a held microphone in reach, disabled", async () => {
   expect(voice.toggleMicrophone).not.toHaveBeenCalled();
 });
 
+it("draws a still arch once the person asks for less movement while the bot speaks", async () => {
+  let reduced = false;
+  const changed = new Set<() => void>();
+  vi.stubGlobal("matchMedia", () => ({
+    get matches() {
+      return reduced;
+    },
+    addEventListener: (_: string, listener: () => void) => changed.add(listener),
+    removeEventListener: (_: string, listener: () => void) => changed.delete(listener),
+  }));
+  await render(<VoiceControls voice={{ ...voice, speaking: true }} />);
+  reduced = true;
+  await act(async () => {
+    for (const listener of changed) listener();
+  });
+  const bars = [...container.querySelectorAll<HTMLElement>('[data-testid="voice-bars"] > span')];
+  const heights = bars.map((bar) => Number.parseFloat(bar.style.height));
+  expect(heights[2]).toBeGreaterThan(heights[0]!);
+});
+
 it("stays closed, its cross out of a held key's reach, until a first voice is on", async () => {
   const mute = () => container.querySelector('[aria-label="Mute microphone"]');
   await render(<VoiceControls voice={{ ...voice, phase: "opening" }} />);
@@ -83,6 +104,24 @@ it("stays closed, its cross out of a held key's reach, until a first voice is on
 
   await render(<VoiceControls voice={{ ...voice, phase: "opening", resumed: true }} />);
   expect(mute()).not.toBeNull();
+});
+
+it("holds a lost focus while a first voice opens, until the microphone or the end takes it", async () => {
+  const pill = (phase: LiveVoice["phase"] | null) =>
+    render(
+      <div className="rk-voice-pill">
+        {phase ? <VoiceControls voice={{ ...voice, phase }} /> : null}
+      </div>,
+    );
+  await pill("opening");
+  expect(document.activeElement).toBe(container.querySelector(".rk-voice-pill"));
+  await pill("on");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Mute microphone");
+
+  await pill(null);
+  await pill("opening");
+  await pill(null);
+  expect(document.activeElement).toBe(document.body);
 });
 
 it("gives Resume the focus only when the pill had it before the pause", async () => {

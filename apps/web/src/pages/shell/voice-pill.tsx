@@ -1,52 +1,30 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
 import { characterById } from "@tangow/contracts";
+import { SOUND_FLOOR } from "@tangow/core";
 import type { voiceClay } from "@tangow/ui-tokens";
+import { voiceArch, voiceWave } from "@tangow/ui-tokens";
 import type { OpenDialog } from "@tangow/ui-web";
 import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLayoutEffect, useRef } from "react";
-import { SOUND_FLOOR } from "../../lib/live-voice-turn";
 import { ignoreHeldKey } from "./ignore-held-key";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
+import { focusIfLeftPill, focusIfLost, focusPillIfLost } from "./voice-pill-focus";
 
-/** Each bar's height in the arch that stands in for the movement under reduced motion. */
-const ARCH = { a: "h-1.5", b: "h-2.25", c: "h-3", d: "h-2.25", e: "h-1.5" };
-const WAVE_BASE = 0.3;
-const WAVE_CREST = 0.3;
-const WAVE_SPREAD = 1.1;
-const WAVE_MS_PER_BAR = 200;
-/** In bars: the five it crosses, and enough on each side for it to come and go unseen. */
-const WAVE_LENGTH = 8;
-const WAVE_RISE_MS = 50;
-const WAVE_FALL_MS = 170;
-/** Long enough to learn whether an answer is coming: the bars wait for it at the wave's height. */
-const HOLD_MS = 700;
-const HOLD_FADE_MS = 500;
 export const VOICE_PILL = "rk-voice-pill relative h-capsule gap-3 rounded-full p-0.5";
 export const VOICE_PILL_AVATAR = "*:bg-avatar-disc";
+export const pillProps = (label: string) => ({
+  role: "group",
+  "aria-label": label,
+  "data-testid": "voice-pill",
+});
+/** 44 px high for a finger, on what is drawn 32 high. */
+export const TALL_TARGET = "relative after:absolute after:inset-x-0 after:-inset-y-1.5";
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
-
-function focusIfLost(element: HTMLElement | null) {
-  if (document.activeElement === document.body) element?.focus();
-}
-
-let focusWasInPill = false;
-function notePillFocus({ target }: Event) {
-  focusWasInPill = target instanceof Element && target.closest(".rk-voice-pill") !== null;
-}
-if (typeof document !== "undefined") {
-  document.addEventListener("focusin", notePillFocus);
-  document.addEventListener("pointerdown", notePillFocus, true);
-}
-
-/** Space on "Resume" opens the microphone: it only takes a focus the pill already had. */
-function focusIfLeftPill(element: HTMLElement | null) {
-  if (focusWasInPill) focusIfLost(element);
-}
 
 export function DetachedVoicePill({
   voice,
@@ -113,7 +91,7 @@ export function DetachedVoicePill({
           <TabStop onFocus={dialog && (() => dialog.focus("end"))} />
           <div
             ref={pillRef}
-            data-testid="voice-pill"
+            {...pillProps(t`Voice`)}
             data-theme={dialog?.theme}
             className={cn(
               VOICE_PILL,
@@ -124,7 +102,7 @@ export function DetachedVoicePill({
             <button
               type="button"
               onClick={() => onReturn(bot)}
-              className="flex min-w-0 items-center gap-3 rounded-full"
+              className={cn(TALL_TARGET, "flex min-w-0 items-center gap-3 rounded-full")}
             >
               <BotAvatar
                 character={bot.avatarCharacter}
@@ -204,7 +182,8 @@ export function VoiceControls({
             onClick={onResume}
             onKeyDown={ignoreHeldKey}
             className={cn(
-              "app-no-drag relative border-0 after:absolute after:inset-x-0 after:-inset-y-1.5",
+              TALL_TARGET,
+              "app-no-drag border-0",
               resumes ? "animate-arrive" : "invisible",
             )}
           >
@@ -217,7 +196,10 @@ export function VoiceControls({
               size="quickReply"
               onClick={repair.onClick}
               onKeyDown={ignoreHeldKey}
-              className="app-no-drag relative animate-arrive border-0 px-0 text-capsule text-foreground underline decoration-foreground/35 decoration-1 duration-(--duration-hover) ease-quiet after:absolute after:inset-x-0 after:-inset-y-1.5 hover:decoration-foreground"
+              className={cn(
+                TALL_TARGET,
+                "app-no-drag animate-arrive border-0 px-0 text-capsule text-foreground underline decoration-foreground/35 decoration-1 duration-(--duration-hover) ease-quiet hover:decoration-foreground",
+              )}
             >
               {repair.label}
             </Button>
@@ -261,7 +243,7 @@ export function VoiceControls({
         </span>
       )}
       <Button
-        ref={closed ? undefined : focusIfLost}
+        ref={closed ? focusPillIfLost : focusIfLost}
         variant="roundIconSecondary"
         size="roundIcon"
         aria-label={t`End voice`}
@@ -274,11 +256,10 @@ export function VoiceControls({
   );
 }
 
-/** A low crest that goes from the microphone, past the last bar, to the bot's head, over and over. */
 function waveHeight(index: number, now: number) {
-  const crest = ((now / WAVE_MS_PER_BAR) % WAVE_LENGTH) - 2;
-  const fromMicrophone = 4 - index;
-  return WAVE_BASE + WAVE_CREST * Math.exp(-(((fromMicrophone - crest) / WAVE_SPREAD) ** 2));
+  const { base, crest, spread, msPerBar, length } = voiceWave;
+  const fromCrest = 4 - index - (((now / msPerBar) % length) - 2);
+  return base + crest * Math.exp(-((fromCrest / spread) ** 2));
 }
 
 function VoiceBars({
@@ -305,18 +286,19 @@ function VoiceBars({
     const bars = [...(barsRef.current?.children ?? [])] as HTMLElement[];
     // A pill drawn anew where it travels goes on with the wave, on the document's clock.
     let wave = thinkingRef.current ? 1 : 0;
+    const { holdMs, holdFadeMs } = voiceWave;
     let drawnAt = performance.now();
     let soundAt = Number.NEGATIVE_INFINITY;
     let frame = 0;
     function draw(now: number) {
       const heard = levels();
       const target = thinkingRef.current && heard.length > 0 ? 1 : 0;
-      const pace = target > wave ? WAVE_RISE_MS : WAVE_FALL_MS;
+      const pace = target > wave ? voiceWave.riseMs : voiceWave.fallMs;
       wave += (target - wave) * (1 - Math.exp(-Math.max(0, now - drawnAt) / pace));
       drawnAt = now;
       if (heard.some((level) => level > SOUND_FLOOR)) soundAt = now;
-      const holdLeft = (soundAt + HOLD_MS + HOLD_FADE_MS - now) / HOLD_FADE_MS;
-      const held = heard.length > 0 ? WAVE_BASE * Math.min(1, Math.max(0, holdLeft)) : 0;
+      const holdLeft = (soundAt + holdMs + holdFadeMs - now) / holdFadeMs;
+      const held = heard.length > 0 ? voiceWave.base * Math.min(1, Math.max(0, holdLeft)) : 0;
       bars.forEach((bar, index) => {
         const height = Math.max(heard[index] ?? 0, held, wave * waveHeight(index, now));
         bar.style.height = `${height * 100}%`;
@@ -341,13 +323,12 @@ function VoiceBars({
       )}
       style={clay ? { color: `var(--voice-clay-${clay})` } : undefined}
     >
-      {Object.entries(ARCH).map(([bar, height]) => (
+      {voiceArch.map((height, bar) => (
         <span
-          key={bar}
-          className={cn(
-            "min-h-0.75 w-0.75 rounded-full bg-current",
-            reducedMotion && clay && height,
-          )}
+          // A new bar when the movement stops: the loop it leaves clears the heights it drew.
+          key={`${bar}-${moving}`}
+          className="min-h-0.75 w-0.75 rounded-full bg-current"
+          style={reducedMotion && clay ? { height: `${height * 100}%` } : undefined}
         />
       ))}
     </span>

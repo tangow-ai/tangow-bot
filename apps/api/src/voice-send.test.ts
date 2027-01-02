@@ -180,6 +180,7 @@ async function conversation(
     const request: LiveVoiceRequest = {
       credential: { kind: "api-key", token: "fixture" },
       instructions: "",
+      voiceId: input.voice.voiceId,
       sdpOffer: input.sdpOffer,
     };
     const session = open
@@ -213,7 +214,7 @@ async function conversation(
       working = loop.isWorking;
       return loop;
     },
-    { provider: "scripted" },
+    { provider: "scripted", voiceId: "fixture-voice" },
   );
   const reader = stream.getReader();
   await reader.read();

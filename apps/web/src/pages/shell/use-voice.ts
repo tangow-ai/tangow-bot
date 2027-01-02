@@ -1,20 +1,26 @@
-import type { Space, SpaceBot, VoiceStatus } from "@tangow/contracts";
-import type { ThreadView } from "@tangow/core";
-import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
+import type { SpaceBot, VoiceStatus } from "@tangow/contracts";
+import type { LiveVoiceEnd, ThreadView } from "@tangow/core";
+import {
+  botOf,
+  liveVoiceFailureOf,
+  ownThreadCards,
+  QUIET_TURN,
+  rosterWaitsOnSecret,
+  speechFromBlocks,
+  waitsOnSecret,
+} from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { dictation } from "../../lib/dictation";
-import type { LiveVoiceEnd } from "../../lib/live-voice";
 import { openLiveVoice } from "../../lib/live-voice";
-import { QUIET_TURN } from "../../lib/live-voice-turn";
 import { rpc } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
-import { activeThreadRuns } from "../../lib/thread-events";
 import type { MessageItem } from "../../lib/thread-items";
 import { botIdOf } from "../../lib/thread-items";
 import { speaker } from "../../lib/tts";
 import type { Roster } from "./use-roster";
 import { isWorking } from "./use-thread-view";
+import { focusWhatPillTook, wasPillPressed } from "./voice-pill-focus";
 
 type VoiceBot = { id: string; spaceId: string };
 
@@ -26,6 +32,8 @@ type VoiceMode =
       bot: VoiceBot;
       /** It opens again after a pause. */
       resumed?: boolean;
+      /** Paused with no line to say why. */
+      unexplained?: boolean;
     };
 
 type VoiceLine = {
@@ -34,8 +42,6 @@ type VoiceLine = {
   /** The service the voice opened with: its id in the voice catalog. */
   provider?: string;
 };
-
-type VoiceFailure = Exclude<LiveVoiceEnd, "lost" | "idle" | "limit">;
 
 const AWAY_READ_MS = 3_000;
 
@@ -67,8 +73,9 @@ export function useVoice({
   const liveBot = mode.kind === "live" ? mode.bot : null;
   const voiceBot = botOf(spaces, liveBot?.id) ?? bots.find((bot) => bot.id === liveBot?.id);
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
-  const failure = line ? failureOf(line.end) : undefined;
+  const failure = line ? liveVoiceFailureOf(line.end) : undefined;
   const conversationShown = useRef(false);
+  const focusOwed = useRef(false);
   // While rendering, so that the pill never travels to a header it would leave at once.
   if (failure && mode.kind === "live" && mode.phase === "paused" && !detached) {
     conversationShown.current = true;
@@ -122,7 +129,8 @@ export function useVoice({
   }, []);
   const close = useCallback(() => leaveSession({ kind: "off" }), [leaveSession]);
   const pause = useCallback(
-    (bot: VoiceBot) => leaveSession({ kind: "live", phase: "paused", bot }),
+    (bot: VoiceBot, unexplained = true) =>
+      leaveSession({ kind: "live", phase: "paused", bot, unexplained }),
     [leaveSession],
   );
 
@@ -150,7 +158,7 @@ export function useVoice({
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
         if (end !== "blocked" && end !== "noMicrophone") void refreshVoiceStatus(true);
         if (end !== "lost") setLine({ botId: bot.id, end, provider });
-        pause(bot);
+        pause(bot, end === "lost");
       },
     });
     // A refused microphone can end the session before it is returned.
@@ -217,18 +225,20 @@ export function useVoice({
     [liveBot, pause],
   );
 
-  // Returns focus to the composer after a voice, unless the person already moved it, by opening
-  // another bot for instance, or something covers it.
+  // Once a voice is over, a focus it took goes to the composer, or back to what the person left
+  // for a pill away from the conversation. A dialog holds it until it closes.
   useEffect(() => {
-    if (
-      mode.kind === "off" &&
-      conversationShown.current &&
-      !hidden &&
-      document.activeElement === document.body
-    ) {
-      composerFocusRef.current?.focus();
+    if (mode.kind === "live") {
+      focusOwed.current = true;
+      return;
     }
-  }, [mode.kind]);
+    const lost = document.activeElement === document.body;
+    if (!focusOwed.current || (covered && !lost)) return;
+    focusOwed.current = false;
+    if (!lost || hidden) return;
+    if (!conversationShown.current && (wasPillPressed() || focusWhatPillTook() || away)) return;
+    composerFocusRef.current?.focus();
+  }, [mode.kind, covered]);
   useEffect(() => {
     conversationShown.current = mode.kind === "live" && !detached;
   }, [mode.kind, detached]);
@@ -294,6 +304,7 @@ export function useVoice({
         ? {
             phase: mode.phase,
             resumed: mode.resumed,
+            unexplained: mode.unexplained,
             bot: voiceBot,
             detached,
             waiting,
@@ -327,55 +338,3 @@ export function useVoice({
 export type Voice = ReturnType<typeof useVoice>;
 
 export type LiveVoice = NonNullable<Voice["live"]>;
-
-/** Once one of these is loaded for a run, its cards say what it waits on: its status may be stale. */
-const CARD_OR_END: ReadonlySet<string> = new Set([
-  "assistant.ask",
-  "assistant.choice",
-  "effect.requested",
-  "run.finished",
-  "routine.finished",
-]);
-
-function failureOf(end: LiveVoiceEnd): VoiceFailure | undefined {
-  return end === "lost" || end === "idle" || end === "limit" ? undefined : end;
-}
-
-function botOf(spaces: Space[], botId: string | undefined): SpaceBot | undefined {
-  return spaces.flatMap((space) => space.bots).find((bot) => bot.id === botId);
-}
-
-function ownThreadCards(spaces: Space[], botId: string) {
-  return spaces
-    .flatMap((space) => space.pending)
-    .filter((item) => item.botId === botId && !item.groupId);
-}
-
-function rosterWaitsOnSecret(spaces: Space[], botId: string) {
-  const cards = ownThreadCards(spaces, botId);
-  const status = botOf(spaces, botId)?.status;
-  return (
-    cards.some((item) => isSecretAskBlock(item.card)) ||
-    (status === "waiting_input" && cards.length === 0)
-  );
-}
-
-/** A secret is asked, or a card that cannot be read here waits: what is said must not be heard. */
-function waitsOnSecret(snapshot: ThreadState | null, view: ThreadView) {
-  const asksSecret = view.open.some(({ itemId }) => {
-    const item = view.rows.find((row) => row.item.id === itemId)?.item;
-    if (item?.kind === "effect" && item.card) return isSecretAskBlock(item.card);
-    if (item?.kind !== "message") return true;
-    return item.blocks.some(
-      (block) => block.kind === "ask" && block.status !== "answered" && isSecretAskBlock(block),
-    );
-  });
-  return (
-    asksSecret ||
-    activeThreadRuns(snapshot).some(
-      (run) =>
-        run.status === "waiting_input" &&
-        !snapshot?.entries.some((entry) => entry.runId === run.id && CARD_OR_END.has(entry.type)),
-    )
-  );
-}

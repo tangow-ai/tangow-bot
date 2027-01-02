@@ -12,7 +12,7 @@ import { WindowChrome } from "../WindowChrome";
 import type { BotPageView, Panel } from "./layout";
 import { botPageFor } from "./layout";
 import type { LiveVoice } from "./use-voice";
-import { VOICE_PILL, VOICE_PILL_AVATAR, VoiceControls } from "./voice-pill";
+import { pillProps, TALL_TARGET, VOICE_PILL, VOICE_PILL_AVATAR, VoiceControls } from "./voice-pill";
 
 // 32 px buttons in the 36 px glass capsule; chrome icons are full ink.
 const CAPSULE_BUTTON = "app-no-drag size-8 text-foreground aria-pressed:bg-accent";
@@ -105,7 +105,7 @@ export function ThreadHeader({
           <ChevronLeft size={20} strokeWidth={1.8} aria-hidden className="rtl:-scale-x-100" />
         </Link>
         <div
-          data-testid={liveVoice ? "voice-pill" : undefined}
+          {...(liveVoice ? pillProps(t`Voice`) : undefined)}
           className={cn(
             "flex min-w-0 items-center",
             liveVoice ? cn(VOICE_PILL, "rk-glass-control md:-ms-0.5") : "max-md:ms-0.5",
@@ -126,7 +126,7 @@ export function ThreadHeader({
             className={cn(
               "app-no-drag flex min-w-0 items-center gap-3",
               liveVoice
-                ? "rounded-full"
+                ? cn(TALL_TARGET, "rounded-full")
                 : "-mx-2 rounded-lg px-2 py-1 transition-colors enabled:hover:bg-muted",
             )}
           >

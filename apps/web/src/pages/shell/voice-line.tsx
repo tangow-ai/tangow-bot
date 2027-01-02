@@ -27,7 +27,14 @@ export function VoiceLine({
   if (!failed) return <SystemLine {...shared}>{sentence}</SystemLine>;
   return (
     <FailureRow {...shared} sentence={sentence}>
-      {fix ? <FailureButton onClick={() => onFix?.(fix.opens)}>{fix.label}</FailureButton> : null}
+      {fix ? (
+        <FailureButton
+          className="relative after:absolute after:-inset-x-px after:-inset-y-1.75"
+          onClick={() => onFix?.(fix.opens)}
+        >
+          {fix.label}
+        </FailureButton>
+      ) : null}
     </FailureRow>
   );
 }

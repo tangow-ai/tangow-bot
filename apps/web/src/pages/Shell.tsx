@@ -49,7 +49,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
-import { useVoiceLine } from "./shell/use-voice-line";
+import { useVoiceAnnouncement, useVoiceLine } from "./shell/use-voice-line";
 import { VoiceLight } from "./shell/voice-light";
 import { DetachedVoicePill } from "./shell/voice-pill";
 import { VoicePillTravel } from "./shell/voice-pill-travel";
@@ -203,6 +203,7 @@ export function ShellPage() {
   });
   voiceOnBotRef.current = voiceOnBot(voice.live);
   const voiceLine = useVoiceLine(voice.line);
+  const voiceAnnouncement = useVoiceAnnouncement(voice.live, voiceLine);
   const send = useThreadSend({
     roster,
     store,
@@ -395,7 +396,7 @@ export function ShellPage() {
     >
       {/* Radix hides what lies under an open dialog, except `aria-live`. */}
       <span role="status" aria-live="polite" className="sr-only">
-        {voiceLine?.sentence}
+        {voiceAnnouncement}
       </span>
       <ComputerUpdateProgress
         onCompleted={() => {

@@ -36,7 +36,15 @@ const catalog = [
     name: "OpenAI",
     description: "",
     transcribe: true,
-    live: { name: "ChatGPT", recommended: true, subscription: "openai-codex" },
+    live: {
+      name: "ChatGPT",
+      recommended: true,
+      subscription: "openai-codex",
+      voices: [
+        { id: "cove", label: "Cove" },
+        { id: "ember", label: "Ember" },
+      ],
+    },
   },
   {
     id: "gemini",
@@ -44,12 +52,13 @@ const catalog = [
     description: "",
     transcribe: false,
     synthesize: false,
-    live: { name: "Google Gemini" },
+    live: { name: "Google Gemini", voices: [{ id: "fola", label: "Fola" }] },
   },
 ];
 
-const onLive = (liveProvider?: string) => ({
+const onLive = (liveProvider?: string, liveVoiceId?: string) => ({
   liveProvider,
+  liveVoiceId,
   liveConnections: { openai: "connected", gemini: "connected" },
 });
 const expired = {
@@ -152,6 +161,7 @@ it("sends a sign-in that no longer works to its connection, and never shows it a
   expect(row("ChatGPT").textContent).toBe("ChatGPTReconnect");
   expect(chosen()).toEqual([]);
   expect(container.querySelector('[aria-label="Manage ChatGPT"]')).toBeNull();
+  expect(container.querySelector("select")).toBeNull();
   await act(async () => row("ChatGPT").click());
   expect(onOpenConnection).toHaveBeenCalledWith({ key: "model:openai-codex", title: "ChatGPT" });
   expect(rpc.voice.setLive).not.toHaveBeenCalled();
@@ -179,6 +189,23 @@ it("saves a connected service as soon as it is chosen", async () => {
   expect(rpc.voice.setLive).toHaveBeenCalledWith({ provider: "gemini" });
   expect(chosen()).toEqual(["Google Gemini"]);
   expect(onOpenConnection).not.toHaveBeenCalled();
+});
+
+it("offers the voices of the service in effect, and no row for a service with only one", async () => {
+  const { container, row } = await show("voice-live", { status: onLive("openai", "cove") });
+  const select = container.querySelector("select")!;
+  expect(select.value).toBe("cove");
+  rpc.voice.setLive.mockResolvedValueOnce(onLive("openai", "ember"));
+  await act(async () => {
+    select.value = "ember";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(rpc.voice.setLive).toHaveBeenCalledWith({ provider: "openai", voiceId: "ember" });
+  expect(select.value).toBe("ember");
+
+  rpc.voice.setLive.mockResolvedValueOnce(onLive("gemini", "fola"));
+  await act(async () => row("Google Gemini").click());
+  expect(container.querySelector("select")).toBeNull();
 });
 
 it("keeps a choice made while the page was still reading the one before", async () => {

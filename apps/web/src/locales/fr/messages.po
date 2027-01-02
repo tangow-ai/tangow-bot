@@ -357,7 +357,7 @@ msgstr "{name} a échoué"
 msgid "{name} finished"
 msgstr "{name} a terminé"
 
-#: src/pages/shell/voice-pill.tsx:137
+#: src/pages/shell/voice-pill.tsx:115
 msgid "{name} is waiting for you"
 msgstr "{name} vous attend"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "Jeton d'accès"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:382
+#: src/pages/Shell.tsx:383
 msgid "Account"
 msgstr "Compte"
 
@@ -717,7 +717,7 @@ msgstr "L'API répond à nouveau, mais la mise à jour n'a pas abouti. Consultez
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "API key"
 msgstr "Clé API"
 
@@ -1226,7 +1226,7 @@ msgstr "Vérification…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "La copie locale contient des modifications. Nettoyez-la avant de mettre à jour."
 
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:156
 msgid "Choose"
 msgstr "Choisir"
 
@@ -1234,7 +1234,7 @@ msgstr "Choisir"
 msgid "Choose a bot…"
 msgstr "Choisir un bot…"
 
-#: src/pages/VoicePage.tsx:196
+#: src/pages/VoicePage.tsx:203
 msgid "Choose a service to talk to {botName}"
 msgstr "Choisissez un service pour parler à {botName}"
 
@@ -1887,7 +1887,7 @@ msgstr "Impossible d'exécuter la routine"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:87
+#: src/pages/VoicePage.tsx:88
 msgid "Could not save"
 msgstr "Impossible d'enregistrer"
 
@@ -2312,7 +2312,7 @@ msgstr "Dictée en cours"
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:169
+#: src/pages/VoicePage.tsx:176
 msgid "Dictation and read aloud"
 msgstr "Dictée et lecture"
 
@@ -2483,7 +2483,7 @@ msgstr "E-mail"
 msgid "Emails to invite"
 msgstr "E-mails à inviter"
 
-#: src/pages/shell/voice-pill.tsx:267
+#: src/pages/shell/voice-pill.tsx:249
 msgid "End voice"
 msgstr "Terminer la voix"
 
@@ -2744,7 +2744,7 @@ msgstr "en-tête"
 msgid "Header name"
 msgstr "Nom de l'en-tête"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Hear a sample"
 msgstr "Écouter un extrait"
 
@@ -3332,7 +3332,7 @@ msgstr "Déplacez-les vers votre mémoire partagée."
 msgid "Move to"
 msgstr "Déplacer vers"
 
-#: src/pages/shell/voice-pill.tsx:242
+#: src/pages/shell/voice-pill.tsx:224
 msgid "Mute microphone"
 msgstr "Couper le micro"
 
@@ -3818,7 +3818,7 @@ msgstr "Période"
 msgid "Pin"
 msgstr "Épingler"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Playing…"
 msgstr "Lecture…"
 
@@ -3913,7 +3913,7 @@ msgid "Reasoning effort"
 msgstr "Effort de raisonnement"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:216
+#: src/pages/VoicePage.tsx:223
 msgid "Recommended"
 msgstr "Recommandé"
 
@@ -3925,8 +3925,8 @@ msgstr "Recommandé · {description}"
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:80
-#: src/pages/VoicePage.tsx:135
+#: src/pages/shell/voice-pill.tsx:58
+#: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "Reconnecter"
 
@@ -4203,7 +4203,7 @@ msgstr "Restauration de votre espace de travail"
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/shell/voice-pill.tsx:211
+#: src/pages/shell/voice-pill.tsx:190
 msgid "Resume"
 msgstr "Reprendre"
 
@@ -4446,7 +4446,7 @@ msgstr "Recherche…"
 msgid "Section"
 msgstr "Section"
 
-#: src/pages/shell/voice-pill.tsx:86
+#: src/pages/shell/voice-pill.tsx:64
 msgid "See why"
 msgstr "Voir pourquoi"
 
@@ -4782,7 +4782,7 @@ msgstr "Objet"
 msgid "Submit"
 msgstr "Valider"
 
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "Subscription"
 msgstr "Abonnement"
 
@@ -4982,7 +4982,7 @@ msgstr "Déclencheur"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:82
+#: src/pages/shell/voice-pill.tsx:60
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -5155,6 +5155,8 @@ msgstr "via {name}"
 msgid "View in conversation"
 msgstr "Voir dans la conversation"
 
+#: src/components/VoiceSelectRow.tsx:23
+#: src/components/VoiceSelectRow.tsx:33
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
@@ -5162,8 +5164,8 @@ msgstr "Voir dans la conversation"
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
-#: src/pages/SpeechServices.tsx:99
-#: src/pages/SpeechServices.tsx:111
+#: src/pages/shell/thread-header.tsx:108
+#: src/pages/shell/voice-pill.tsx:94
 msgid "Voice"
 msgstr "Voix"
 
@@ -5174,9 +5176,17 @@ msgstr "Voix et réponses"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:160
+#: src/pages/VoicePage.tsx:167
 msgid "Voice mode"
 msgstr "Mode voix"
+
+#: src/pages/shell/use-voice-line.ts:65
+msgid "Voice on"
+msgstr "Voix activée"
+
+#: src/pages/shell/use-voice-line.ts:66
+msgid "Voice paused"
+msgstr "Voix en pause"
 
 #: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
@@ -5310,7 +5320,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "Oh la boulette, l'affichage a planté"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:325
+#: src/pages/Shell.tsx:326
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"

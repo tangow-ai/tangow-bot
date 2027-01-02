@@ -357,7 +357,7 @@ msgstr "{name} 失败"
 msgid "{name} finished"
 msgstr "{name} 已完成"
 
-#: src/pages/shell/voice-pill.tsx:137
+#: src/pages/shell/voice-pill.tsx:115
 msgid "{name} is waiting for you"
 msgstr "{name}正在等你"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "访问令牌"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:382
+#: src/pages/Shell.tsx:383
 msgid "Account"
 msgstr "账户"
 
@@ -717,7 +717,7 @@ msgstr "API 已恢复，但更新未完成。请查看宿主日志。"
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "API key"
 msgstr "API 密钥"
 
@@ -1226,7 +1226,7 @@ msgstr "正在检查…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "工作副本有本地更改。请先清理再更新。"
 
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:156
 msgid "Choose"
 msgstr "选择"
 
@@ -1234,7 +1234,7 @@ msgstr "选择"
 msgid "Choose a bot…"
 msgstr "选择 Bot…"
 
-#: src/pages/VoicePage.tsx:196
+#: src/pages/VoicePage.tsx:203
 msgid "Choose a service to talk to {botName}"
 msgstr "选择一项服务，与 {botName} 对话"
 
@@ -1887,7 +1887,7 @@ msgstr "无法运行例行任务"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:87
+#: src/pages/VoicePage.tsx:88
 msgid "Could not save"
 msgstr "无法保存"
 
@@ -2312,7 +2312,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:169
+#: src/pages/VoicePage.tsx:176
 msgid "Dictation and read aloud"
 msgstr "听写和朗读"
 
@@ -2483,7 +2483,7 @@ msgstr "邮箱"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:267
+#: src/pages/shell/voice-pill.tsx:249
 msgid "End voice"
 msgstr "结束语音"
 
@@ -2744,7 +2744,7 @@ msgstr "请求头"
 msgid "Header name"
 msgstr "请求头名称"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Hear a sample"
 msgstr "试听"
 
@@ -3332,7 +3332,7 @@ msgstr "把它们移到共享记忆。"
 msgid "Move to"
 msgstr "移动到"
 
-#: src/pages/shell/voice-pill.tsx:242
+#: src/pages/shell/voice-pill.tsx:224
 msgid "Mute microphone"
 msgstr "将麦克风静音"
 
@@ -3818,7 +3818,7 @@ msgstr ""
 msgid "Pin"
 msgstr "置顶"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Playing…"
 msgstr "播放中…"
 
@@ -3913,7 +3913,7 @@ msgid "Reasoning effort"
 msgstr "推理强度"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:216
+#: src/pages/VoicePage.tsx:223
 msgid "Recommended"
 msgstr ""
 
@@ -3925,8 +3925,8 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:80
-#: src/pages/VoicePage.tsx:135
+#: src/pages/shell/voice-pill.tsx:58
+#: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "重新连接"
 
@@ -4203,7 +4203,7 @@ msgstr ""
 msgid "Result"
 msgstr "结果"
 
-#: src/pages/shell/voice-pill.tsx:211
+#: src/pages/shell/voice-pill.tsx:190
 msgid "Resume"
 msgstr "继续"
 
@@ -4446,7 +4446,7 @@ msgstr "正在搜索…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:86
+#: src/pages/shell/voice-pill.tsx:64
 msgid "See why"
 msgstr ""
 
@@ -4782,7 +4782,7 @@ msgstr ""
 msgid "Submit"
 msgstr "提交"
 
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "Subscription"
 msgstr "订阅"
 
@@ -4982,7 +4982,7 @@ msgstr "触发"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:82
+#: src/pages/shell/voice-pill.tsx:60
 msgid "Try again"
 msgstr "重试"
 
@@ -5155,6 +5155,8 @@ msgstr "通过 {name}"
 msgid "View in conversation"
 msgstr "在对话中查看"
 
+#: src/components/VoiceSelectRow.tsx:23
+#: src/components/VoiceSelectRow.tsx:33
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
@@ -5162,8 +5164,8 @@ msgstr "在对话中查看"
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
-#: src/pages/SpeechServices.tsx:99
-#: src/pages/SpeechServices.tsx:111
+#: src/pages/shell/thread-header.tsx:108
+#: src/pages/shell/voice-pill.tsx:94
 msgid "Voice"
 msgstr "语音"
 
@@ -5174,9 +5176,17 @@ msgstr "语音与回复"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:160
+#: src/pages/VoicePage.tsx:167
 msgid "Voice mode"
 msgstr "语音模式"
+
+#: src/pages/shell/use-voice-line.ts:65
+msgid "Voice on"
+msgstr "语音已开启"
+
+#: src/pages/shell/use-voice-line.ts:66
+msgid "Voice paused"
+msgstr "语音已暂停"
 
 #: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
@@ -5310,7 +5320,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "翻车了，页面崩了"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:325
+#: src/pages/Shell.tsx:326
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"

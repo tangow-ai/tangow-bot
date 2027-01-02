@@ -36,6 +36,8 @@ model User {
   memoryModelId               String?
   /// The voice catalog entry the person chose for voice mode. Null, or no longer connected: automatic.
   liveVoiceProvider           String?
+  /// The voice they chose for voice mode. Null, or not one of the service in effect: its first voice.
+  liveVoiceId                 String?
   /// The person's primary bot: a top-level bot of theirs in their personal space. The only marker.
   primaryBotId                String?                      @unique
   primaryBot                  Bot?                         @relation("UserPrimaryBot", fields: [primaryBotId], references: [id], onDelete: SetNull)
