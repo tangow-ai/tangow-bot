@@ -51,7 +51,7 @@ import {
 } from "./setup-config.js";
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
 import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
-import { closePillWithPage, VOICE_PILL_WINDOW_OPTIONS, VoicePill } from "./voice-pill.js";
+import { closePillWithPage, VoicePill, voicePillWindowOptions } from "./voice-pill.js";
 import { tellPageWhenHidden, tellPageWhenMachineLeaves } from "./window-hidden.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
 import {
@@ -352,11 +352,12 @@ const voicePill = new VoicePill<BrowserWindow>({
       ? screen.getDisplayMatching(mainWindow.getBounds())
       : screen.getPrimaryDisplay(),
   displayOf: (bounds) => screen.getDisplayMatching(bounds),
+  tellPage: (shown) => mainWindow?.webContents.send("desktop.voicePill.shown", shown),
 });
 
 /** The window the app's page opens for its voice's pill. It stays on the blank page it opens on. */
 function createVoicePillWindow(opened: Electron.BrowserWindowConstructorOptions) {
-  const win = new BrowserWindow({ ...opened, ...VOICE_PILL_WINDOW_OPTIONS });
+  const win = new BrowserWindow(voicePillWindowOptions(opened));
   const contents = win.webContents;
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event) => event.preventDefault());

@@ -11,7 +11,7 @@ const ignore = () => undefined;
 /**
  * The detached pill again, over the other apps, in a window of the macOS app that this page opens
  * and draws in. The page keeps that window open while a voice is on; the desktop alone knows
- * when another app is in front, and shows it then.
+ * when another app is in front, and shows it then. The pill is drawn only while it shows.
  */
 export function FloatingVoicePill({
   voice,
@@ -23,12 +23,14 @@ export function FloatingVoicePill({
   const bridge = desktopBridge()?.voicePill;
   const on = voice !== null && voice.phase !== "paused";
   const [view, setView] = useState<Window | null>(null);
+  const [shown, setShown] = useState(false);
   const [pill, setPill] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!bridge || !on) return;
     let over = false;
     let opened: Window | null = null;
+    const stopListening = bridge.onShown(setShown);
     bridge.name().then((name) => {
       if (over) return;
       opened = window.open("about:blank", name);
@@ -36,8 +38,10 @@ export function FloatingVoicePill({
     }, ignore);
     return () => {
       over = true;
+      stopListening();
       opened?.close();
       setView(null);
+      setShown(false);
     };
   }, [bridge, on]);
 
@@ -54,7 +58,7 @@ export function FloatingVoicePill({
     return () => observer.disconnect();
   }, [bridge, pill]);
 
-  if (!bridge || !view || !on) return null;
+  if (!bridge || !view || !on || !shown) return null;
   return createPortal(
     <DetachedVoicePill
       voice={voice}

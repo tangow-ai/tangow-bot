@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Display, Rectangle } from "electron";
+import type { BrowserWindowConstructorOptions, Display, Rectangle } from "electron";
 import { QUICK_BAR_WINDOW_OPTIONS } from "./quick-bar.js";
 
 /** The widest pill, and 16 px on each side for its shadow. */
@@ -11,7 +11,7 @@ const HEIGHT = 56;
  * The quick bar's floating panel, except that it never takes the keyboard, even when pressed.
  * The page that opens it draws in it: it has no preload, so no way to call the desktop.
  */
-export const VOICE_PILL_WINDOW_OPTIONS = {
+const WINDOW_OPTIONS = {
   ...QUICK_BAR_WINDOW_OPTIONS,
   focusable: false,
   acceptFirstMouse: true,
@@ -19,6 +19,15 @@ export const VOICE_PILL_WINDOW_OPTIONS = {
   height: HEIGHT,
   webPreferences: { preload: "", nodeIntegration: false, contextIsolation: true, sandbox: true },
 };
+
+/**
+ * Of what the page asked for, only the contents Electron made for it: the features it passes to
+ * `window.open` could set a minimum size, an opacity or a title.
+ */
+export function voicePillWindowOptions(opened: BrowserWindowConstructorOptions) {
+  const { webContents } = opened as { webContents?: unknown };
+  return { ...WINDOW_OPTIONS, webContents };
+}
 
 type PillDisplay = Pick<Display, "id" | "workArea">;
 
@@ -42,6 +51,8 @@ export interface VoicePillDesktop {
   displays(): PillDisplay[];
   appDisplay(): PillDisplay;
   displayOf(bounds: Rectangle): PillDisplay;
+  /** A hidden window's page still draws 60 frames a second, so the pill is drawn only while shown. */
+  tellPage(shown: boolean): void;
 }
 
 export function voicePillBounds(workArea: Rectangle, width: number, spot?: Spot): Rectangle {
@@ -65,6 +76,7 @@ export class VoicePill<W extends VoicePillWindow> {
   #width = VOICE_PILL_MAX_WIDTH;
   #spots = new Map<number, Spot>();
   #droppedOn: number | null = null;
+  /** Where this process last put the window, null while it does. */
   #placed: Rectangle | null = null;
 
   constructor(private readonly desktop: VoicePillDesktop) {}
@@ -95,9 +107,11 @@ export class VoicePill<W extends VoicePillWindow> {
     const win = this.window;
     const shown = this.desktop.behindAnotherApp();
     if (win === null || win.isVisible() === shown) return;
-    if (!shown) return win.hide();
-    this.#place(win);
-    win.showInactive();
+    if (shown) {
+      this.#place(win);
+      win.showInactive();
+    } else win.hide();
+    this.desktop.tellPage(shown);
   }
 
   /** The pill's own width, asked by the page. False without a pill. */
@@ -112,7 +126,8 @@ export class VoicePill<W extends VoicePillWindow> {
   /** Every move lands here, this process's own included: only the person's is remembered. */
   moved() {
     const bounds = this.window?.getBounds();
-    if (!bounds || (bounds.x === this.#placed?.x && bounds.y === this.#placed.y)) return;
+    const placed = this.#placed;
+    if (!bounds || !placed || (bounds.x === placed.x && bounds.y === placed.y)) return;
     const { id, workArea } = this.desktop.displayOf(bounds);
     this.#spots.set(id, {
       x: bounds.x + bounds.width / 2 - workArea.x,
@@ -131,6 +146,8 @@ export class VoicePill<W extends VoicePillWindow> {
     const { id, workArea } =
       this.desktop.displays().find((display) => display.id === this.#droppedOn) ??
       this.desktop.appDisplay();
+    // macOS tells of the move before `setBounds` returns, and may adjust the bounds it is given.
+    this.#placed = null;
     win.setBounds(voicePillBounds(workArea, this.#width, this.#spots.get(id)));
     this.#placed = win.getBounds();
   }
@@ -141,11 +158,7 @@ export interface VoicePillOwner {
   on(event: "hide" | "minimize", listener: () => void): unknown;
   isVisible(): boolean;
   webContents: {
-    on(
-      event: "did-start-navigation",
-      listener: (details: { isMainFrame: boolean; isSameDocument: boolean }) => void,
-    ): unknown;
-    on(event: "render-process-gone" | "destroyed", listener: () => void): unknown;
+    on(event: "did-navigate" | "render-process-gone" | "destroyed", listener: () => void): unknown;
   };
 }
 
@@ -156,9 +169,8 @@ export function closePillWithPage(owner: VoicePillOwner, close: () => void) {
     if (!owner.isVisible()) close();
   });
   owner.on("minimize", close);
-  owner.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
-    if (isMainFrame && !isSameDocument) close();
-  });
+  // Another document has replaced the page. A refused navigation or a download never gets there.
+  owner.webContents.on("did-navigate", close);
   owner.webContents.on("render-process-gone", close);
   owner.webContents.on("destroyed", close);
 }

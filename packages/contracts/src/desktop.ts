@@ -74,6 +74,8 @@ export interface TangowDesktop {
     resize: (width: number) => Promise<void>;
     /** Brings Tangow to the front. Refused unless the pill shows. */
     openApp: () => Promise<void>;
+    /** Whether the window shows, on each change; hidden until told. Returns an unsubscribe function. */
+    onShown: (listener: (shown: boolean) => void) => () => void;
   };
   window: {
     close: () => Promise<void>;

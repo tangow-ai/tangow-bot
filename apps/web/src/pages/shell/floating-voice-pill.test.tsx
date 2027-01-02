@@ -25,10 +25,15 @@ const on = {
   levels: () => [],
   end: vi.fn(),
 } as unknown as LiveVoice;
+let tellShown: (shown: boolean) => void;
 const desktop = {
   name: vi.fn(async () => "one-use"),
   resize: vi.fn(async () => {}),
   openApp: vi.fn(async () => {}),
+  onShown: (listener) => {
+    tellShown = listener;
+    return () => {};
+  },
 } satisfies TangowDesktop["voicePill"];
 const onReturn = vi.fn();
 let root: Root;
@@ -38,6 +43,7 @@ let open: ReturnType<typeof vi.fn>;
 
 const show = (voice: LiveVoice | null) =>
   act(async () => root.render(<FloatingVoicePill voice={voice} onReturn={onReturn} />));
+const comeToFront = (shown: boolean) => act(async () => tellShown(shown));
 const floating = () => frame.contentDocument!.querySelector(".rk-voice-pill");
 const press = (name: string) =>
   act(async () => {
@@ -74,12 +80,17 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it("floats from the moment a voice opens until it pauses, and again once it resumes", async () => {
+it("keeps its window from the moment a voice opens until it pauses, and draws only while it shows", async () => {
   await show(null);
   expect(desktop.name).not.toHaveBeenCalled();
   await show({ ...on, phase: "opening" });
   expect(open).toHaveBeenCalledExactlyOnceWith("about:blank", "one-use");
+  expect(floating()).toBeNull();
+  await comeToFront(true);
   expect(floating()).not.toBeNull();
+  await comeToFront(false);
+  expect(floating()).toBeNull();
+  await comeToFront(true);
   await show(on);
   expect(close).not.toHaveBeenCalled();
   await show({ ...on, phase: "paused" });
@@ -87,6 +98,7 @@ it("floats from the moment a voice opens until it pauses, and again once it resu
   expect(floating()).toBeNull();
   await show(on);
   expect(open).toHaveBeenCalledTimes(2);
+  expect(floating()).toBeNull();
   await show(null);
   expect(close).toHaveBeenCalledTimes(2);
 });
@@ -115,6 +127,7 @@ it("leaves the voice alone when its window is refused, and outside the macOS app
 
 it("leads back to the bot once Tangow is in front, mutes and ends", async () => {
   await show(on);
+  await comeToFront(true);
   await press("Mute microphone");
   expect(on.toggleMicrophone).toHaveBeenCalledOnce();
   await press("End voice");

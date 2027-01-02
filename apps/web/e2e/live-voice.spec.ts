@@ -1279,6 +1279,25 @@ test("the detached pill floats over a scrolled conversation", async ({ page }, t
   await captureBothThemes(page, testInfo, "detached-phone-scrolled");
 });
 
+/** What the page asks a window to draw, in a second. Returns the count. */
+async function countFrames(floating: Page) {
+  await floating.evaluate(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    Object.assign(window, { asked: 0 });
+    window.requestAnimationFrame = (draw) => {
+      (window as unknown as { asked: number }).asked += 1;
+      return request(draw);
+    };
+  });
+  return () =>
+    floating.evaluate(async () => {
+      const counted = window as unknown as { asked: number };
+      const before = counted.asked;
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      return counted.asked - before;
+    });
+}
+
 test("on the Mac, the pill also floats in a window of its own", async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     const widths: number[] = [];
@@ -1286,6 +1305,10 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
       name: async () => "floating-pill",
       resize: async (width: number) => void widths.push(width),
       openApp: async () => {},
+      onShown: (tell: (shown: boolean) => void) => {
+        Object.assign(window, { tell });
+        return () => {};
+      },
     };
     const other = () => new Promise(() => {});
     const tangowDesktop = {
@@ -1300,6 +1323,11 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
   await signUpWithVoice(page);
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
   const widths = () => page.evaluate(() => (window as unknown as { widths: number[] }).widths);
+  const comeToFront = (shown: boolean) =>
+    page.evaluate(
+      (now) => (window as unknown as { tell: (shown: boolean) => void }).tell(now),
+      shown,
+    );
   const shown: number[] = [];
   for (const [length, name] of [
     ["short", "Ana"],
@@ -1311,8 +1339,21 @@ test("on the Mac, the pill also floats in a window of its own", async ({ page },
     await page.getByTestId("open-voice").click();
     const floating = await opening;
     await floating.setViewportSize({ width: 432, height: 56 });
+    const framesInASecond = await countFrames(floating);
     const pill = floating.getByTestId("voice-pill");
+    await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+    expect(await framesInASecond()).toBe(0);
+    await comeToFront(true);
     await expect(pill.getByTestId("voice-bars")).toBeVisible();
+    expect(await framesInASecond()).toBeGreaterThan(20);
+    await comeToFront(false);
+    expect(await framesInASecond()).toBe(0);
+    // As when another app covers Tangow: its own page gets no more frames.
+    await page.evaluate(() => Object.assign(window, { requestAnimationFrame: () => 0 }));
+    await comeToFront(true);
+    const face = pill.locator(".tangow-clay-face");
+    const still = await face.innerHTML();
+    await expect.poll(() => face.innerHTML(), { timeout: 15_000 }).not.toBe(still);
     await hear(page, "voice");
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
