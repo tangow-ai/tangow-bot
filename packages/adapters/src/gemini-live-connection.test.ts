@@ -14,6 +14,7 @@ const request = {
   credential: { kind: "api-key" as const, token: "fixture-key" },
   sdpOffer: "fixture-offer",
   instructions: "Answer briefly",
+  voiceId: "fixture-voice",
 };
 const secrets = ["fixture-key", "fixture-token", "fixture-session", "fixture-offer"];
 type Credential = LiveVoiceRequest["credential"];
@@ -80,6 +81,7 @@ describe("opening", () => {
     expect(create!.body).toMatchObject({
       system_instruction: "Answer briefly",
       store: false,
+      generation_config: { speech_config: [{ voice: "fixture-voice" }] },
       tools: [{ name: "ask_backend" }],
     });
     expect(create!.headers).toMatchObject({ "x-goog-api-key": "fixture-key" });

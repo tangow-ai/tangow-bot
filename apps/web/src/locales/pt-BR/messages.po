@@ -717,7 +717,7 @@ msgstr "A API voltou, mas a atualização não terminou. Verifique os logs do ho
 #: src/pages/onboarding-integrations.tsx:149
 #: src/pages/Onboarding.tsx:343
 #: src/pages/ProvidersSettings.tsx:292
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "API key"
 msgstr "Chave de API"
 
@@ -1226,7 +1226,7 @@ msgstr "Verificando…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "O checkout tem alterações locais. Limpe-o antes de atualizar."
 
-#: src/pages/VoicePage.tsx:149
+#: src/pages/VoicePage.tsx:156
 msgid "Choose"
 msgstr "Escolher"
 
@@ -1234,7 +1234,7 @@ msgstr "Escolher"
 msgid "Choose a bot…"
 msgstr "Escolha um bot…"
 
-#: src/pages/VoicePage.tsx:196
+#: src/pages/VoicePage.tsx:203
 msgid "Choose a service to talk to {botName}"
 msgstr "Escolha um serviço para falar com {botName}"
 
@@ -1887,7 +1887,7 @@ msgstr "Não foi possível executar a rotina"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:87
+#: src/pages/VoicePage.tsx:88
 msgid "Could not save"
 msgstr "Não foi possível salvar"
 
@@ -2312,7 +2312,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:169
+#: src/pages/VoicePage.tsx:176
 msgid "Dictation and read aloud"
 msgstr "Ditado e leitura em voz alta"
 
@@ -2744,7 +2744,7 @@ msgstr "cabeçalho"
 msgid "Header name"
 msgstr "Nome do Cabeçalho"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Hear a sample"
 msgstr "Ouvir uma amostra"
 
@@ -3814,7 +3814,7 @@ msgstr ""
 msgid "Pin"
 msgstr "Fixar"
 
-#: src/pages/SpeechServices.tsx:129
+#: src/pages/SpeechServices.tsx:101
 msgid "Playing…"
 msgstr "Reproduzindo"
 
@@ -3909,7 +3909,7 @@ msgid "Reasoning effort"
 msgstr "Esforço de raciocínio"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:216
+#: src/pages/VoicePage.tsx:223
 msgid "Recommended"
 msgstr ""
 
@@ -3922,7 +3922,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:43
 #: src/pages/shell/voice-pill.tsx:70
-#: src/pages/VoicePage.tsx:135
+#: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "Reconectar"
 
@@ -4778,7 +4778,7 @@ msgstr ""
 msgid "Submit"
 msgstr "Enviar"
 
-#: src/pages/VoicePage.tsx:205
+#: src/pages/VoicePage.tsx:212
 msgid "Subscription"
 msgstr "Assinatura"
 
@@ -5151,6 +5151,8 @@ msgstr "via {name}"
 msgid "View in conversation"
 msgstr "Ver na conversa"
 
+#: src/components/VoiceSelectRow.tsx:23
+#: src/components/VoiceSelectRow.tsx:33
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
@@ -5160,8 +5162,6 @@ msgstr "Ver na conversa"
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
 #: src/pages/shell/voice-pill.tsx:106
-#: src/pages/SpeechServices.tsx:99
-#: src/pages/SpeechServices.tsx:111
 msgid "Voice"
 msgstr "Voz"
 
@@ -5172,7 +5172,7 @@ msgstr "Voz e respostas"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:177
-#: src/pages/VoicePage.tsx:160
+#: src/pages/VoicePage.tsx:167
 msgid "Voice mode"
 msgstr "Modo de voz"
 
