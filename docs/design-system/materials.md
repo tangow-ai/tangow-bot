@@ -253,8 +253,9 @@ passing under it.
   opened pad 16 and 20 and scroll past `max-h-quick-bar-thread` under the scroll
   edge; a `tertiary` **Open in Tangow** sits at the bottom end.
 - Voice over other apps (macOS): while another app is in front or Tangow is hidden, the same pill
-  also floats in a transparent window, 440 wide at most with 16 at each end for its shadow. Nothing
-  there can be blurred, so it takes the `list` fill and keeps the `control` edge. Its name and its
-  bars drag it; its head brings Tangow to the front.
+  also floats in a transparent window, 440 wide at most with 16 at each end for its shadow.
+  Nothing there can be blurred, so it takes the `list` fill and keeps the `control` edge. Its name
+  and its bars drag it; its head brings Tangow to the front. A silent bot's card opens there too,
+  and then not in Tangow nor as a notification, with the `control` edge. Its text does not drag.
 - Desktop window: the system's opaque window; the glass blurs the app's own
   ambient light, never the desktop. A window the app draws takes radius 26.

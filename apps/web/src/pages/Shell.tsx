@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
 import { yourTurnItems } from "@tangow/core";
 import { DialogCompanion, preloadClayBodies } from "@tangow/ui-web";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { authClient } from "../lib/auth";
@@ -194,6 +194,7 @@ export function ShellPage() {
   const fullscreen = useFullscreenElement();
   // The computer's own controls fill its header, and what lies under it is a screen to act on.
   const voiceHidden = screen.computerOpen || control.booting || fullscreen;
+  const [afloat, setAfloat] = useState<Window | null>(null);
   const voice = useVoice({
     roster,
     snapshot: store.snapshot,
@@ -201,8 +202,9 @@ export function ShellPage() {
     hidden: voiceHidden,
     covered: Boolean(dialogs.top) || panels.panelCoversColumn,
     away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
+    afloat,
   });
-  voiceOnBotRef.current = voiceOnBot(voice.live);
+  voiceOnBotRef.current = voiceOnBot(voice.live, afloat !== null);
   const voiceLine = useVoiceLine(voice.line);
   const voiceAnnouncement = useVoiceAnnouncement(voice.live, voiceLine);
   const send = useThreadSend({
@@ -215,7 +217,9 @@ export function ShellPage() {
     onSentToBot: voice.messageSent,
     flushPendingBrowserNotifications: notifications.flushPendingBrowserNotifications,
   });
-  const detachedVoice = voice.live?.detached && !voiceHidden ? voice.live : null;
+  // One card at a time: over the other apps, the one in their midst.
+  const pageVoice = voice.live && afloat ? { ...voice.live, reads: undefined } : voice.live;
+  const detachedVoice = pageVoice?.detached && !voiceHidden ? pageVoice : null;
   const besidePill =
     yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null;
   function returnToVoice({ id, spaceId }: SpaceBot) {
@@ -539,7 +543,12 @@ export function ShellPage() {
             beside={besidePill}
           />
         ) : null}
-        <FloatingVoicePill voice={voice.live} onReturn={returnToVoice} />
+        <FloatingVoicePill
+          voice={voice.live}
+          afloat={afloat}
+          onAfloat={setAfloat}
+          onReturn={returnToVoice}
+        />
         <VoicePillTravel
           place={
             !voice.live

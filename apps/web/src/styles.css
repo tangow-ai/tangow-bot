@@ -27,17 +27,20 @@ html[data-surface="voice-pill"] body {
    it has above a dialog. It keeps the widest pill's room, centred, whatever the window's width. */
 html[data-surface="voice-pill"] body {
   --material-control-fill: var(--material-list-fill);
+  --material-menu-edge: var(--material-control-edge);
+  --voice-pill: var(--space-voice-pill-wide);
   position: fixed;
   inset-inline-start: 50%;
   width: calc(var(--space-voice-pill-wide) + 2rem);
   margin-inline-start: calc(var(--space-voice-pill-wide) / -2 - 1rem);
   overflow: hidden;
 }
-/* The pill is dragged by its name and its bars: the head and the controls take the presses. */
+/* The pill is dragged by its name and its bars: the head, the controls and a card's text take the
+   presses. */
 html[data-surface="voice-pill"] :is(.rk-voice-pill, [data-voice-line] > button > span) {
   -webkit-app-region: drag;
 }
-html[data-surface="voice-pill"] .rk-voice-pill button {
+html[data-surface="voice-pill"] .rk-voice-pill :is(button, [data-voice-text]) {
   -webkit-app-region: no-drag;
 }
 

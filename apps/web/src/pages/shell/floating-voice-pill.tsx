@@ -5,7 +5,8 @@ import { desktopBridge } from "../../lib/desktop";
 import type { LiveVoice } from "./use-voice";
 import { DetachedVoicePill } from "./voice-pill";
 
-const ROOM_FOR_SHADOW = 32;
+/** Around the pill, for its shadow: what the window adds to its width, and to its height. */
+const [ROOM_ACROSS, ROOM_DOWN] = [32, 20];
 const ignore = () => undefined;
 
 /**
@@ -15,22 +16,26 @@ const ignore = () => undefined;
  */
 export function FloatingVoicePill({
   voice,
+  afloat,
+  onAfloat,
   onReturn,
 }: {
   voice: LiveVoice | null;
+  /** Its window while the desktop shows it. */
+  afloat: Window | null;
+  onAfloat: (shown: Window | null) => void;
   onReturn: (bot: SpaceBot) => void;
 }) {
   const bridge = desktopBridge()?.voicePill;
   const on = voice !== null && voice.phase !== "paused";
   const [view, setView] = useState<Window | null>(null);
-  const [shown, setShown] = useState(false);
   const [pill, setPill] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!bridge || !on) return;
     let over = false;
     let opened: Window | null = null;
-    const stopListening = bridge.onShown(setShown);
+    const stopListening = bridge.onShown((shown) => onAfloat(shown ? opened : null));
     bridge.name().then((name) => {
       if (over) return;
       opened = window.open("about:blank", name);
@@ -41,28 +46,34 @@ export function FloatingVoicePill({
       stopListening();
       opened?.close();
       setView(null);
-      setShown(false);
+      onAfloat(null);
     };
-  }, [bridge, on]);
+  }, [bridge, on, onAfloat]);
 
   useLayoutEffect(() => (view ? dressLikeThisPage(view.document) : undefined), [view]);
 
-  // Observers and frames are the pill window's own: this page's stop once another app covers it.
+  // Observers, timers and frames are the pill window's own: this page's stop once another app covers it.
   useEffect(() => {
     const own = pill?.ownerDocument.defaultView;
     if (!pill || !own) return;
     const observer = new own.ResizeObserver(() => {
-      bridge?.resize(pill.getBoundingClientRect().width + ROOM_FOR_SHADOW).catch(ignore);
+      const { width, height } = pill.getBoundingClientRect();
+      // A card that opens has its whole room from the start, and is never cut while it grows.
+      const [across, down] =
+        pill.dataset.card === "open" ? [pill.scrollWidth, pill.scrollHeight] : [0, 0];
+      bridge
+        ?.resize(Math.max(width, across) + ROOM_ACROSS, Math.max(height, down) + ROOM_DOWN)
+        .catch(ignore);
     });
     observer.observe(pill);
     return () => observer.disconnect();
   }, [bridge, pill]);
 
-  if (!bridge || !view || !on || !shown) return null;
+  if (!bridge || !view || !on || !afloat) return null;
   return createPortal(
     <DetachedVoicePill
-      // Its window holds the pill alone: a card would be cut there.
-      voice={{ ...voice, reads: undefined }}
+      voice={voice}
+      view={view}
       onReturn={(bot) => {
         bridge.openApp().then(() => onReturn(bot), ignore);
       }}

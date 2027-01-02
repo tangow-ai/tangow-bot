@@ -72,8 +72,8 @@ export interface TangowDesktop {
   voicePill?: {
     /** The name to open `about:blank` under, good for one window. */
     name: () => Promise<string>;
-    /** The window's width in CSS px, within the desktop's limits. */
-    resize: (width: number) => Promise<void>;
+    /** The window's size in CSS px, within the desktop's own limits. */
+    resize: (width: number, height: number) => Promise<void>;
     /** Brings Tangow to the front. Refused unless the pill shows. */
     openApp: () => Promise<void>;
     /** Whether the window shows, on each change; hidden until told. Returns an unsubscribe function. */

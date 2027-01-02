@@ -13,11 +13,13 @@ type PendingBrowserNotification = {
   groupNotification: boolean;
 };
 
-/** The bot whose desktop notifications a live voice replaces: none while it opens, is paused or silent. */
+/** The bot whose desktop notifications a live voice replaces: none while it opens or is paused, and
+    a silent one only while its card floats over the other apps. */
 export function voiceOnBot(
   live: { phase: "opening" | "on" | "paused"; silent: boolean; bot?: { id: string } } | null,
+  afloat: boolean,
 ) {
-  return live?.phase === "on" && !live.silent ? live.bot?.id : undefined;
+  return live?.phase === "on" && (!live.silent || afloat) ? live.bot?.id : undefined;
 }
 
 /**

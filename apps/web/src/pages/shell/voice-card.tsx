@@ -10,8 +10,8 @@ const MOST_LINES = 6;
 /** What the card adds to the pill around its text: the first line sits lower in it. */
 const ROW_DROP = 10;
 
-/** The voice's pill as the card that shows `text`, and as it closes on it. */
-export function useVoiceCard(text: string | undefined) {
+/** The voice's pill, drawn in `view`, as the card that shows `text`, and as it closes on it. */
+export function useVoiceCard(text: string | undefined, view: Window) {
   const [kept, setKept] = useState(text);
   const [settled, setSettled] = useState("");
   const open = Boolean(text);
@@ -25,14 +25,14 @@ export function useVoiceCard(text: string | undefined) {
   }, [open]);
   useEffect(() => {
     if (open) return;
-    const timer = window.setTimeout(() => setKept(undefined), motion.pivot);
-    return () => window.clearTimeout(timer);
-  }, [open]);
+    const timer = view.setTimeout(() => setKept(undefined), motion.pivot);
+    return () => view.clearTimeout(timer);
+  }, [open, view]);
   useEffect(() => {
     if (!text) return setSettled("");
-    const timer = window.setTimeout(() => setSettled(text), WORDS_SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [text]);
+    const timer = view.setTimeout(() => setSettled(text), WORDS_SETTLE_MS);
+    return () => view.clearTimeout(timer);
+  }, [text, view]);
   return {
     text: text ?? kept,
     state: open ? ("open" as const) : kept ? ("closing" as const) : undefined,
@@ -65,14 +65,15 @@ export function VoiceCardText({
   useLayoutEffect(() => {
     const [area, words] = [areaRef.current, textRef.current];
     if (!open || !area || !words) return;
-    // Not on the root, whose style the voice's own window copies.
-    const page = document.body.style;
+    // The pill may be drawn in a window of its own, which copies the style of this page's root.
+    const { body, defaultView } = area.ownerDocument;
+    const page = body.style;
     const measure = () => {
       setLong(words.scrollHeight > MOST_LINES * LINE);
       page.setProperty("--voice-card", `${area.offsetHeight + ROW_DROP}px`);
     };
     measure();
-    const resized = new ResizeObserver(measure);
+    const resized = new (defaultView ?? window).ResizeObserver(measure);
     resized.observe(area);
     resized.observe(words);
     return () => {

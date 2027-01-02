@@ -43,6 +43,7 @@ type Props = {
   hidden: boolean;
   covered: boolean;
   away: boolean;
+  afloat: Window | null;
   replies: string[];
   thread?: ThreadState;
   bots?: string[];
@@ -124,6 +125,7 @@ function Probe({
   hidden,
   covered,
   away,
+  afloat,
   replies,
   thread,
   bots = ["A", "B"],
@@ -151,7 +153,7 @@ function Probe({
     [thread, replies, active.id],
   );
   const { view } = useThreadView(snapshot, roster);
-  voice = useVoice({ roster, snapshot, view, hidden, covered, away });
+  voice = useVoice({ roster, snapshot, view, hidden, covered, away, afloat });
   return null;
 }
 
@@ -174,6 +176,7 @@ beforeEach(() => {
     hidden: false,
     covered: false,
     away: false,
+    afloat: null,
     replies: ["Hello."],
   };
   status.mockResolvedValue({ live: true });
@@ -978,6 +981,17 @@ describe("voice mode", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it("shows over another app what comes while its open conversation stands behind", async () => {
+      const say = await startSilent();
+      await say("Yes.");
+      await show({ afloat: window });
+      expect(voice.live?.reads).toBeUndefined();
+      await say("Yes. On Tuesday.");
+      expect(voice.live).toMatchObject({ reads: "Yes. On Tuesday.", writes: "Yes. On Tuesday." });
+      await show({ afloat: null });
+      expect(voice.live?.reads).toBeUndefined();
     });
 
     it("shows its words away from it for the time to read them, then what it asks", async () => {

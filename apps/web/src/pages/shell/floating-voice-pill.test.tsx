@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { SpaceBot, TangowDesktop } from "@tangow/contracts";
-import { act } from "react";
+import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -41,8 +41,13 @@ let frame: HTMLIFrameElement;
 let close: ReturnType<typeof vi.fn>;
 let open: ReturnType<typeof vi.fn>;
 
-const show = (voice: LiveVoice | null) =>
-  act(async () => root.render(<FloatingVoicePill voice={voice} onReturn={onReturn} />));
+function Page({ voice }: { voice: LiveVoice | null }) {
+  const [afloat, setAfloat] = useState<Window | null>(null);
+  return (
+    <FloatingVoicePill voice={voice} afloat={afloat} onAfloat={setAfloat} onReturn={onReturn} />
+  );
+}
+const show = (voice: LiveVoice | null) => act(async () => root.render(<Page voice={voice} />));
 const comeToFront = (shown: boolean) => act(async () => tellShown(shown));
 const floating = () => frame.contentDocument!.querySelector(".rk-voice-pill");
 const press = (name: string) =>

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoicePillWindow } from "./voice-pill.js";
 import {
   closePillWithPage,
+  VOICE_PILL_MAX_HEIGHT,
   VOICE_PILL_MAX_WIDTH,
   VoicePill,
   voicePillWindowOptions,
@@ -116,7 +117,7 @@ describe("VoicePill", () => {
   it("starts at the top centre of Tangow's display, and grows around its middle", () => {
     const { pill, desktop, open, win } = openPill();
     expect(win.getBounds()).toEqual(topCentre);
-    pill.resize(200);
+    pill.resize(200, 56);
     expect(win.getBounds()).toEqual({ ...topCentre, x: 656, width: 200 });
     desktop.app = external;
     expect(open().getBounds()).toEqual({ ...topCentre, x: 2556, y: -200 });
@@ -146,15 +147,24 @@ describe("VoicePill", () => {
     expect(open().getBounds()).toEqual(topCentre);
   });
 
-  it("stays inside the display and its own limits, whatever width the page asks", () => {
+  it("stays inside the display and its own limits, whatever size the page asks", () => {
     const { pill, drag, win } = openPill();
-    pill.resize(100_000);
-    expect(win.getBounds()).toEqual(topCentre);
-    pill.resize(-5);
-    expect(win.getBounds().width).toBe(96);
+    pill.resize(100_000, 100_000);
+    expect(win.getBounds()).toEqual({ ...topCentre, height: VOICE_PILL_MAX_HEIGHT });
+    pill.resize(-5, -5);
+    expect(win.getBounds()).toMatchObject({ width: 96, height: 56 });
     drag(1500, 940);
-    pill.resize(300);
+    pill.resize(300, 56);
     expect(win.getBounds()).toEqual({ x: 1212, y: 889, width: 300, height: 56 });
+  });
+
+  it("opens a card upwards at the bottom of the display, then goes back where it was dropped", () => {
+    const { pill, drag, win } = openPill();
+    drag(100, 880);
+    pill.resize(472, 228);
+    expect(win.getBounds()).toMatchObject({ x: 100, y: 717, height: 228 });
+    pill.resize(472, 56);
+    expect(win.getBounds()).toMatchObject({ x: 100, y: 880, height: 56 });
   });
 
   it("admits one blank window for each name, in the place of the last", () => {
@@ -174,7 +184,7 @@ describe("VoicePill", () => {
     const name = pill.nextName();
     pill.close();
     expect(pill.window).toBeNull();
-    expect(pill.resize(200)).toBe(false);
+    expect(pill.resize(200, 56)).toBe(false);
     expect(pill.admits("about:blank", name)).toBe(false);
   });
 });

@@ -80,6 +80,7 @@ export function useVoice({
   hidden,
   covered,
   away,
+  afloat,
 }: {
   roster: Roster;
   snapshot: ThreadState | null;
@@ -90,6 +91,8 @@ export function useVoice({
   covered: boolean;
   /** Another page of the shell stands in the conversation's place. */
   away: boolean;
+  /** The window that shows the pill over another app, which the person looks at. */
+  afloat: Window | null;
 }) {
   const {
     active,
@@ -115,6 +118,7 @@ export function useVoice({
   const liveBot = mode.kind === "live" ? mode.bot : null;
   const voiceBot = botOf(spaces, liveBot?.id) ?? bots.find((bot) => bot.id === liveBot?.id);
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
+  const unseen = detached || afloat !== null;
   const failure = line ? liveVoiceFailureOf(line.end) : undefined;
   const conversationShown = useRef(false);
   const focusOwed = useRef(false);
@@ -123,8 +127,8 @@ export function useVoice({
     conversationShown.current = true;
     setMode({ kind: "off" });
   }
-  const [card] = detached ? ownThreadCards(spaces, liveBot.id) : [];
-  const waiting = card !== undefined;
+  const [card] = liveBot && unseen ? ownThreadCards(spaces, liveBot.id) : [];
+  const waiting = detached && card !== undefined;
   /** Something came while the voice was opening, paused or silent: it never says it later. */
   const unheard = useRef(false);
   function markReadWhileOn(bot: SpaceBot | undefined) {
@@ -224,11 +228,12 @@ export function useVoice({
 
   const said = words?.text;
   useEffect(() => {
-    const written = !detached && !words?.repeats;
+    const written = !unseen && !words?.repeats;
     setRead(written);
     if (!said || written) return;
-    const timer = window.setTimeout(() => setRead(true), readingTime(said));
-    return () => window.clearTimeout(timer);
+    const view = afloat ?? window;
+    const timer = view.setTimeout(() => setRead(true), readingTime(said));
+    return () => view.clearTimeout(timer);
   }, [said]);
 
   const noticed = useRef<string>(undefined);
@@ -397,8 +402,8 @@ export function useVoice({
             },
             /** What the conversation writes of the voice, until it holds the same thing. */
             writes: silent && !detached ? unwrittenWords(words, voiceReply ?? null) : undefined,
-            /** What the pill shows away from the conversation: its words, then what it asks. */
-            reads: silent && detached ? (!read && said) || questionOf(card?.card) : undefined,
+            /** What the pill shows out of the conversation's sight: its words, then what it asks. */
+            reads: silent && unseen ? (!read && said) || questionOf(card?.card) : undefined,
             thinking: turn.thinking && !silent,
             speaking: turn.speaking && !silent,
             levels,
