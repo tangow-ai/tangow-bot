@@ -7,6 +7,7 @@ import {
   drawsNothing,
   projectThreadView,
   threadEntriesOf,
+  voiceWordsRow,
   withOlderEntries,
 } from "@tangow/core";
 import type { ComponentProps, ReactNode } from "react";
@@ -240,6 +241,48 @@ describe("the transcript", () => {
     snaps.mockClear();
     await renderThread(9, { followingRef: following, voiceLine: { sentence: "Voice stopped." } });
     expect(snaps).not.toHaveBeenCalled();
+  });
+
+  it("ends with the words of a silent voice, which its saved reply replaces in place, said once", async () => {
+    const entries = ["Hi", "Is it done?", "Yes, all of it."].map((words, seq) => {
+      const voice = { blocks: [{ kind: "text", text: words }], voice: true };
+      const ids = {
+        ...helperSession[0],
+        id: `said-${seq}`,
+        seq,
+        parentId: seq ? `said-${seq - 1}` : null,
+      };
+      return SessionEntrySchema.parse(
+        seq === 2
+          ? { ...ids, type: "bot.text", botId: "bot_ada", payload: voice }
+          : { ...ids, payload: { ...voice, source: "app" } },
+      );
+    });
+    const snaps = vi.fn();
+    Element.prototype.scrollTo = snaps;
+    const announced = () => text('[role="status"][aria-atomic="false"] > *');
+    await renderThread(entries.slice(0, 1), { announcesReplies: true });
+    snaps.mockClear();
+    for (const words of ["Yes,", "Yes, all ![](https://example.com/x.png)"]) {
+      await renderThread(entries.slice(0, 1), {
+        announcesReplies: true,
+        voiceWords: voiceWordsRow("bot_ada", words),
+      });
+    }
+    expect(snaps).toHaveBeenCalledTimes(2);
+    expect(text('[data-testid="message-bot-bubble"]')).toEqual([
+      expect.stringMatching(/^Yes, all/),
+    ]);
+    expect(container.querySelector('img[src*="example.com"]')).toBeNull();
+    expect(announced()).toEqual([]);
+    await renderThread(entries, { announcesReplies: true });
+    expect(text('[data-testid="message-bot-bubble"]')).toEqual(["Yes, all of it."]);
+    expect(
+      [...document.querySelectorAll(".animate-arrive")].map((row) =>
+        row.getAttribute("data-message-id"),
+      ),
+    ).toEqual(["said-1"]);
+    expect(announced()).toEqual(["Yes, all of it."]);
   });
 
   it("holds a jump to a reply's parent against the next row, then follows a scroll back down", async () => {

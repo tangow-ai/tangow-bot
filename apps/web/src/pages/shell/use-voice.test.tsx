@@ -14,7 +14,12 @@ import { reduceThreadState } from "../../lib/thread-events";
 import type { Roster } from "./use-roster";
 
 type Opened = Parameters<typeof openLiveVoice>[0];
-const live = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn(), setMicrophone: vi.fn() }));
+const live = vi.hoisted(() => ({
+  open: vi.fn(),
+  close: vi.fn(),
+  setMicrophone: vi.fn(),
+  setSilent: vi.fn(),
+}));
 const speaker = vi.hoisted(() => ({
   subscribe: () => () => undefined,
   speak: vi.fn(async () => undefined),
@@ -174,6 +179,13 @@ beforeEach(() => {
   live.open.mockReset().mockReturnValue(live);
   live.close.mockReset();
   live.setMicrophone.mockReset();
+  live.setSilent.mockReset();
+  const stored = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
+  });
   speaker.speak.mockClear();
   markBotRead.mockClear();
   manuallyUnread.current.clear();
@@ -875,6 +887,62 @@ describe("voice mode", () => {
     await show({ thread: follow(thread, end) });
     expect(voice.live?.microphone).toBe(muted ? "muted" : "open");
     expect(live.setMicrophone).toHaveBeenLastCalledWith(!muted);
+  });
+
+  describe("silent", () => {
+    const said = (seq: number, text: string) =>
+      entry(seq, "bot.text", { blocks: [{ kind: "text", text }], voice: true });
+    const before = read([said(0, "Hello.")]);
+    async function startSilent() {
+      await show({ thread: before });
+      const { opened } = await start();
+      await act(async () => opened.onReady());
+      await act(async () => voice.live?.toggleSilent());
+      return (text: string, repeats = false) => act(async () => opened.onSaying(text, repeats));
+    }
+
+    it("stays so for the next voice on this device, and plays again once asked", async () => {
+      await show();
+      await start();
+      expect(live.setSilent).toHaveBeenLastCalledWith(false);
+      await act(async () => voice.live?.toggleSilent());
+      expect(live.setSilent).toHaveBeenLastCalledWith(true);
+      await act(async () => root.unmount());
+      root = createRoot(document.createElement("div"));
+      await show();
+      await start();
+      expect(live.setSilent).toHaveBeenLastCalledWith(true);
+      await act(async () => voice.live?.toggleSilent());
+      expect(live.setSilent).toHaveBeenLastCalledWith(false);
+    });
+
+    it("writes only while silent, and does not show the bot speaking", async () => {
+      const say = await startSilent();
+      await act(async () => voice.live?.toggleSilent());
+      await act(async () =>
+        live.open.mock.lastCall?.[0].onTurn({ speaking: true, thinking: false }),
+      );
+      await say("Yes,");
+      expect(voice.live).toMatchObject({ writes: undefined, speaking: true });
+      await act(async () => voice.live?.toggleSilent());
+      expect(voice.live).toMatchObject({ writes: "Yes,", speaking: false });
+    });
+
+    it.each([
+      [
+        "the saved reply is in the thread",
+        () => show({ thread: follow(before, logs(said(1, "Yes."))) }),
+      ],
+      ["another message is sent to the bot", () => act(async () => voice.messageSent("A"))],
+      ["the person is elsewhere", () => show({ active: { ...OWN, id: "B" } })],
+      ["the voice pauses", () => act(async () => live.open.mock.lastCall?.[0].onEnd("idle"))],
+    ])("writes the voice's words until %s", async (_when, change) => {
+      const say = await startSilent();
+      await say("Yes.");
+      expect(voice.live?.writes).toBe("Yes.");
+      await change();
+      expect(voice.live?.writes).toBeUndefined();
+    });
   });
 
   it("does not read replies aloud over the voice", async () => {

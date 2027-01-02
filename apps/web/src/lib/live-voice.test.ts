@@ -79,11 +79,13 @@ let meter: { close: ReturnType<typeof vi.fn> };
 let tones: ReturnType<typeof vi.fn>;
 /** How loud each side is, from 0 to 255. */
 let loud: { microphone: number; voice: number };
-let speaker: { autoplay: boolean; srcObject: FakeStream | null };
+let speaker: { autoplay: boolean; muted: boolean; srcObject: FakeStream | null };
 let track: FakeTrack;
 let sound: FakeTrack;
 let getUserMedia: ReturnType<typeof vi.fn>;
 let server: ReadableStreamDefaultController<LiveVoiceStreamEvent>;
+
+type Session = ReturnType<typeof openLiveVoice>;
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
@@ -91,12 +93,8 @@ function open(relays?: boolean) {
   const onReady = vi.fn();
   const onTurn = vi.fn<(turn: VoiceTurn) => void>();
   const onEnd = vi.fn();
-  return {
-    onReady,
-    onTurn,
-    onEnd,
-    session: openLiveVoice({ botId: "bot", spaceId: "space", relays, onReady, onTurn, onEnd }),
-  };
+  const told = { onReady, onTurn, onSaying: vi.fn(), onEnd };
+  return { ...told, session: openLiveVoice({ botId: "bot", spaceId: "space", relays, ...told }) };
 }
 
 async function openAnswered() {
@@ -199,6 +197,7 @@ beforeEach(() => {
     "Audio",
     class {
       autoplay = false;
+      muted = false;
       srcObject: FakeStream | null = null;
       constructor() {
         speaker = this;
@@ -379,11 +378,14 @@ describe("live voice session", () => {
     expect(tones).toHaveBeenCalledTimes(played);
   });
 
-  it("is ready without a sound while the microphone is closed", async () => {
+  it.each([
+    ["the microphone is closed", (on: boolean, session: Session) => session.setMicrophone(!on)],
+    ["the bot is silent", (on: boolean, session: Session) => session.setSilent(on)],
+  ])("is ready without a sound while %s", async (_while, set) => {
     const { session, onReady } = await openAnswered();
-    session.setMicrophone(false);
+    set(true, session);
     peer.becomes("connected");
-    session.setMicrophone(true);
+    set(false, session);
     expect(onReady).toHaveBeenCalledOnce();
     expect(tones).not.toHaveBeenCalled();
   });
@@ -649,6 +651,20 @@ describe("whose turn it is", () => {
     loud.voice = 0;
     await pass(5_000);
     expect(onTurn).toHaveBeenCalledOnce();
+  });
+
+  it("plays and measures nothing of a bot silenced in the middle of a sentence", async () => {
+    const { session, pass } = await openTurn();
+    loud.microphone = 51;
+    loud.voice = 255;
+    await pass(100);
+    expect(speaker.muted).toBe(false);
+    session.setSilent(true);
+    expect(speaker.muted).toBe(true);
+    expect(session.levels()).toEqual([0, 0, 0, 0, 0]);
+    loud.voice = 0;
+    await pass(1_000);
+    expect(session.levels()).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
   });
 });
 

@@ -4,7 +4,7 @@ import { EntityMentionsProvider } from "@tangow/chat-ui/web";
 import type { AgentSkillCatalogEntry, Bot, RunFailureKind } from "@tangow/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import type { ComposerMention, SkillSourceBlock } from "@tangow/core";
-import { failureRepair } from "@tangow/core";
+import { failureRepair, voiceWordsRow } from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
 import { Paperclip } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -110,6 +110,12 @@ export function ShellMain({
     historyPage: transcriptWindow.historyPage,
   });
   const name = voice.live?.bot?.name;
+  const writer = voice.live?.bot?.id;
+  const writes = voice.live?.writes;
+  const voiceWords = useMemo(
+    () => (writer && writes ? voiceWordsRow(writer, writes) : undefined),
+    [writer, writes],
+  );
   const {
     openCustomize,
     openSettings,
@@ -333,6 +339,8 @@ export function ShellMain({
                   }
                   voiceLine={voice.line?.here ? voiceLine : undefined}
                   onFixVoice={fixVoice}
+                  voiceWords={voiceWords}
+                  announcesReplies={voice.live?.silent && !voice.live.detached}
                 />
               </RecentThread>
             )}

@@ -902,7 +902,11 @@ describe("the voice button pressed while the change made in Settings is still be
     act(() => root.unmount());
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
     server.voiceStatus.mockResolvedValue({ ready: true, configured: true });
-    server.openVoice.mockReturnValue({ close: vi.fn(), setMicrophone: vi.fn() });
+    server.openVoice.mockReturnValue({
+      close: vi.fn(),
+      setMicrophone: vi.fn(),
+      setSilent: vi.fn(),
+    });
     await load("/app/A");
     refreshes = [];
     server.voiceStatus.mockImplementation(() => new Promise((resolve) => refreshes.push(resolve)));
@@ -961,7 +965,11 @@ describe("the voice button pressed while the change made in Settings is still be
 
 it("leaves why the voice stopped out of the preview, since it may be open again by then", async () => {
   server.voiceStatus.mockResolvedValue({ live: true });
-  server.openVoice.mockReturnValue({ close: vi.fn(), setMicrophone: vi.fn() });
+  server.openVoice.mockReturnValue({
+    close: vi.fn(),
+    setMicrophone: vi.fn(),
+    setSilent: vi.fn(),
+  });
   act(() => root.unmount());
   await load("/app/A");
   await act(async () =>
@@ -1002,7 +1010,11 @@ describe("the voice button with no voice service connected", () => {
       liveConnections: Object.fromEntries(connected.map((id) => [id, "connected"])),
       relay: connected[0] === "gemini",
     }));
-    server.openVoice.mockReturnValue({ close: vi.fn(), setMicrophone: vi.fn() });
+    server.openVoice.mockReturnValue({
+      close: vi.fn(),
+      setMicrophone: vi.fn(),
+      setSilent: vi.fn(),
+    });
     const service = { description: "", transcribe: false, synthesize: false };
     server.answers = {
       "voice.catalog": () => [

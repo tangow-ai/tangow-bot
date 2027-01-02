@@ -22,6 +22,7 @@ export function openLiveVoice({
   relays,
   onReady,
   onTurn,
+  onSaying,
   onEnd,
 }: {
   botId: string;
@@ -30,6 +31,7 @@ export function openLiveVoice({
   relays?: boolean;
   onReady: () => void;
   onTurn: (turn: VoiceTurn) => void;
+  onSaying: (text: string, repeats: boolean) => void;
   onEnd: (end: LiveVoiceEnd) => void;
 }) {
   const abort = new AbortController();
@@ -72,13 +74,19 @@ export function openLiveVoice({
     for (const track of microphone?.getTracks() ?? []) track.enabled = open;
   }
 
+  function setSilent(silent: boolean) {
+    speaker.muted = silent;
+  }
+
   /**
    * How loud the bot's voice is now while it speaks, else the microphone as the bot hears it, from
    * 0 to 1, in five bands of the voice, the lowest in the middle: none while the connection is down.
+   * At rest while a silent bot speaks.
    */
   function levels() {
     if (!meter || peer.connectionState !== "connected") return [];
-    return (voice && turn?.speaking() ? voice : meter.microphone).bars();
+    if (!voice || !turn?.speaking()) return meter.microphone.bars();
+    return speaker.muted ? BAR_BINS.map(() => 0) : voice.bars();
   }
 
   async function run() {
@@ -115,6 +123,7 @@ export function openLiveVoice({
       heartbeat: deadline.heartbeat,
       heard: () => turn?.heard(),
       working: (working) => turn?.setWorking(working),
+      saying: onSaying,
       answer: (sdp) => peer.setRemoteDescription({ type: "answer", sdp }),
       end,
     });
@@ -138,12 +147,12 @@ export function openLiveVoice({
       microphone: () => meter?.microphone.loudness() ?? 1,
       onTurn,
     });
-    if (meter && microphoneOpen) playCue(meter.context);
+    if (meter && microphoneOpen && !speaker.muted) playCue(meter.context);
     onReady();
   });
   void run().then(lost, lost);
 
-  return { setMicrophone, levels, close };
+  return { setMicrophone, setSilent, levels, close };
 }
 
 function microphoneEnd(error: unknown): LiveVoiceEnd {

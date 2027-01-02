@@ -1,12 +1,15 @@
 import type { SpaceBot, VoiceStatus } from "@tangow/contracts";
-import type { LiveVoiceEnd, ThreadView } from "@tangow/core";
+import type { LiveVoiceEnd, ThreadView, VoiceWords } from "@tangow/core";
 import {
   botOf,
+  followVoiceWords,
+  lastVoiceReply,
   liveVoiceFailureOf,
   ownThreadCards,
   QUIET_TURN,
   rosterWaitsOnSecret,
   speechFromBlocks,
+  unwrittenWords,
   waitsOnSecret,
 } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -44,6 +47,24 @@ type VoiceLine = {
 };
 
 const AWAY_READ_MS = 3_000;
+const SILENT_KEY = "tangow:voice-silent";
+
+function readSilent() {
+  try {
+    return window.localStorage.getItem(SILENT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function keepSilent(silent: boolean) {
+  try {
+    if (silent) window.localStorage.setItem(SILENT_KEY, "1");
+    else window.localStorage.removeItem(SILENT_KEY);
+  } catch {
+    // Ignore quota / private-mode failures; the choice then lasts until a reload.
+  }
+}
 
 /** The bot's voice: readiness, voice mode, and reading replies aloud. */
 export function useVoice({
@@ -70,6 +91,9 @@ export function useVoice({
   const [line, setLine] = useState<VoiceLine | null>(null);
   const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
   const [muted, setMuted] = useState(false);
+  /** The bot writes what its voice says instead of playing it. Kept on this device. */
+  const [silent, setSilent] = useState(readSilent);
+  const [words, setWords] = useState<VoiceWords | null>(null);
   const liveBot = mode.kind === "live" ? mode.bot : null;
   const voiceBot = botOf(spaces, liveBot?.id) ?? bots.find((bot) => bot.id === liveBot?.id);
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
@@ -95,6 +119,9 @@ export function useVoice({
   const voiceThreadShown =
     snapshot !== null && !snapshot.groupId && snapshot.botId === (liveBot ?? active)?.id;
   const threadHeld = voiceThreadShown ? waitsOnSecret(snapshot, view) : null;
+  const voiceReply = voiceThreadShown ? lastVoiceReply(snapshot.entries) : undefined;
+  const voiceReplyRef = useRef(voiceReply);
+  voiceReplyRef.current = voiceReply;
   // While the thread is out of reach, what it last said stands until a read says otherwise.
   const [heldAway, setHeldAway] = useState(false);
   const held = threadHeld ?? heldAway;
@@ -125,6 +152,7 @@ export function useVoice({
     session.current?.close();
     session.current = null;
     setTurn(QUIET_TURN);
+    setWords(null);
     setMode(next);
   }, []);
   const close = useCallback(() => leaveSession({ kind: "off" }), [leaveSession]);
@@ -153,6 +181,8 @@ export function useVoice({
       relays: voiceStatus?.relay,
       onReady: () => setMode({ kind: "live", phase: "on", bot }),
       onTurn: setTurn,
+      onSaying: (text, repeats) =>
+        setWords((said) => followVoiceWords(said, { text, repeats }, voiceReplyRef.current)),
       onEnd: (end) => {
         ended = true;
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
@@ -169,9 +199,18 @@ export function useVoice({
     if (mode.kind === "live") session.current?.setMicrophone(microphoneOpen);
   }, [mode, microphoneOpen]);
 
-  const messageSent = useCallback((botId: string) => {
-    setLine((shown) => (shown?.botId === botId ? null : shown));
-  }, []);
+  useEffect(() => {
+    if (mode.kind === "live") session.current?.setSilent(silent);
+  }, [mode, silent]);
+
+  const liveBotId = liveBot?.id;
+  const messageSent = useCallback(
+    (botId: string) => {
+      setLine((shown) => (shown?.botId === botId ? null : shown));
+      if (botId === liveBotId) setWords(null);
+    },
+    [liveBotId],
+  );
 
   const dismissLine = useCallback(() => setLine(null), []);
 
@@ -314,7 +353,15 @@ export function useVoice({
             toggleMicrophone: () => {
               if (!held) setMuted(!muted);
             },
-            ...turn,
+            silent,
+            toggleSilent: () => {
+              setSilent(!silent);
+              keepSilent(!silent);
+            },
+            /** What the conversation writes of the voice, until it holds the same thing. */
+            writes: silent && !detached ? unwrittenWords(words, voiceReply ?? null) : undefined,
+            thinking: turn.thinking,
+            speaking: turn.speaking && !silent,
             levels,
             end: close,
           }

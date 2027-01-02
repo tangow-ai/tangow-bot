@@ -9,7 +9,9 @@
 }
 
 .rk-chat-markdown > :last-child,
-.rk-chat-markdown > :last-child > :last-child {
+.rk-chat-markdown > :last-child > :last-child,
+.rk-chat-markdown-streaming > :nth-last-child(2),
+.rk-chat-markdown-streaming > :nth-last-child(2) > :last-child {
   margin-bottom: 0;
 }
 
