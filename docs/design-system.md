@@ -95,7 +95,7 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
   and for its brief end-of-run reaction, never at 20 px and below. The one other
   loops are the three dots of the first bot's "is stretching" screen and Dan's
   blink on the onboarding plate, which live only as long as the bot choice. On web all
-  live faces share one frame loop, which stops when none is left; on iPhone
+  live faces of a window share one frame loop, which stops when none is left; on iPhone
   each face runs native animations that stop when it unmounts. A running
   background task also loops, and only while it runs: the ink arc of
   `BackgroundTaskRing` in the conversation header (`.rk-task-ring`) and the
