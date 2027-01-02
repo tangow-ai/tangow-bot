@@ -1,5 +1,5 @@
 import type { VoiceStatus } from "@tangow/contracts";
-import type { LiveVoiceEnd, VoiceTurn } from "@tangow/core";
+import type { VoiceTurn } from "@tangow/core";
 import {
   createLiveVoiceRelay,
   followLiveVoice,
@@ -10,27 +10,37 @@ import { requireNativeModule } from "expo";
 import type { MediaStream } from "react-native-webrtc";
 import { mediaDevices, RTCPeerConnection } from "react-native-webrtc";
 import { captureApiRequestContext, rpc, streamLiveVoice } from "./api";
+import type { PhoneVoiceEnd } from "./voice-live";
 
 const audio = requireNativeModule<{
   start(): number;
   signal(): void;
   stop(): void;
-  addListener(name: "onStop", listener: (event: { id: number }) => void): { remove(): void };
+  addListener(
+    name: "onStop",
+    listener: (event: { id: number; reason: string }) => void,
+  ): { remove(): void };
 }>("TangowLiveVoice");
+
+/** What iOS stops the sound for without anything being wrong: the voice can open again. */
+const PAUSES = new Set(["interruption", "headphones", "background"]);
 
 export function connectVoice(
   botId: string,
   spaceId: string,
   {
+    onService,
     onReady,
     onTurn,
     onLevel,
     onEnd,
   }: {
+    /** The voice catalog's id of the service it opens with. */
+    onService: (id: string) => void;
     onReady: () => void;
     onTurn: (turn: VoiceTurn) => void;
     onLevel: (level: number) => void;
-    onEnd: (reason: LiveVoiceEnd) => void;
+    onEnd: (reason: PhoneVoiceEnd) => void;
   },
 ) {
   const controller = new AbortController();
@@ -44,8 +54,11 @@ export function connectVoice(
   let meter: ReturnType<typeof setTimeout> | undefined;
   let input = 0;
   let output = 0;
-  const stopped = audio.addListener("onStop", ({ id }) => {
-    if (id === audioId) end("lost");
+  const stopped = audio.addListener("onStop", ({ id, reason }) => {
+    if (id !== audioId) return;
+    if (reason === "speaker") end("speaker");
+    else if (PAUSES.has(reason)) end("lost");
+    else lost();
   });
 
   function setMicrophone(open: boolean) {
@@ -65,7 +78,7 @@ export function connectVoice(
     peer?.close();
   }
 
-  function end(reason: LiveVoiceEnd) {
+  function end(reason: PhoneVoiceEnd) {
     if (signal.aborted) return;
     close();
     onEnd(reason);
@@ -92,7 +105,8 @@ export function connectVoice(
     const options = { signal, requestContext };
     const status = await rpc<VoiceStatus>("voice/status", {}, options);
     if (signal.aborted) return;
-    if (!status.live) return lost();
+    if (!status.live) return end("refused");
+    if (status.liveProvider) onService(status.liveProvider);
     let stream: MediaStream;
     try {
       stream = await mediaDevices.getUserMedia({ audio: true });

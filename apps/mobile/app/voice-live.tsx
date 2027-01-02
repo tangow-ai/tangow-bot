@@ -7,6 +7,7 @@ import { NativeSymbol } from "../components/native-symbol";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
+import { voiceServiceHref } from "../lib/voice-line";
 
 /** The service that runs voice mode, in every space; a tap on a connected one chooses it. */
 export default function VoiceModeScreen() {
@@ -18,11 +19,7 @@ export default function VoiceModeScreen() {
   function row(service: LiveVoiceService) {
     const connected = service.connection === "connected";
     const reconnect = service.connection === "reconnect";
-    const connect = () =>
-      router.push({
-        pathname: "/providers",
-        params: service.subscription ? { provider: service.subscription } : { voice: service.id },
-      });
+    const connect = () => router.push(voiceServiceHref(service));
     return (
       <Row
         key={service.id}

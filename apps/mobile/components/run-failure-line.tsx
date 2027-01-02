@@ -2,6 +2,7 @@ import type { RunFailureKind } from "@tangow/contracts";
 import type { ThreadRow } from "@tangow/core";
 import { radii } from "@tangow/ui-tokens";
 import * as Clipboard from "expo-clipboard";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../lib/appearance";
@@ -57,15 +58,19 @@ export function FailureCross({ settled = false }: { settled?: boolean }) {
 /** The one thing that repairs a failure, under its sentence. */
 export function FailureFix({ failure, onFix }: { failure: RunFailureKind; onFix: () => void }) {
   useI18n();
+  return <FailureButton label={fixLabel(failure)} onPress={onFix} />;
+}
+
+export function FailureButton({ label, onPress }: { label: string; onPress: () => void }) {
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={onFix}
+      onPress={onPress}
       hitSlop={HIT_SLOP}
       style={({ pressed }) => [styles.fix, pressed && styles.fixPressed]}
     >
-      <Text style={styles.fixLabel}>{fixLabel(failure)}</Text>
+      <Text style={styles.fixLabel}>{label}</Text>
     </Pressable>
   );
 }
@@ -81,23 +86,43 @@ export function RunFailureLine({
   onFix?: () => void;
 }) {
   useI18n();
-  const styles = useThemedStyles(createStyles);
   const debug = useDebugMode();
   const error = item.error.trim();
   return (
+    <FailureRow
+      sentence={runFailureSentence(item.failure)}
+      // Connecting a first model is a step to take, not a breakdown.
+      cross={item.failure !== "missing_model"}
+      settled={settled}
+    >
+      {onFix && !settled ? <FailureFix failure={item.failure} onFix={onFix} /> : null}
+      {debug && error ? <FailureDetails error={error} /> : null}
+    </FailureRow>
+  );
+}
+
+export function FailureRow({
+  sentence,
+  cross = true,
+  settled = false,
+  children,
+}: {
+  sentence: string;
+  cross?: boolean;
+  settled?: boolean;
+  children?: ReactNode;
+}) {
+  const styles = useThemedStyles(createStyles);
+  return (
     <View style={styles.line}>
-      {/* Connecting a first model is a step to take, not a breakdown. */}
-      {item.failure === "missing_model" ? null : (
+      {cross ? (
         <View style={styles.cross}>
           <FailureCross settled={settled} />
         </View>
-      )}
+      ) : null}
       <View style={styles.body}>
-        <Text style={settled ? styles.settledSentence : styles.sentence}>
-          {runFailureSentence(item.failure)}
-        </Text>
-        {onFix && !settled ? <FailureFix failure={item.failure} onFix={onFix} /> : null}
-        {debug && error ? <FailureDetails error={error} /> : null}
+        <Text style={settled ? styles.settledSentence : styles.sentence}>{sentence}</Text>
+        {children}
       </View>
     </View>
   );

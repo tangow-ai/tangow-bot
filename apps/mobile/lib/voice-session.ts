@@ -1,4 +1,4 @@
-import type { LiveVoiceEnd } from "@tangow/core";
+import type { VoiceCatalogEntry } from "@tangow/contracts";
 import { botOf, QUIET_TURN, rosterWaitsOnSecret } from "@tangow/core";
 import { AppState, Platform } from "react-native";
 import { makeMutable } from "react-native-reanimated";
@@ -8,7 +8,24 @@ import { rpc } from "./api";
 import { startInboxPoll } from "./inbox-poll";
 import type { PhoneVoice } from "./phone-voice";
 import { stopReading } from "./voice";
-import { getPhoneVoice, setPhoneVoice, VOICE_MODE_ON_PHONE } from "./voice-live";
+import type { PhoneVoiceEnd, VoiceService } from "./voice-live";
+import {
+  dropVoiceLine,
+  getPhoneVoice,
+  getVoiceLine,
+  setPhoneVoice,
+  setVoiceLine,
+  VOICE_MODE_ON_PHONE,
+  voiceFailureOf,
+} from "./voice-live";
+
+async function readService(id: string): Promise<VoiceService | null> {
+  const catalog = await rpc<VoiceCatalogEntry[]>("voice/catalog").catch(() => []);
+  const live = catalog.find((entry) => entry.id === id)?.live;
+  if (!live) return null;
+  const { name, company = name, subscription } = live;
+  return { id, name, company, subscription };
+}
 
 export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
   if (!VOICE_MODE_ON_PHONE || Platform.OS !== "ios" || getPhoneVoice()) return;
@@ -28,17 +45,22 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
   let attempt = 0;
   let latestRead = 0;
   let secretUnknown = false;
+  let service: VoiceService | null = null;
+  let serviceRead: Promise<VoiceService | null> = Promise.resolve(null);
 
   function publish(change: Partial<VoiceView> = {}) {
     if (closed) return;
     const microphone = held ? "held" : muted ? "muted" : "open";
     view = { ...view, ...change, microphone };
     connection?.setMicrophone(microphone === "open" && !secretUnknown);
-    setPhoneVoice({ bot, view, resume, toggleMicrophone, end, showThread });
+    setPhoneVoice({ bot, view, service, resume, toggleMicrophone, end, showThread });
   }
 
   function showThread(secret: boolean | undefined) {
     threadVisible = secret !== undefined;
+    // The conversation says why the voice could not open: nothing is left for the pill to do.
+    if (threadVisible && view.phase === "paused" && voiceFailureOf(getVoiceLine(), bot.id))
+      return end();
     if (secret === undefined || secretUnknown) void readSecret();
     if (secret === undefined) return;
     if (held !== secret) {
@@ -74,9 +96,29 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
     view.level.set(0);
   }
 
-  function pause(reason?: LiveVoiceEnd) {
+  function pause(reason: PhoneVoiceEnd = "lost") {
     disconnect();
-    publish({ phase: "paused", ...QUIET_TURN, reason });
+    if (reason !== "lost") {
+      const line = { botId: bot.id, end: reason };
+      setVoiceLine(line);
+      void serviceRead.then((read) => {
+        if (getVoiceLine() === line) setVoiceLine({ ...line, service: read });
+      });
+      if (threadVisible && voiceFailureOf(line, bot.id)) return end();
+    }
+    publish({ phase: "paused", ...QUIET_TURN });
+  }
+
+  function learnService(id: string) {
+    if (service?.id === id) return;
+    service = null;
+    const reading = readService(id);
+    serviceRead = reading;
+    void reading.then((read) => {
+      if (serviceRead !== reading) return;
+      service = read;
+      publish();
+    });
   }
 
   function end() {
@@ -90,11 +132,13 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
 
   function open(resumed: boolean) {
     const id = ++attempt;
-    publish({ phase: "opening", resumed, reason: undefined });
+    dropVoiceLine();
+    publish({ phase: "opening", resumed });
     void import("./voice-connection")
       .then(({ connectVoice }) => {
         if (attempt !== id) return;
         connection = connectVoice(bot.id, spaceId, {
+          onService: learnService,
           onReady: () => publish({ phase: "on" }),
           onTurn: publish,
           onLevel: (level) => view.level.set(level),
@@ -103,7 +147,7 @@ export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
         publish();
       })
       .catch(() => {
-        if (attempt === id) pause();
+        if (attempt === id) pause("unavailable");
       });
   }
 

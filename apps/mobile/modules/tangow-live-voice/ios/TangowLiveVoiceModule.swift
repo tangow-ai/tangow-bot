@@ -99,7 +99,7 @@ public class TangowLiveVoiceModule: Module {
       try session.setActive(true)
       activated = true
       if !Self.external(session.currentRoute) {
-        guard !headphones else { return stop("headphones", id: id) }
+        guard !headphones else { return stop(Self.lostOutput(), id: id) }
         try session.overrideOutputAudioPort(.speaker)
       }
       line.sync {
@@ -125,6 +125,12 @@ public class TangowLiveVoiceModule: Module {
     route?.outputs.contains { ![.builtInSpeaker, .builtInReceiver].contains($0.portType) } ?? false
   }
 
+  /// The sound left for the phone's speaker: lost at every start when the output has no microphone.
+  private static func lostOutput() -> String {
+    let inputs = AVAudioSession.sharedInstance().availableInputs ?? []
+    return inputs.allSatisfy { $0.portType == .builtInMic } ? "speaker" : "headphones"
+  }
+
   private func observe() {
     func on(_ name: Notification.Name, _ handle: @escaping (Notification) -> Void) {
       observers.append(
@@ -141,7 +147,8 @@ public class TangowLiveVoiceModule: Module {
       let previous =
         info?[AVAudioSessionRouteChangePreviousRouteKey] as? AVAudioSessionRouteDescription
       if Self.external(previous) && !Self.external(AVAudioSession.sharedInstance().currentRoute) {
-        self?.stop("headphones")
+        let ours = reason == AVAudioSession.RouteChangeReason.categoryChange.rawValue
+        self?.stop(ours ? Self.lostOutput() : "headphones")
       }
     }
     on(AVAudioSession.interruptionNotification) { [weak self] note in

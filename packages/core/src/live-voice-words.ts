@@ -44,6 +44,22 @@ export function unwrittenWords(words: VoiceWords | null, reply: VoiceReply | nul
   return saved ? undefined : words.text;
 }
 
+/** Narration between steps stays on screen: the voice skips it. */
+function isSpokenReply(entry: ThreadEntry) {
+  if (entry.type === "assistant.text") return !entry.payload.midTurn || entry.payload.toPerson;
+  return entry.type === "bot.text" || entry.type === "assistant.ask";
+}
+
+/** Whether the bot answered aloud something said to it past the `after` seq. */
+export function repliedAloud(entries: readonly ThreadEntry[], after: number) {
+  const said = entries.find(
+    (entry) => entry.seq > after && entry.type === "user.message" && entry.payload.voice,
+  );
+  return (
+    said !== undefined && entries.some((entry) => entry.seq > said.seq && isSpokenReply(entry))
+  );
+}
+
 /** Words that have not changed for this long are taken as whole. */
 export const WORDS_SETTLE_MS = 1_000;
 

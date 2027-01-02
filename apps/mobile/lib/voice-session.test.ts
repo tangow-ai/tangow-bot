@@ -8,6 +8,7 @@ const phone = vi.hoisted(() => ({
   opened: 0,
   asksSecret: false,
   offline: false,
+  end: (_reason: PhoneVoiceEnd): void => undefined,
 }));
 
 vi.mock("react-native", () => ({
@@ -29,8 +30,14 @@ vi.mock("./voice-live", async (original) => ({
   VOICE_MODE_ON_PHONE: true,
 }));
 vi.mock("./voice-connection", () => ({
-  connectVoice: () => {
+  connectVoice: (
+    _botId: string,
+    _spaceId: string,
+    { onService, onEnd }: { onService: (id: string) => void; onEnd: typeof phone.end },
+  ) => {
     phone.opened++;
+    phone.end = onEnd;
+    onService("fake");
     return {
       setMicrophone: (open: boolean) => {
         phone.microphone = open;
@@ -42,14 +49,16 @@ vi.mock("./voice-connection", () => ({
   },
 }));
 vi.mock("./api", () => ({
-  rpc: async () => {
+  rpc: async (path: string) => {
     if (phone.offline) throw new Error("offline");
+    if (path === "voice/catalog") return [{ id: "fake", live: { name: "Fake", company: "Acme" } }];
     const status = phone.asksSecret ? "waiting_input" : "idle";
     return { spaces: [{ bots: [{ id: "bot", status }], pending: [] }] };
   },
 }));
 
-import { getPhoneVoice, resetPhoneVoice } from "./voice-live";
+import type { PhoneVoiceEnd } from "./voice-live";
+import { dropVoiceLine, getPhoneVoice, getVoiceLine, resetPhoneVoice } from "./voice-live";
 import { startPhoneVoice } from "./voice-session";
 
 function become(state: AppStateStatus) {
@@ -120,6 +129,53 @@ it("keeps the microphone closed after the background until the server says no se
   phone.asksSecret = false;
   await vi.advanceTimersByTimeAsync(3_000);
   expect(phone.microphone).toBe(true);
+});
+
+it.each(["blocked", "noMicrophone", "speaker", "refused", "quota", "unavailable"] as const)(
+  "leaves only its reason in its conversation when it ends with %s",
+  async (reason) => {
+    phone.end(reason);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getPhoneVoice()?.view).toBeNull();
+    expect(getVoiceLine()).toMatchObject({ botId: "bot", end: reason, service: { name: "Fake" } });
+  },
+);
+
+it("waits paused away from its conversation after a failure, and ends once back in it", async () => {
+  getPhoneVoice()?.showThread(undefined);
+  phone.end("quota");
+  expect(getPhoneVoice()?.view?.phase).toBe("paused");
+  getPhoneVoice()?.showThread(false);
+  expect(getPhoneVoice()?.view).toBeNull();
+  expect(getVoiceLine()?.end).toBe("quota");
+});
+
+it("offers to resume back in its conversation once its failure was dismissed", async () => {
+  getPhoneVoice()?.showThread(undefined);
+  phone.end("refused");
+  dropVoiceLine();
+  getPhoneVoice()?.showThread(false);
+  expect(getPhoneVoice()?.view?.phase).toBe("paused");
+});
+
+it.each(["idle", "limit"] as const)(
+  "stays paused when it stops with %s, and says why",
+  (reason) => {
+    phone.end(reason);
+    expect(getPhoneVoice()?.view?.phase).toBe("paused");
+    expect(getVoiceLine()?.end).toBe(reason);
+    getPhoneVoice()?.resume();
+    expect(getVoiceLine()).toBeNull();
+  },
+);
+
+it("accuses nothing after a cut, and forgets its reason with the session", () => {
+  phone.end("lost");
+  expect(getPhoneVoice()?.view?.phase).toBe("paused");
+  expect(getVoiceLine()).toBeNull();
+  phone.end("idle");
+  resetPhoneVoice();
+  expect(getVoiceLine()).toBeNull();
 });
 
 it("opens one voice for two quick taps, and none once it ended while opening", async () => {

@@ -1,6 +1,5 @@
 import MaskedView from "@react-native-masked-view/masked-view";
 import { characterById } from "@tangow/contracts";
-import type { LiveVoiceEnd } from "@tangow/core";
 import { materials, motion, radii, sizes, voiceLight } from "@tangow/ui-tokens";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -47,7 +46,6 @@ export type VoiceView = {
   phase: "opening" | "on" | "paused";
   /** Opening again after a pause: the pill stays open. */
   resumed?: boolean;
-  reason?: LiveVoiceEnd;
   microphone: "open" | "muted" | "held";
   thinking: boolean;
   speaking: boolean;
@@ -73,6 +71,7 @@ export function VoicePill({
   voice,
   place,
   gathered,
+  resumeLabel,
   onPressBot,
   onResume,
   onToggleMicrophone,
@@ -86,6 +85,8 @@ export function VoicePill({
   place: SharedValue<number>;
   /** How long the opening light has been on its way into the pill, in ms. */
   gathered: SharedValue<number>;
+  /** What a paused voice offers: to go on, or what repairs it. */
+  resumeLabel: string;
   onPressBot: () => void;
   onResume: () => void;
   onToggleMicrophone: () => void;
@@ -281,7 +282,7 @@ export function VoicePill({
             style={resting}
           >
             <PressScale
-              label={t("Resume")}
+              label={resumeLabel}
               onPress={onResume}
               style={[styles.resume, { width: stops.resume, backgroundColor: tokens.primary }]}
             >
@@ -290,7 +291,7 @@ export function VoicePill({
                 maxFontSizeMultiplier={NAME_FONT_SCALE}
                 style={[nativeTextStyle("capsule"), { color: tokens.primaryForeground }]}
               >
-                {t("Resume")}
+                {resumeLabel}
               </Text>
             </PressScale>
           </Animated.View>
@@ -328,7 +329,7 @@ export function VoicePill({
             onLayout={(event) => setResume(event.nativeEvent.layout.width)}
             style={nativeTextStyle("capsule")}
           >
-            {t("Resume")}
+            {resumeLabel}
           </Text>
         </View>
         <Animated.View {...hiddenFromReaders(!present)} style={[styles.cross, cross]}>
