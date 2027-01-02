@@ -100,6 +100,8 @@ A silent bot's voice is written at the end of its conversation as it speaks, as 
 written, with the same glyph (`voiceWordsRow`). The saved reply takes its place without moving, and
 the person's sentence comes above it at that moment. Words that only announce an answer the thread
 will get in the bot's own words are not written there. Assistive tech hears the saved reply, once.
+The pill's bars stay in ink and follow the person alone. The cursor of any answer being written
+stands right after its last character.
 
 ## Why the voice did not open, or stopped
 

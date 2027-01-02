@@ -360,7 +360,7 @@ export function useVoice({
             },
             /** What the conversation writes of the voice, until it holds the same thing. */
             writes: silent && !detached ? unwrittenWords(words, voiceReply ?? null) : undefined,
-            thinking: turn.thinking,
+            thinking: turn.thinking && !silent,
             speaking: turn.speaking && !silent,
             levels,
             end: close,

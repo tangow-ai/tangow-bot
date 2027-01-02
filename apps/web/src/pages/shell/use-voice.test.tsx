@@ -920,12 +920,16 @@ describe("voice mode", () => {
       const say = await startSilent();
       await act(async () => voice.live?.toggleSilent());
       await act(async () =>
-        live.open.mock.lastCall?.[0].onTurn({ speaking: true, thinking: false }),
+        live.open.mock.lastCall?.[0].onTurn({ speaking: true, thinking: true }),
       );
       await say("Yes,");
-      expect(voice.live).toMatchObject({ writes: undefined, speaking: true });
+      expect(voice.live).toMatchObject({
+        writes: undefined,
+        speaking: true,
+        thinking: true,
+      });
       await act(async () => voice.live?.toggleSilent());
-      expect(voice.live).toMatchObject({ writes: "Yes,", speaking: false });
+      expect(voice.live).toMatchObject({ writes: "Yes,", speaking: false, thinking: false });
     });
 
     it.each([

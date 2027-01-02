@@ -30,7 +30,18 @@ describe("ChatMarkdown", () => {
 
     expect(html).toContain("<pre>");
     expect(html).toContain("const live = true;");
-    expect(html).toContain("rk-chat-markdown-cursor");
+  });
+
+  it.each([
+    ["a sentence", "Yes, **Tuesday** works ", "works"],
+    ["a link", "See [the notes](https://example.com/notes)", "the notes</a>"],
+    ["a list", "Two things:\n\n- one\n- two", "two"],
+    ["a code block", "```ts\nconst live = true;", "const live = true;"],
+    ["a table", "| a | b |\n| - | - |\n| 1 | 2 |", "2"],
+    ["no text yet", "", '<div class="rk-chat-markdown">'],
+  ])("writes its cursor right after the last character of %s", (_what, text, end) => {
+    const html = renderToStaticMarkup(<ChatMarkdown streaming>{text}</ChatMarkdown>);
+    expect(html).toContain(`${end}<span class="rk-chat-markdown-cursor" aria-hidden="true">`);
   });
 
   it("renders a copy button alongside each code block", () => {
