@@ -1,27 +1,14 @@
 import { createRouterClient } from "@orpc/server";
 import { EncryptedSecretStore, PiOAuthLogins } from "@tangow/adapters";
+import type { Actor } from "@tangow/contracts";
 import { bootstrapUserSpace } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { expect, it, onTestFinished } from "vitest";
+import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
 import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
 
-it("lists broken credentials until the same connection is replaced by OAuth or a key", async () => {
-  const database = await openPgliteDatabase();
-  onTestFinished(() => database.close());
-  const { prisma } = database;
-  const id = "member";
-  const email = "member@example.test";
-  await prisma.user.create({ data: { id, name: id, email } });
-  const { spaceId } = await bootstrapUserSpace(
-    prisma,
-    { id },
-    {
-      signupsEnabled: "true",
-      signupAllowlist: undefined,
-    },
-  );
-  const actor = { userId: id, spaceId, email, isDeploymentOwner: false };
+function client(prisma: RouterDeps["prisma"], actor: Omit<Actor, "isDeploymentOwner">) {
   const oauthLogins = new PiOAuthLogins(async (_, __, interaction) => {
     interaction.notify({
       type: "device_code",
@@ -40,11 +27,32 @@ it("lists broken credentials until the same connection is replaced by OAuth or a
     oauthLogins,
     secrets: new EncryptedSecretStore("test-encryption-key"),
   } as RouterDeps);
-  const { models } = createRouterClient(router, { context: { actor } });
+  const { models } = createRouterClient(router, {
+    context: { actor: { ...actor, isDeploymentOwner: false } },
+  });
   const signIn = async () => {
     const { loginId } = await models.beginOAuth({ provider: "openai-codex", modelId: "gpt-6-sol" });
     return models.finishOAuth({ loginId });
   };
+  return { models, signIn };
+}
+
+it("lists broken credentials until the same connection is replaced by OAuth or a key", async () => {
+  const database = await openPgliteDatabase();
+  onTestFinished(() => database.close());
+  const { prisma } = database;
+  const id = "member";
+  const email = "member@example.test";
+  await prisma.user.create({ data: { id, name: id, email } });
+  const { spaceId } = await bootstrapUserSpace(
+    prisma,
+    { id },
+    {
+      signupsEnabled: "true",
+      signupAllowlist: undefined,
+    },
+  );
+  const { models, signIn } = client(prisma, { userId: id, spaceId, email });
   const chatgpt = await signIn();
   const key = await models.connect({ provider: "anthropic", apiKey: "test-previous" });
   await prisma.userModelCredential.updateMany({
@@ -61,4 +69,52 @@ it("lists broken credentials until the same connection is replaced by OAuth or a
   expect(await models.credentials()).toContainEqual({ ...key, needsReconnect: true });
   expect(await models.connect({ provider: "anthropic", apiKey: "test-replaced" })).toEqual(key);
   expect(await models.credentials()).toEqual(expect.arrayContaining([chatgpt, key]));
+}, 60_000);
+
+it("signs in again to the connection that the space uses, and touches no other", async () => {
+  const database = await openPgliteDatabase();
+  onTestFinished(() => database.close());
+  const { prisma } = database;
+  const member = workerFixture(prisma);
+  await member.seedOwner();
+  const stranger = workerFixture(prisma);
+  await stranger.seedOwner();
+  const spaceId = await member.seedSpace();
+  const otherSpaceId = await member.seedSpace();
+  for (const id of [spaceId, otherSpaceId]) await member.seedMembership(id);
+  const { userId } = member;
+  const { signIn } = client(prisma, { userId, spaceId, email: "member@example.test" });
+  const used = await signIn();
+  const connection = (id: string, owner: string, day: number) => ({
+    id,
+    userId: owner,
+    provider: "openai-codex",
+    label: id,
+    secretId: id,
+    authFailedAt: new Date(0),
+    updatedAt: new Date(Date.UTC(2100, 0, day)),
+  });
+  await prisma.userModelCredential.createMany({
+    data: [connection("unused", userId, 1), connection("stranger", stranger.userId, 2)],
+  });
+  await prisma.spaceModelPreference.create({
+    data: { spaceId: otherSpaceId, userId, credentialId: "unused", isDefault: true },
+  });
+  await prisma.userModelCredential.update({
+    where: { id: used.id },
+    data: { authFailedAt: new Date() },
+  });
+  const others = () =>
+    prisma.userModelCredential.findMany({
+      where: { id: { not: used.id } },
+      include: { preferences: true },
+      orderBy: { id: "asc" },
+    });
+  const before = await others();
+
+  expect(await signIn()).toEqual(used);
+  expect(
+    await prisma.userModelCredential.findUniqueOrThrow({ where: { id: used.id } }),
+  ).toMatchObject({ authFailedAt: null });
+  expect(await others()).toEqual(before);
 }, 60_000);
