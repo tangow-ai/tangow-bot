@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import { getCatalogs } from "@lingui/cli/api";
 import { getConfig } from "@lingui/conf";
 import { i18n } from "@lingui/core";
-import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { agentPermissions } from "@tangow/chat-ui/external-agents";
 import { beforeEach, describe, expect, it } from "vitest";
 import de from "../../scripts/translations-de.json";
@@ -237,9 +236,7 @@ describe("lingui catalogs", () => {
     for (const locale of config.locales) {
       const entries = (await catalog?.read(locale)) ?? {};
       for (const message of messages) {
-        expect(entries[generateMessageId(message)]?.translation, `${locale}: ${message}`).toMatch(
-          /\S/,
-        );
+        expect(entries[message]?.translation, `${locale}: ${message}`).toMatch(/\S/);
       }
     }
   });

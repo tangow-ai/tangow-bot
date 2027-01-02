@@ -101,6 +101,11 @@ describe("notifiesUserOnRunEnd", () => {
     expect(notifiesUserOnRunEnd("routine", { isSubBot: false })).toBe(true);
   });
 
+  it("marks external agent replies unread without paging the person", () => {
+    expect(completionMarksUnread("external_agent", "Ready")).toBe(true);
+    expect(notifiesUserOnRunEnd("external_agent")).toBe(false);
+  });
+
   it("silences a routine card run by default but keeps direct conversation with the user", () => {
     // A routine card run (a sub-bot's routine, or any inbound wake) reports through its run
     // card; any closing text it emits must not page the user unless the routine's own notify

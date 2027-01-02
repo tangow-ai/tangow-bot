@@ -695,6 +695,10 @@ model Run {
   userId               String
   status               String
   trigger              String
+  /// Root MCP chat run, shared by its bot exchanges and helpers.
+  externalAgentRunId   String?
+  /// Set on the root when stop_work cancels work or a pending return.
+  externalAgentStoppedAt DateTime?
   modelProvider        String?
   modelId              String?
   thinkingLevel        String?
@@ -1276,19 +1280,21 @@ model ComputerExecutionLease {
 }
 
 model HomeWidget {
-  id        String              @id @default(cuid())
-  userId    String
-  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  defaultOf String?             @unique
-  spaceId   String?
-  space     Space?              @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  botId     String?
-  bot       Bot?                @relation(fields: [botId], references: [id], onDelete: SetNull)
+  id          String              @id @default(cuid())
+  userId      String
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  defaultOf   String?             @unique
+  spaceId     String?
+  space       Space?              @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId       String?
+  bot         Bot?                @relation(fields: [botId], references: [id], onDelete: SetNull)
   /// The group it was made in, whose bots may change it; null leaves it to the bot that made it.
-  groupId   String?
-  group     ChatGroup?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
-  title     String?
-  versions  HomeWidgetVersion[]
+  groupId     String?
+  group       ChatGroup?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  title       String?
+  /// When an iPhone's home screen last read it, to the hour.
+  lastShownAt DateTime?
+  versions    HomeWidgetVersion[]
 
   @@index([userId])
   @@index([groupId])

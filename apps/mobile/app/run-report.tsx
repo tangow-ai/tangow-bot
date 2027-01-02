@@ -2,8 +2,7 @@ import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native"
 import type { RunStatus } from "@tangow/contracts";
 import { recapView } from "@tangow/core";
 import { radii, sizes } from "@tangow/ui-tokens";
-import type { Href } from "expo-router";
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useNavigation } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { CapsuleButton } from "../components/AskActions";
 import { LoadFailed, LoadingRows, QuietLine } from "../components/bot-page/kit";
@@ -13,7 +12,7 @@ import { mobileTokens } from "../lib/appearance";
 import { runOpening } from "../lib/bot-activity";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
-import { inSelectedTab, openChat as openChatInTab, selectedTabRoutes } from "../lib/tab-navigation";
+import { openChat as openChatInTab, selectedTabRoutes } from "../lib/tab-navigation";
 import { nativeTextStyle } from "../lib/typography";
 import { useRunDetails, useRunRecap } from "../lib/use-run-read";
 
@@ -46,7 +45,6 @@ export default function RunReport() {
     chat: string;
   }>();
   const navigation = useNavigation();
-  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
@@ -67,12 +65,7 @@ export default function RunReport() {
       groupName: groupName || null,
       sourceMessageId: view.jumpTo,
     });
-    if (via === "push") openChatInTab(router, root, to);
-    else {
-      // Back down to the chat already open in this tab: close the screens over the tabs first.
-      router.dismissAll();
-      router.dismissTo(inSelectedTab(root, to) as Href);
-    }
+    openChatInTab(to, via);
   };
   return (
     <ScrollView

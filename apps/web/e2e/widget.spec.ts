@@ -1,4 +1,5 @@
 // Needs the Vite dev server: the fixture is served from source and is not a build entry.
+import { homeWidgetHtml, normalizeHomeWidget } from "@tangow/core/home-widget";
 import { captureScreenshot } from "./helpers";
 import { expect, test } from "./test";
 
@@ -99,6 +100,116 @@ test("artifact widgets isolate scripts and network, retain links, and open in fu
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "widget-phone");
   expect(reads).toBe(1);
+});
+
+test("an iPhone widget's drawing keeps its shape and fits whole on any screen", async ({
+  page,
+}, testInfo) => {
+  const line = (value: string, size: number, weight = "regular") => ({
+    type: "text",
+    value,
+    size,
+    weight,
+  });
+  const drawn = normalizeHomeWidget(
+    {
+      summary: "Train de 8 h 04",
+      expires_at: "2026-03-12T09:00:00Z",
+      layout: {
+        background: { linear: ["#14327A", "#2C6DB5"], from: [0, 0], to: [1, 1] },
+        tree: {
+          type: "vstack",
+          align: "leading",
+          width: "fill",
+          height: "fill",
+          children: [
+            line("Lyon Part-Dieu", 17, "semibold"),
+            line("8 h 04", 64, "bold"),
+            { type: "spacer" },
+            line("Voiture 12, place 45", 17),
+            line("Arrivée à 10 h 02, puis le tram T3 jusqu'au bureau du quai", 17),
+            line("Voie 12", 17),
+          ].map((node) => ({ ...node, ...("value" in node && { color: "#FFFFFF" }) })),
+        },
+      },
+    },
+    new Date("2026-03-12T08:00:00Z"),
+  );
+  if ("errors" in drawn) throw new Error(drawn.errors.join());
+  await page.route("**/rpc/artifacts/get", (route) =>
+    route.fulfill({
+      json: {
+        json: {
+          id: "widget-1",
+          name: "train.html",
+          mimeType: "text/html",
+          contentBase64: Buffer.from(homeWidgetHtml(drawn.frames[0]!)).toString("base64"),
+        },
+      },
+    }),
+  );
+  await page.goto("/e2e/fixtures/widget.html");
+  const widget = page.frameLocator("iframe").getByRole("img", { name: "Train de 8 h 04" });
+  for (const { name, width } of [
+    { name: "desktop", width: 1280 },
+    { name: "phone", width: 390 },
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect
+      .poll(() =>
+        widget.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const inside = [...element.querySelectorAll(".light .text")].every((text) => {
+            const { right, bottom } = text.getBoundingClientRect();
+            return right <= box.right && bottom <= box.bottom;
+          });
+          return { inside, ratio: Math.round((100 * box.width) / box.height) };
+        }),
+      )
+      .toEqual({ inside: true, ratio: 214 });
+    await captureScreenshot(page, testInfo, `iphone-widget-${name}`);
+  }
+});
+
+test("an iPhone widget's rings and gaps keep the size they were given", async ({ page }) => {
+  const drawn = normalizeHomeWidget(
+    {
+      summary: "Un quart",
+      expires_at: "2026-03-12T09:00:00Z",
+      layout: {
+        tree: {
+          type: "hstack",
+          children: [
+            {
+              type: "circle",
+              width: 40,
+              height: 40,
+              trim: [0, 0.25],
+              stroke: "foreground",
+              strokeWidth: 8,
+            },
+            { type: "spacer", width: 12 },
+            { type: "text", value: "25 %" },
+          ],
+        },
+      },
+    },
+    new Date("2026-03-12T08:00:00Z"),
+  );
+  if ("errors" in drawn) throw new Error(drawn.errors.join());
+  await page.setContent(homeWidgetHtml(drawn.frames[0]!));
+  const measured = await page.locator("#home-widget .light").evaluate((element) => {
+    const ring = element.querySelector("svg")!.getBoundingClientRect();
+    const text = element.querySelector(".text")!.getBoundingClientRect();
+    // The middle of each quarter, clockwise from the right.
+    const quarters = [45, 135, 225, 315].map((degrees) => {
+      const [x, y] = [Math.cos, Math.sin].map((f) => 20 + 20 * f((degrees * Math.PI) / 180));
+      const hit = document.elementFromPoint(ring.x + x!, ring.y + y!);
+      return hit instanceof SVGGeometryElement;
+    });
+    return { quarters, gap: Math.round(text.left - ring.right) };
+  });
+  expect(measured).toEqual({ quarters: [true, false, false, false], gap: 12 });
 });
 
 test("caps and shrinks content height, then hides a widget that navigates its own frame", async ({

@@ -108,6 +108,7 @@ import type {
   ComputerUpdateAllResult,
   Me,
   MemoryScope,
+  SessionEntries,
   SpaceInvitation,
   SpaceNavigation,
 } from "@tangow/contracts";
@@ -161,6 +162,7 @@ import {
   createSpaceForMember,
   createSpaceInvitations,
   createThreadMessageInTransaction,
+  defaultHomeWidget,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
   findDefaultVoiceCredential,
@@ -172,6 +174,7 @@ import {
   getBotSharing,
   groupMembershipFilter,
   homeWidgetChoices,
+  homeWidgetLibrary,
   InvalidAnswerError,
   InvalidSpaceNameError,
   IsolationError,
@@ -179,6 +182,7 @@ import {
   listPendingForSpaces,
   listSpaceMembers,
   lockGroupForPerson,
+  markHomeWidgetShown,
   NotBotOwnerError,
   NotSpaceMemberError,
   NotSpaceOwnerError,
@@ -193,6 +197,7 @@ import {
   RESOURCE_NOT_FOUND,
   readHomeWidget,
   releaseSpaceDeletionClaim,
+  removeHomeWidget,
   removeSpaceMember,
   renewSpaceDeletionClaim,
   revokeSpaceInvitation,
@@ -276,7 +281,7 @@ import {
 import type { RoutineLastRun } from "./runs.js";
 import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN, stopBackgroundTask } from "./runs.js";
 import { addScreenProxyCapability } from "./screen-proxy.js";
-import { listLibraryArtifacts, querySpaceSearch } from "./search.js";
+import { homeWidgetDrawings, listLibraryArtifacts, querySpaceSearch } from "./search.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 import type { UpdaterProxyConfig } from "./server-update.js";
 import {
@@ -288,6 +293,7 @@ import {
 import { assertTeachingSendAllowed, createTaughtSkillsService } from "./taught-skills.js";
 import type { ThreadRunCache } from "./thread-message-pages.js";
 import {
+  clientEntries,
   forwardedThreadEvent,
   loadChain,
   loadEntryPage,
@@ -596,8 +602,14 @@ type RouterContext = {
   actor: Actor | null;
   viaMcp?: true;
   authSessionId?: string;
+  widgetLines?: boolean;
   signal?: AbortSignal;
 };
+
+async function clientRun(context: RouterContext, read: Promise<SessionEntries>) {
+  const page = await read;
+  return { ...page, entries: clientEntries(page.entries, context.widgetLines) };
+}
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const os = implement(appContract)
@@ -1104,7 +1116,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       const [thread, routines] = await Promise.all([
         target
           ? resolveThreadTarget(deps.prisma, actor, target).then((resolved) =>
-              threadSnapshot(deps, resolved),
+              threadSnapshot(deps, resolved, context.widgetLines),
             )
           : null,
         // A shared bot's routines are its owner's; a channel has none.
@@ -1934,7 +1946,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       get: authed.threads.get.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        return threadSnapshot(deps, target);
+        return threadSnapshot(deps, target, context.widgetLines);
       }),
       messages: authed.threads.messages.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
@@ -1946,7 +1958,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             sessionId,
             viewerId: target.kind === "group" ? target.viewerId : undefined,
           },
-          input,
+          { ...input, widgetLines: context.widgetLines },
         );
       }),
       peerMessages: authed.threads.peerMessages.handler(async ({ context, input }) => {
@@ -1981,6 +1993,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             event,
             runs,
             target.kind === "group" ? target.viewerId : undefined,
+            context.widgetLines,
           );
           if (forwarded) yield forwarded;
         }
@@ -5224,16 +5237,39 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     homeWidget: {
+      library: authed.homeWidget.library.handler(async ({ context }) => {
+        const { userId } = context.actor;
+        const { primaryBot, widgets } = await homeWidgetLibrary(deps.prisma, userId);
+        const versions = await homeWidgetDrawings(
+          deps.prisma,
+          userId,
+          widgets.filter((widget) => !widget.isDefault).map((widget) => widget.id),
+          primaryBot?.botId,
+        );
+        return {
+          primaryBot,
+          widgets: widgets.map((widget) => ({
+            ...widget,
+            versions: versions.get(widget.id) ?? [],
+          })),
+        };
+      }),
+      remove: authed.homeWidget.remove.handler(async ({ context, input }) => {
+        if (!(await removeHomeWidget(deps.prisma, context.actor.userId, input.id)))
+          throw new ORPCError("NOT_FOUND");
+        return { ok: true as const };
+      }),
       list: authed.homeWidget.list.handler(async ({ context }) => {
         const { userId } = context.actor;
-        const [user, widgets] = await Promise.all([
+        const [user, main, widgets] = await Promise.all([
           deps.prisma.user.findUnique({
             where: { id: userId },
             select: { primaryBot: { select: { name: true } } },
           }),
+          defaultHomeWidget(deps.prisma, userId),
           homeWidgetChoices(deps.prisma, userId),
         ]);
-        return { primaryBotName: user?.primaryBot?.name ?? null, widgets };
+        return { primaryBotName: user?.primaryBot?.name ?? null, default: main, widgets };
       }),
       get: authed.homeWidget.get.handler(async ({ context, input }) => {
         const format = HOME_WIDGET_FORMAT;
@@ -5257,11 +5293,19 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         ]);
         if (!user?.homeWidgets.length) {
           await deps.prisma.homeWidget.createMany({
-            data: [{ userId, defaultOf: userId }],
+            data: [
+              {
+                userId,
+                defaultOf: userId,
+                lastShownAt: input.shown && !schedule.id ? new Date() : null,
+              },
+            ],
             skipDuplicates: true,
           });
         }
-        const widget = input.format === format ? schedule.current : null;
+        if (input.shown && schedule.id) await markHomeWidgetShown(deps.prisma, schedule.id);
+        const { group } = schedule;
+        const current = input.format === format ? schedule.current : null;
         // The phone uses this destination for the empty entry, including after offline expiry.
         const bot = schedule.creator ?? user?.primaryBot;
         const primaryBot = bot?.thread
@@ -5272,10 +5316,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               avatarCharacter: bot.avatarCharacter,
             }
           : null;
-        if (!widget)
+        if (!current)
           return {
             format,
             primaryBot,
+            group,
             versionId: null,
             frames: [],
             setAt: null,
@@ -5284,9 +5329,23 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             botId: null,
             spaceId: null,
           };
+        const { botArchived, ...widget } = current;
+        // An archived bot's chat cannot open. The phone takes a drawing's destination from its
+        // own copy, so it gets the drawing again under another id, now and once the bot is back.
+        if (botArchived && primaryBot) {
+          const { botId, spaceId, threadId } = primaryBot;
+          const versionId = `${widget.versionId}-archived`;
+          return { format, primaryBot, group, ...widget, versionId, botId, spaceId, threadId };
+        }
         if (widget.frames.length && input.knownVersionId === widget.versionId)
-          return { format, primaryBot, versionId: widget.versionId, unchanged: true as const };
-        return { format, primaryBot, ...widget };
+          return {
+            format,
+            primaryBot,
+            group,
+            versionId: widget.versionId,
+            unchanged: true as const,
+          };
+        return { format, primaryBot, group, ...widget };
       }),
     },
     notifications: {
@@ -5330,7 +5389,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         readRunRecap(deps, context.actor, input.runId),
       ),
       entries: authed.runs.entries.handler(({ context, input }) =>
-        readRunEntries(deps, context.actor, input.runId),
+        clientRun(context, readRunEntries(deps, context.actor, input.runId)),
       ),
       stop: authed.runs.stop.handler(({ context, input }) =>
         stopBackgroundTask(deps, context.actor, input.runId),
@@ -5338,7 +5397,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     sessions: {
       entries: authed.sessions.entries.handler(({ context, input }) =>
-        readSessionEntries(deps, context.actor, input.sessionId),
+        clientRun(context, readSessionEntries(deps, context.actor, input.sessionId)),
       ),
     },
     voice: {

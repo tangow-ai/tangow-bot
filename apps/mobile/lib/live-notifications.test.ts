@@ -64,6 +64,8 @@ describe("notification destination on screen", () => {
   it("recognises the primary bot's chat at the root of its tab", () => {
     expect(destinationIsOnScreen(chat, "/", { botId: "bot-1", name: "Maya" })).toBe(true);
     expect(destinationIsOnScreen(chat, "/", { botId: "bot-2" })).toBe(false);
+    // A notification should leave an old search result and show the latest messages.
+    expect(destinationIsOnScreen(chat, "/", { botId: "bot-1", messageId: "old" })).toBe(false);
   });
 
   it("opens anything else", () => {

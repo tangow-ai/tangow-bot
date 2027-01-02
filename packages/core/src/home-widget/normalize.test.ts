@@ -30,6 +30,15 @@ function draw(tree: unknown) {
   return normalizeHomeWidget({ ...base, layout: { tree } }, now);
 }
 
+test.each([
+  { type: "vstack", children: [{ type: "text", value: "Départ" }] },
+  { type: "hstack", children: [{ type: "text", value: "Départ" }] },
+  { type: "text", value: "Départ" },
+])("a root $type keeps its text off the edges unless the bot asks otherwise", (tree) => {
+  expect(draw(tree)).toMatchObject({ frames: [{ tree: { padding: 16 } }] });
+  expect(draw({ ...tree, padding: 0 })).toMatchObject({ frames: [{ tree: { padding: 0 } }] });
+});
+
 test("all listed icons produce paths accepted by the portable format", () => {
   for (const name of HomeWidgetIconName.options) {
     expect(draw({ type: "icon", name }), name).toMatchObject({

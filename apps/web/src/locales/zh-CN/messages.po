@@ -146,7 +146,7 @@ msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# 个模型} other {# 个模型}}"
 
 #. placeholder {0}: routines.length
-#: src/pages/bot-page/routine-copy.ts:63
+#: src/pages/bot-page/routine-copy.ts:66
 msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# 个例行任务} other {# 个例行任务}}"
 
@@ -163,7 +163,7 @@ msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr ""
 
 #. placeholder {0}: object.versions.length
-#: src/pages/shell/library.tsx:90
+#: src/pages/shell/library.tsx:107
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, other {# 个版本}}"
 
@@ -287,7 +287,7 @@ msgstr ""
 msgid "{botName}’s computer"
 msgstr "{botName} 的电脑"
 
-#: src/pages/bot-page/routine-copy.ts:71
+#: src/pages/bot-page/routine-copy.ts:74
 msgid "{count} · next {next}"
 msgstr "{count} · 下次{next}"
 
@@ -353,7 +353,7 @@ msgstr ""
 msgid "{remaining} left · bot is watching, not acting"
 msgstr "剩余 {remaining} · Bot 只看不操作"
 
-#: src/pages/bot-page/routine-copy.ts:58
+#: src/pages/bot-page/routine-copy.ts:61
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · 下次{next}"
 
@@ -370,7 +370,7 @@ msgstr ""
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:43
+#: src/pages/bot-page/routine-copy.ts:46
 msgid "{what} · paused"
 msgstr "{what} · 已暂停"
 
@@ -518,7 +518,7 @@ msgstr ""
 msgid "Add a run time for this one-shot."
 msgstr "为此一次性任务添加运行时间。"
 
-#: src/pages/bot-page/routine-copy.ts:85
+#: src/pages/bot-page/routine-copy.ts:88
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -794,7 +794,7 @@ msgstr "夜间读取的应用"
 msgid "Apps this bot can use"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:386
+#: src/pages/bot-page/BotPage.tsx:393
 #: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "归档"
@@ -807,7 +807,7 @@ msgstr ""
 msgid "Archived"
 msgstr "已归档"
 
-#: src/pages/shell/block-views.tsx:87
+#: src/pages/shell/block-views.tsx:108
 msgid "Archived. Chat, memory, and files kept."
 msgstr "已归档。对话、记忆和文件保留。"
 
@@ -1173,6 +1173,10 @@ msgstr ""
 msgid "Change icon"
 msgstr ""
 
+#: src/pages/shell/run-failure-line.tsx:35
+msgid "Change model"
+msgstr "更换模型"
+
 #: src/pages/AccountProfileSettings.tsx:223
 msgid "Change password"
 msgstr "修改密码"
@@ -1290,7 +1294,7 @@ msgstr "清空"
 msgid "Clear {0}’s conversation?"
 msgstr "清空与 {0} 的对话？"
 
-#: src/pages/bot-page/BotPage.tsx:381
+#: src/pages/bot-page/BotPage.tsx:388
 #: src/pages/BotContextMenu.tsx:224
 #: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
@@ -1433,7 +1437,7 @@ msgstr "电脑已停止"
 msgid "Computer recovered"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:28
+#: src/pages/bot-page/routine-copy.ts:31
 msgid "Computer unavailable"
 msgstr "电脑不可用"
 
@@ -1469,6 +1473,10 @@ msgstr "连接"
 #: src/pages/onboarding-integrations.tsx:138
 msgid "Connect {name}"
 msgstr "连接 {name}"
+
+#: src/pages/shell/run-failure-line.tsx:33
+msgid "Connect a model"
+msgstr "连接模型"
 
 #: src/pages/VoiceSettingsOverlay.tsx:205
 msgid "Connect a voice provider"
@@ -1577,7 +1585,8 @@ msgstr ""
 msgid "Conversation cleared"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:254
+#: src/pages/ExternalAgentsSettings.tsx:251
+#: src/pages/shell/run-failure-line.tsx:152
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "已复制"
@@ -1586,7 +1595,8 @@ msgstr "已复制"
 #: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
-#: src/pages/shell/message-hover-actions.tsx:170
+#: src/pages/shell/message-hover-actions.tsx:182
+#: src/pages/shell/run-failure-line.tsx:152
 msgid "Copy"
 msgstr "复制"
 
@@ -1640,8 +1650,9 @@ msgid "Could not clear conversation"
 msgstr "无法清空对话"
 
 #: src/components/ComputerUpdateProgress.tsx:196
+#: src/pages/shell/home-widgets.tsx:330
 msgid "Could not complete action"
-msgstr ""
+msgstr "无法完成操作"
 
 #: src/pages/McpOAuthCallback.tsx:43
 msgid "Could not complete OAuth"
@@ -1781,7 +1792,7 @@ msgid "Could not load · Retry"
 msgstr "无法加载 · 重试"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:395
+#: src/pages/shell/library.tsx:393
 msgid "Could not load {0}."
 msgstr "无法加载{0}。"
 
@@ -1824,7 +1835,7 @@ msgstr "无法加载技能"
 msgid "Could not load skills"
 msgstr "无法加载技能"
 
-#: src/pages/shell/library.tsx:365
+#: src/pages/shell/library.tsx:356
 msgid "Could not load the Library."
 msgstr "无法加载资料库。"
 
@@ -2253,6 +2264,10 @@ msgstr ""
 msgid "Delete"
 msgstr "删除"
 
+#: src/pages/shell/home-widgets.tsx:321
+msgid "Delete “{title}”?"
+msgstr "删除“{title}”？"
+
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
 #. placeholder {0}: record.text
@@ -2453,7 +2468,7 @@ msgstr "技能草稿"
 msgid "Drop files to attach"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:372
+#: src/pages/bot-page/BotPage.tsx:379
 #: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "复制"
@@ -2478,7 +2493,7 @@ msgid "Edit"
 msgstr "编辑"
 
 #: src/pages/shell/message-actions-sheet.tsx:108
-#: src/pages/shell/message-hover-actions.tsx:161
+#: src/pages/shell/message-hover-actions.tsx:173
 msgid "Edit and resend"
 msgstr "编辑并重新发送"
 
@@ -2695,11 +2710,11 @@ msgstr "极高"
 #: src/pages/bot-page/BotActivity.tsx:399
 #: src/pages/bot-page/routine-copy.ts:47
 #: src/pages/run-status-label.ts:19
-#: src/pages/shell/routine-run-line.tsx:48
+#: src/pages/shell/routine-run-line.tsx:55
 msgid "Failed"
 msgstr "失败"
 
-#: src/pages/bot-page/routine-copy.ts:47
+#: src/pages/bot-page/routine-copy.ts:50
 msgid "Failed {when}"
 msgstr "{when}失败"
 
@@ -2965,12 +2980,12 @@ msgstr "如果听到了，说明语音已就绪。"
 msgid "Ignore"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:492
+#: src/pages/shell/message-view.tsx:504
 msgid "Image {n} of {total}, from {sender}"
 msgstr "第 {n} 张，共 {total} 张，来自 {sender}"
 
-#: src/pages/shell/library.tsx:219
-#: src/pages/shell/message-view.tsx:492
+#: src/pages/shell/library.tsx:199
+#: src/pages/shell/message-view.tsx:504
 msgid "Image, from {sender}"
 msgstr "图片，来自 {sender}"
 
@@ -3063,7 +3078,7 @@ msgstr "加入"
 msgid "Jump to latest"
 msgstr "跳到最新"
 
-#: src/pages/shell/message-view.tsx:235
+#: src/pages/shell/message-view.tsx:242
 msgid "Jump to replied message"
 msgstr "跳到被回复的消息"
 
@@ -3171,7 +3186,7 @@ msgstr "退出频道"
 msgid "Leaving…"
 msgstr "正在退出…"
 
-#: src/pages/shell/library.tsx:338
+#: src/pages/shell/library.tsx:326
 #: src/pages/shell/sidebar-rail.tsx:98
 msgid "Library"
 msgstr "资料库"
@@ -3343,7 +3358,7 @@ msgstr ""
 #: src/pages/bot-page/BotActivity.tsx:410
 #: src/pages/shell/composer.tsx:392
 #: src/pages/shell/message-view.tsx:92
-#: src/pages/shell/message-view.tsx:306
+#: src/pages/shell/message-view.tsx:316
 msgid "Message"
 msgstr "消息"
 
@@ -3429,7 +3444,7 @@ msgstr "分钟"
 msgid "Model"
 msgstr "模型"
 
-#: src/pages/bot-page/routine-copy.ts:29
+#: src/pages/bot-page/routine-copy.ts:32
 msgid "Model error"
 msgstr "模型错误"
 
@@ -3444,6 +3459,10 @@ msgstr "模型选项"
 #: src/pages/usage-settings.tsx:217
 msgid "Model spend uses your provider keys."
 msgstr "模型费用使用你的提供方密钥。"
+
+#: src/pages/bot-page/routine-copy.ts:30
+msgid "Model unavailable"
+msgstr "模型不可用"
 
 #: src/pages/model-settings/use-model-settings.ts:235
 msgid "Model updated."
@@ -3608,6 +3627,10 @@ msgstr "新建技能"
 msgid "New space"
 msgstr "新建工作区"
 
+#: src/pages/shell/library.tsx:505
+msgid "New widget"
+msgstr "新建小组件"
+
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 msgid "Next"
@@ -3710,6 +3733,7 @@ msgid "No model catalog is available."
 msgstr "没有可用的模型目录。"
 
 #: src/pages/bot-page/routine-copy.ts:27
+#: src/pages/shell/run-failure-line.tsx:16
 msgid "No model connected"
 msgstr "未连接模型"
 
@@ -3737,7 +3761,7 @@ msgstr ""
 msgid "No tools available."
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:37
+#: src/pages/bot-page/routine-copy.ts:40
 msgid "No trigger"
 msgstr "无触发器"
 
@@ -3821,7 +3845,7 @@ msgstr "OAuth 授权已取消。"
 msgid "OAuth connection failed"
 msgstr "OAuth 连接失败"
 
-#: src/pages/bot-page/routine-copy.ts:77
+#: src/pages/bot-page/routine-copy.ts:80
 #: src/pages/bot-page/RoutineTriggers.tsx:104
 #: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
@@ -3831,6 +3855,10 @@ msgstr "按计划"
 #: src/pages/RoutineSchedule.tsx:162
 msgid "on the 1st at {0}"
 msgstr "每月 1 日 {0}"
+
+#: src/pages/shell/home-widgets.tsx:323
+msgid "On the Home Screen, content chosen by {bot} will replace it."
+msgstr "主屏幕上会改为显示 {bot} 选择的内容。"
 
 #: src/pages/RoutineSchedule.tsx:170
 msgid "One-time"
@@ -3897,7 +3925,7 @@ msgstr "待办"
 msgid "OpenAI-compatible server URL"
 msgstr "OpenAI 兼容服务器 URL"
 
-#: src/pages/shell/block-views.tsx:89
+#: src/pages/shell/block-views.tsx:110
 msgid "Opened its thread."
 msgstr "已打开其对话。"
 
@@ -3925,8 +3953,8 @@ msgstr "或连接 API 密钥"
 msgid "Or paste an API key"
 msgstr "或粘贴 API 密钥"
 
-#: src/pages/ExternalAgentsSettings.tsx:222
-#: src/pages/shell/library.tsx:418
+#: src/pages/ExternalAgentsSettings.tsx:219
+#: src/pages/shell/library.tsx:416
 msgid "Other"
 msgstr "其他"
 
@@ -4279,8 +4307,8 @@ msgstr ""
 #: src/pages/shell/message-actions-sheet.tsx:84
 #: src/pages/shell/message-hover-actions.tsx:107
 #: src/pages/shell/message-hover-actions.tsx:108
-#: src/pages/shell/message-hover-actions.tsx:179
-#: src/pages/shell/message-hover-actions.tsx:180
+#: src/pages/shell/message-hover-actions.tsx:191
+#: src/pages/shell/message-hover-actions.tsx:192
 msgid "Remove preview"
 msgstr "移除预览"
 
@@ -4339,6 +4367,7 @@ msgstr ""
 
 #: src/pages/shell/message-actions-sheet.tsx:70
 #: src/pages/shell/message-hover-actions.tsx:63
+#: src/pages/shell/message-hover-actions.tsx:162
 msgid "Reply"
 msgstr "回复"
 
@@ -4533,13 +4562,13 @@ msgstr "运行"
 msgid "Run at"
 msgstr "运行时间"
 
-#: src/pages/bot-page/routine-copy.ts:89
+#: src/pages/bot-page/routine-copy.ts:92
 msgid "Run time must be in the future."
 msgstr "运行时间必须是将来的时间。"
 
 #: src/pages/bot-page/BotActivity.tsx:401
 #: src/pages/run-status-label.ts:11
-#: src/pages/shell/message-view.tsx:306
+#: src/pages/shell/message-view.tsx:316
 msgid "Running"
 msgstr "运行中"
 
@@ -4843,11 +4872,11 @@ msgstr ""
 #: src/pages/KnowledgeSection.tsx:924
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"
-msgstr ""
+msgstr "收起"
 
 #: src/pages/KnowledgeSection.tsx:924
 #: src/pages/PluginsOverlay.tsx:276
-#: src/pages/shell/block-views.tsx:54
+#: src/pages/shell/block-views.tsx:74
 msgid "Show more"
 msgstr "显示更多"
 
@@ -4903,15 +4932,15 @@ msgstr ""
 msgid "Skill {0}"
 msgstr "技能 {0}"
 
-#: src/pages/shell/message-view.tsx:107
+#: src/pages/shell/message-view.tsx:114
 msgid "Skill deleted · {name}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:104
+#: src/pages/shell/message-view.tsx:111
 msgid "Skill learned · {name}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:106
+#: src/pages/shell/message-view.tsx:113
 msgid "Skill updated · {name}"
 msgstr ""
 
@@ -5436,8 +5465,8 @@ msgstr "用户名或邮箱（可选）"
 
 #. placeholder {0}: total - at
 #. placeholder {0}: total - index
-#: src/pages/shell/library.tsx:137
-#: src/pages/shell/library.tsx:144
+#: src/pages/shell/version-picker.tsx:36
+#: src/pages/shell/version-picker.tsx:43
 msgid "v{0}"
 msgstr "第 {0} 版"
 
@@ -5450,11 +5479,17 @@ msgid "Vault"
 msgstr ""
 
 #. placeholder {0}: total - at
-#: src/pages/shell/library.tsx:128
+#: src/pages/shell/version-picker.tsx:27
 msgid "Version {0} of {total}"
 msgstr "第 {0} 版，共 {total} 版"
 
-#: src/pages/shell/library.tsx:193
+#: src/pages/shell/thread-row.tsx:244
+msgid "via {name}"
+msgstr "通过 {name}"
+
+#: src/pages/shell/home-widgets.tsx:275
+#: src/pages/shell/home-widgets.tsx:276
+#: src/pages/shell/library.tsx:173
 msgid "View in conversation"
 msgstr "在对话中查看"
 
@@ -5486,7 +5521,7 @@ msgstr "等待中"
 #: src/components/ask/AskSettled.tsx:41
 #: src/components/AskCard.tsx:374
 #: src/components/DraftCard.tsx:242
-#: src/pages/shell/block-views.tsx:161
+#: src/pages/shell/block-views.tsx:182
 msgid "Waiting for {waitingOn}"
 msgstr ""
 
@@ -5567,7 +5602,7 @@ msgstr "这个频道是做什么的"
 msgid "What to return"
 msgstr "返回什么"
 
-#: src/pages/shell/library.tsx:377
+#: src/pages/shell/library.tsx:375
 msgid "What your bots make shows up here."
 msgstr "你的机器人创作的内容会显示在这里。"
 

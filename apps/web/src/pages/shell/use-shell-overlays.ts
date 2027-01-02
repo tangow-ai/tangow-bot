@@ -138,14 +138,14 @@ export function useShellOverlays(sessionUser: unknown) {
   }, []);
 
   /** `account` opens Connections straight on the account a model needs. */
-  function openSettings(
-    section: SettingsSection | null = null,
-    account: MissingModelAccount | null = null,
-  ) {
-    setSettingsSection(section);
-    setSettingsAccount(account);
-    setSettingsOpen(true);
-  }
+  const openSettings = useCallback(
+    (section: SettingsSection | null = null, account: MissingModelAccount | null = null) => {
+      setSettingsSection(section);
+      setSettingsAccount(account);
+      setSettingsOpen(true);
+    },
+    [],
+  );
 
   return {
     customizeOpen,

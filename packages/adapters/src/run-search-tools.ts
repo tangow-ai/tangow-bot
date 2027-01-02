@@ -236,7 +236,9 @@ export async function searchRunsFromTool(
     } else if (thread.botId !== actor.botId && !memberThread) return DENIED;
     const states = new Map<string, { cut: number; broken: boolean }>();
     const authorize = (run: DbRun) =>
-      authorizeRun(tx, actor, run, thread.sessionId, states, sharedSince);
+      run.parentRunId && run.externalAgentRunId !== caller.externalAgentRunId
+        ? undefined
+        : authorizeRun(tx, actor, run, thread.sessionId, states, sharedSince);
     const authorizedCaller = await authorize(caller);
     if (!authorizedCaller) return DENIED;
     if ("status" in authorizedCaller) return authorizedCaller;

@@ -5,7 +5,7 @@ import {
   BOT_TITLE_MAX_LENGTH,
   normalizeCreateBotProfile,
 } from "@tangow/contracts";
-import { Stack, useNavigation, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { ComputerModePicker } from "../components/computer-mode-picker";
@@ -19,9 +19,7 @@ import { openChat } from "../lib/tab-navigation";
 export default function NewBot() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
-  const router = useRouter();
   const cancel = useSheetCancel();
-  const navigation = useNavigation();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -39,7 +37,7 @@ export default function NewBot() {
         notifyOnFinish: true,
         computerMode,
       });
-      openChat(router, navigation.getState(), {
+      openChat({
         pathname: "/thread",
         params: { botId: bot.id, name: bot.name },
       });

@@ -31,6 +31,10 @@ export const RU_MESSAGES: Record<string, string> = {
   Revoke: "Отозвать",
   "Revoke access": "Отозвать доступ",
   "Revoke access for {revokingName}?": "Отозвать доступ для {revokingName}?",
+  "Talk to your primary bot": "Общаться с вашим основным ботом",
+  "It acts with your apps and bots, in all your spaces. What you always allow happens without asking.":
+    "Он работает с вашими приложениями и ботами во всех ваших пространствах. То, что вы всегда разрешаете, выполняется без запроса.",
+  "via {name}": "через {name}",
   "Unnamed agent": "Агент без имени",
   "View, create and update your bots, channels, routines and skills in this space.":
     "Просматривать, создавать и изменять ваших ботов, каналы, процедуры и навыки в этом пространстве.",
@@ -209,6 +213,9 @@ export const RU_MESSAGES: Record<string, string> = {
   "Write its first instructions": "Написать первые инструкции",
   Waiting: "Ожидает",
   "No model connected": "Модель не подключена",
+  "Sign-in expired": "Сеанс истёк",
+  "No usage left": "Лимит исчерпан",
+  "Model unavailable": "Модель недоступна",
   "Computer unavailable": "Компьютер недоступен",
   "Model error": "Ошибка модели",
   "Decision model": "Модель принятия решений",

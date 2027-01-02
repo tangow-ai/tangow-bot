@@ -1,5 +1,4 @@
 import type { YourTurnItem } from "@tangow/core";
-import { useRouter } from "expo-router";
 import { RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
@@ -16,12 +15,12 @@ import { mobileTokens } from "../../../lib/appearance";
 import { useI18n } from "../../../lib/i18n";
 import { native, useThemedStyles } from "../../../lib/native";
 import { openMobileSpace } from "../../../lib/open-space";
+import { openChat } from "../../../lib/tab-navigation";
 
 export default function YourTurn() {
   const tokens = mobileTokens();
   const styles = useThemedStyles(createHomeStyles);
   const { t } = useI18n();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const top = Math.max(insets.top, 20);
@@ -31,7 +30,7 @@ export default function YourTurn() {
   const open = (item: YourTurnItem) => {
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
     void openMobileSpace(item.spaceId, () =>
-      router.push(
+      openChat(
         item.groupId
           ? {
               pathname: "/group-thread",

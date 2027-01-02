@@ -9,6 +9,8 @@ import type {
   GroupPerson,
   HarnessAuthAction,
   HarnessAuthState,
+  HomeWidgetLibrary,
+  HomeWidgetList,
   Me,
   ModelCatalogEntry,
   ModelCredential,
@@ -19,7 +21,7 @@ import type {
   ThreadItem,
   ThreadMessagePage,
 } from "@tangow/contracts";
-import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
+import { HOME_WIDGET_FORMAT, WIDGET_LINES_HEADER } from "@tangow/contracts";
 import type { ProgressLayer } from "@tangow/core";
 import {
   applyEntryEvent,
@@ -37,6 +39,7 @@ import type { AccessCredentials } from "./access";
 import { currentAccessHeaders, loadAccess, saveAccess } from "./access-store";
 import type { EndpointResult } from "./endpoint";
 import { defaultApiBase, normalizeApiBase } from "./endpoint";
+import { homeWidgetLibrary, readHomeWidgets } from "./home-widgets";
 import { t } from "./i18n";
 import { resumeLiveNotifications } from "./live-notifications";
 import { serverError } from "./server-error";
@@ -446,6 +449,45 @@ async function authenticateWithEmail(
   return { verificationRequired: false };
 }
 
+export function newClientNonce(): string {
+  const webCrypto = globalThis.crypto;
+  if (webCrypto && typeof webCrypto.randomUUID === "function") {
+    return webCrypto.randomUUID();
+  }
+  return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export async function requestHomeWidget(primary: NonNullable<HomeWidgetLibrary["primaryBot"]>) {
+  const requestContext = await captureApiRequestContext(primary.spaceId);
+  await rpc(
+    "threads/send",
+    {
+      botId: primary.botId,
+      clientNonce: newClientNonce(),
+      text: t("I’d like a new iOS widget."),
+    },
+    { requestContext },
+  );
+}
+
+export function refreshHomeWidgetLibrary() {
+  return homeWidgetLibrary.refresh(
+    async () => {
+      try {
+        return await rpc<HomeWidgetLibrary>("homeWidget/library");
+      } catch (error) {
+        if (error instanceof MissingRpcRoute) return null;
+        throw error;
+      }
+    },
+    { force: true },
+  );
+}
+
+export function refreshHomeWidgets(id?: string) {
+  return readHomeWidgets(() => rpc<HomeWidgetList>("homeWidget/list"), id);
+}
+
 /** The first read tells the server this person has an iPhone, so their bots get the widget tools. */
 export async function registerHomeWidget() {
   if (!SecureStore.HAS_HOME_WIDGET || !(await loadSessionToken())) return;
@@ -665,6 +707,7 @@ export async function rpc<T>(
       headers: {
         "content-type": "application/json",
         origin: "tangow://",
+        [WIDGET_LINES_HEADER]: "1",
         ...requestHeaders,
       },
       body: JSON.stringify({ json: body }),
@@ -878,6 +921,7 @@ export type MobileSpaceNavigation = SpaceNavigation;
  * absent on a run this client learned from a waiting event rather than a
  * snapshot, which is why both are optional. */
 export type MobileRun = {
+  externalAgent?: boolean;
   id: string;
   botId?: string;
   /** The person it acts for: in a group, only they answer its cards. */
@@ -1062,6 +1106,7 @@ export async function subscribeThread(
     method: "POST",
     headers: {
       "content-type": "application/json",
+      [WIDGET_LINES_HEADER]: "1",
       accept: "text/event-stream",
       origin: "tangow://",
       ...(await authHeaders()),
@@ -1139,7 +1184,13 @@ function runsAfter(prev: MobileSnapshot, event: ProductEvent): MobileRuns | null
   const held = prev.activeRuns ?? (prev.run ? [prev.run] : []);
   if (event.type === "run.started" && event.runId) {
     const known = held.find((candidate) => candidate.id === event.runId);
-    const run: MobileRun = { ...known, id: event.runId, botId: event.botId, status: "running" };
+    const run: MobileRun = {
+      ...known,
+      id: event.runId,
+      botId: event.botId,
+      status: "running",
+      ...(event.payload?.externalAgent === true && { externalAgent: true }),
+    };
     const others = held.filter((candidate) => candidate.id !== run.id);
     return {
       run: prev.groupId && prev.run?.status === "failed" && prev.run.id !== run.id ? prev.run : run,

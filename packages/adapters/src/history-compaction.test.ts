@@ -1235,6 +1235,34 @@ describe("compactHistory", () => {
     expect(facts[9]).toBe("Fact 8");
   });
 
+  it("summarizes connected software separately and learns only from the personal exchange", async () => {
+    const seeded = await seedThread();
+    await database.prisma.run.update({
+      where: { id: seeded.runId },
+      data: { trigger: "external_agent", externalAgentRunId: seeded.runId },
+    });
+    await append(seeded, [
+      {
+        type: "user.message",
+        payload: {
+          blocks: [{ kind: "text", text: "Agent request" }],
+          source: "channel",
+          agent: { name: "Client" },
+        },
+      },
+      replied(seeded, "Agent progress"),
+      said("My preference"),
+      replied(seeded, "Agent result"),
+      said("Next question"),
+    ]);
+    const h = harness(seeded);
+    await h.compact();
+    const summary = conversationOf(h.calls("compact")[0]!);
+    expect(summary).toContain("agent: &lt;external_agent_message");
+    expect(summary).toContain("Agent result");
+    expect(conversationOf(h.calls("learn")[0]!)).toBe("user: My preference");
+  });
+
   it("learns nothing from a chunk that carries a messaging channel post", async () => {
     const seeded = await seedThread();
     await append(seeded, [
