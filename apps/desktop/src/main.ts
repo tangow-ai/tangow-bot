@@ -51,6 +51,7 @@ import {
 } from "./setup-config.js";
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
 import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
+import { closePillWithPage, VOICE_PILL_WINDOW_OPTIONS, VoicePill } from "./voice-pill.js";
 import { tellPageWhenHidden, tellPageWhenMachineLeaves } from "./window-hidden.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
 import {
@@ -254,6 +255,9 @@ async function defaultSessionHasOriginData(origin: string): Promise<boolean> {
 function guardAppNavigation(win: BrowserWindow, url: string) {
   const appOrigin = safeOrigin(url);
   win.webContents.setWindowOpenHandler(({ url: childUrl, frameName }) => {
+    if (voicePill.admits(childUrl, frameName)) {
+      return { action: "allow", createWindow: createVoicePillWindow };
+    }
     if (shouldOpenInAppPopup(appOrigin, childUrl, frameName)) {
       return {
         action: "allow",
@@ -313,13 +317,7 @@ function createQuickBarWindow(url: string, partition: string | null) {
   });
   appWindowTargets.set(win, url);
   guardAppNavigation(win, url);
-  win.setAlwaysOnTop(true, "floating");
-  // Over full-screen apps too. A panel is already an accessory window, so the dock icon need not
-  // blink while the process type changes.
-  win.setVisibleOnAllWorkspaces(true, {
-    visibleOnFullScreen: true,
-    skipTransformProcessType: true,
-  });
+  floatOverApps(win);
   win.on("blur", () => win.hide());
   win.on("moved", () => quickBar.moved());
   win.on("close", (event) => {
@@ -329,6 +327,44 @@ function createQuickBarWindow(url: string, partition: string | null) {
   });
   void win.loadURL(new URL("/app/quick", url).toString()).catch(() => undefined);
   return win;
+}
+
+function floatOverApps(win: BrowserWindow) {
+  win.setAlwaysOnTop(true, "floating");
+  // Over full-screen apps too. A panel is already an accessory window, so the dock icon need not
+  // blink while the process type changes.
+  win.setVisibleOnAllWorkspaces(true, {
+    visibleOnFullScreen: true,
+    skipTransformProcessType: true,
+  });
+}
+
+const voicePill = new VoicePill<BrowserWindow>({
+  behindAnotherApp: () =>
+    !app.isActive() &&
+    mainWindow !== null &&
+    !mainWindow.isDestroyed() &&
+    mainWindow.isVisible() &&
+    !mainWindow.isMinimized(),
+  displays: () => screen.getAllDisplays(),
+  appDisplay: () =>
+    mainWindow !== null && !mainWindow.isDestroyed()
+      ? screen.getDisplayMatching(mainWindow.getBounds())
+      : screen.getPrimaryDisplay(),
+  displayOf: (bounds) => screen.getDisplayMatching(bounds),
+});
+
+/** The window the app's page opens for its voice's pill. It stays on the blank page it opens on. */
+function createVoicePillWindow(opened: Electron.BrowserWindowConstructorOptions) {
+  const win = new BrowserWindow({ ...opened, ...VOICE_PILL_WINDOW_OPTIONS });
+  const contents = win.webContents;
+  contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  contents.on("will-navigate", (event) => event.preventDefault());
+  contents.on("content-bounds-updated", (event) => event.preventDefault());
+  floatOverApps(win);
+  win.on("moved", () => voicePill.moved());
+  voicePill.adopt(win);
+  return contents;
 }
 
 /** An app is open on a server, and neither setup nor another opening is under way. */
@@ -396,6 +432,7 @@ function createWindow(url: string, partition: string | null) {
     }
   });
   tellPageWhenHidden(win);
+  closePillWithPage(win, () => voicePill.close());
   win.once("closed", () => {
     clearTimeout(warmWindowTimer);
     if (mainWindow === win) mainWindow = null;
@@ -1201,6 +1238,27 @@ app.whenReady().then(async () => {
     }
     quickBar.resize(height);
   });
+  // macOS only: elsewhere no page is given the name that opens the pill's window.
+  if (process.platform === "darwin") {
+    app.on("did-resign-active", () => voicePill.update());
+    app.on("did-become-active", () => voicePill.update());
+    const refusePill = () => {
+      throw new Error("Invalid voice pill request.");
+    };
+    const fromApp = (event: Electron.IpcMainInvokeEvent) =>
+      fromMainWindow(event) && event.senderFrame === event.sender.mainFrame;
+    ipcMain.handle("desktop.voicePill.name", (event) =>
+      fromApp(event) ? voicePill.nextName() : refusePill(),
+    );
+    ipcMain.handle("desktop.voicePill.resize", (event, width: unknown) => {
+      if (!fromApp(event) || typeof width !== "number" || !voicePill.resize(width)) refusePill();
+    });
+    ipcMain.handle("desktop.voicePill.openApp", (event) => {
+      if (!fromApp(event) || !voicePill.window?.isVisible()) refusePill();
+      app.focus({ steal: true });
+      bringToFront();
+    });
+  }
   ipcMain.handle("desktop.platform", () => process.platform);
   ipcMain.handle("desktop.window.close", (event) => {
     windowFrom(event)?.close();
@@ -1409,5 +1467,6 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   quitting = true;
+  voicePill.close();
   clearTimeout(warmWindowTimer);
 });
