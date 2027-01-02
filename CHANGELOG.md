@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2027-01-02
+
+#### Fixed
+
+- On web, desktop and mobile, if you have several connections to one AI provider, signing in again or replacing a key now repairs the one your current space uses, so it no longer keeps asking you to reconnect.
+
 ### 2027-01-01
 
 #### Added

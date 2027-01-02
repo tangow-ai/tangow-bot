@@ -6128,10 +6128,7 @@ async function persistModelCredential(
     deps.prisma.$transaction(
       async (tx) => {
         throwIfAborted(input.signal);
-        const existing = await tx.userModelCredential.findFirst({
-          where: { userId: actor.userId, provider: input.provider },
-          orderBy: newestModelCredentialOrder,
-        });
+        const existing = await findModelCredential(tx, actor, input.provider);
         throwIfAborted(input.signal);
         const secret = await tx.secret.create({
           data: {
