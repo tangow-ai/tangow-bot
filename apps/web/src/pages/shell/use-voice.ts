@@ -1,15 +1,20 @@
-import type { Space, SpaceBot, VoiceStatus } from "@tangow/contracts";
-import type { ThreadView } from "@tangow/core";
-import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
+import type { SpaceBot, VoiceStatus } from "@tangow/contracts";
+import type { LiveVoiceEnd, ThreadView } from "@tangow/core";
+import {
+  botOf,
+  liveVoiceFailureOf,
+  ownThreadCards,
+  QUIET_TURN,
+  rosterWaitsOnSecret,
+  speechFromBlocks,
+  waitsOnSecret,
+} from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { dictation } from "../../lib/dictation";
-import type { LiveVoiceEnd } from "../../lib/live-voice";
 import { openLiveVoice } from "../../lib/live-voice";
-import { QUIET_TURN } from "../../lib/live-voice-turn";
 import { rpc } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
-import { activeThreadRuns } from "../../lib/thread-events";
 import type { MessageItem } from "../../lib/thread-items";
 import { botIdOf } from "../../lib/thread-items";
 import { speaker } from "../../lib/tts";
@@ -37,8 +42,6 @@ type VoiceLine = {
   /** The service the voice opened with: its id in the voice catalog. */
   provider?: string;
 };
-
-type VoiceFailure = Exclude<LiveVoiceEnd, "lost" | "idle" | "limit">;
 
 const AWAY_READ_MS = 3_000;
 
@@ -70,7 +73,7 @@ export function useVoice({
   const liveBot = mode.kind === "live" ? mode.bot : null;
   const voiceBot = botOf(spaces, liveBot?.id) ?? bots.find((bot) => bot.id === liveBot?.id);
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
-  const failure = line ? failureOf(line.end) : undefined;
+  const failure = line ? liveVoiceFailureOf(line.end) : undefined;
   const conversationShown = useRef(false);
   const focusOwed = useRef(false);
   // While rendering, so that the pill never travels to a header it would leave at once.
@@ -335,55 +338,3 @@ export function useVoice({
 export type Voice = ReturnType<typeof useVoice>;
 
 export type LiveVoice = NonNullable<Voice["live"]>;
-
-/** Once one of these is loaded for a run, its cards say what it waits on: its status may be stale. */
-const CARD_OR_END: ReadonlySet<string> = new Set([
-  "assistant.ask",
-  "assistant.choice",
-  "effect.requested",
-  "run.finished",
-  "routine.finished",
-]);
-
-function failureOf(end: LiveVoiceEnd): VoiceFailure | undefined {
-  return end === "lost" || end === "idle" || end === "limit" ? undefined : end;
-}
-
-function botOf(spaces: Space[], botId: string | undefined): SpaceBot | undefined {
-  return spaces.flatMap((space) => space.bots).find((bot) => bot.id === botId);
-}
-
-function ownThreadCards(spaces: Space[], botId: string) {
-  return spaces
-    .flatMap((space) => space.pending)
-    .filter((item) => item.botId === botId && !item.groupId);
-}
-
-function rosterWaitsOnSecret(spaces: Space[], botId: string) {
-  const cards = ownThreadCards(spaces, botId);
-  const status = botOf(spaces, botId)?.status;
-  return (
-    cards.some((item) => isSecretAskBlock(item.card)) ||
-    (status === "waiting_input" && cards.length === 0)
-  );
-}
-
-/** A secret is asked, or a card that cannot be read here waits: what is said must not be heard. */
-function waitsOnSecret(snapshot: ThreadState | null, view: ThreadView) {
-  const asksSecret = view.open.some(({ itemId }) => {
-    const item = view.rows.find((row) => row.item.id === itemId)?.item;
-    if (item?.kind === "effect" && item.card) return isSecretAskBlock(item.card);
-    if (item?.kind !== "message") return true;
-    return item.blocks.some(
-      (block) => block.kind === "ask" && block.status !== "answered" && isSecretAskBlock(block),
-    );
-  });
-  return (
-    asksSecret ||
-    activeThreadRuns(snapshot).some(
-      (run) =>
-        run.status === "waiting_input" &&
-        !snapshot?.entries.some((entry) => entry.runId === run.id && CARD_OR_END.has(entry.type)),
-    )
-  );
-}

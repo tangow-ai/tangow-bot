@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
 import { characterById } from "@tangow/contracts";
+import { SOUND_FLOOR } from "@tangow/core";
 import type { voiceClay } from "@tangow/ui-tokens";
 import { voiceArch, voiceWave } from "@tangow/ui-tokens";
 import type { OpenDialog } from "@tangow/ui-web";
@@ -8,7 +9,6 @@ import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLayoutEffect, useRef } from "react";
-import { SOUND_FLOOR } from "../../lib/live-voice-turn";
 import { ignoreHeldKey } from "./ignore-held-key";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";

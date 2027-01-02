@@ -16,6 +16,7 @@ liveVoiceConformance("ScriptedVoiceProvider", async (signal) => {
       credential: { kind: "subscription", token: "fixture" },
       sdpOffer: "offer",
       instructions: "Answer briefly",
+      voiceId: "fixture-voice",
     },
     {
       operationId: "voice",

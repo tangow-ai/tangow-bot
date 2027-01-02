@@ -23,6 +23,7 @@ const request = {
   credential: { kind: "subscription" as const, token },
   sdpOffer: "fixture-offer",
   instructions: "Answer briefly",
+  voiceId: "fixture-voice",
 };
 const secrets = [token, "fixture-account", "fixture-session", "fixture-offer", "fixture-answer"];
 
@@ -149,7 +150,10 @@ describe("opening", () => {
     expect((await open()).sdpAnswer).toBe("fixture-answer");
     expect(calls[0]!.body).toMatchObject({
       sdp: "fixture-offer",
-      session: { instructions: "Answer briefly" },
+      session: {
+        instructions: "Answer briefly",
+        audio: { output: { voice: "fixture-voice" } },
+      },
     });
     expect(upgrades[0]!.path).toBe("/live/fixture-session");
     const identity = { authorization: `Bearer ${token}`, "chatgpt-account-id": "fixture-account" };

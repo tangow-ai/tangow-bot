@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
 import type { ComputerStatus, ProductEvent, ThreadEntry, ThreadSnapshot } from "@tangow/contracts";
 import { ThreadEntrySchema } from "@tangow/contracts";
-import { answersPendingQuestion, projectThreadView, threadEntriesOf } from "@tangow/core";
+import {
+  activeThreadRuns,
+  answersPendingQuestion,
+  projectThreadView,
+  threadEntriesOf,
+} from "@tangow/core";
 import { describe, expect, it } from "vitest";
 import type { ThreadState } from "./thread-events.js";
 import {
-  activeThreadRuns,
   applyThreadSendReceipt,
   canTakeComputerControl,
   clearActiveThreadRuns,
