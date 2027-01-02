@@ -99,6 +99,36 @@ it.each([
   expect(await prisma.steeringMessage.count()).toBe(0);
 });
 
+it("refuses the person's card on a no while an external agent's card waits too", async () => {
+  const { prisma, owner, bot, send } = await setup();
+  const run = await owner.seedRun(bot, { status: "waiting_input" });
+  const asked = await putCard(prisma, bot, run, "approval");
+  const { id } = await owner.seedRun(bot, { status: "waiting_input" });
+  await prisma.run.update({ where: { id }, data: { externalAgentRunId: "external" } });
+  expect(await send(asked.id, "No")).toEqual({ refused: true, runId: run.id });
+  expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "denied" }]);
+});
+
+it("refuses the card of a webhook routine on a no", async () => {
+  const { prisma, owner, bot, send } = await setup();
+  const run = await owner.seedRun(bot, { status: "waiting_input" });
+  const routine = await prisma.routine.create({
+    data: {
+      spaceId: bot.spaceId,
+      botId: bot.id,
+      userId: owner.userId,
+      name: "Mail",
+      prompt: "",
+      crons: [],
+    },
+  });
+  const data = { trigger: "webhook", routineId: routine.id };
+  await prisma.run.update({ where: { id: run.id }, data });
+  const asked = await putCard(prisma, bot, run, "approval");
+  expect(await send(asked.id, "No")).toEqual({ refused: true, runId: run.id });
+  expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "denied" }]);
+});
+
 async function putCard(
   prisma: RouterDeps["prisma"],
   bot: { id: string; spaceId: string },
