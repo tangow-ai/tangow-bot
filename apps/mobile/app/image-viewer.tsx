@@ -30,6 +30,7 @@ import { ViewerHeader, ViewerHeaderIcon } from "../components/viewer-header";
 import { ZoomablePicture } from "../components/zoomable-picture";
 import { openMobileArtifact } from "../lib/artifact-open";
 import { useChatReducedMotion } from "../lib/chat-motion";
+import { failureText } from "../lib/failure-text";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
 import { stackFrame } from "../lib/image-stack";
 import type { ImageViewerPayload, Size } from "../lib/image-viewer";
@@ -134,12 +135,7 @@ function Viewer({
     if (sharing) return;
     setSharing(true);
     openMobileArtifact(target, current.artifactId, current.name, current.mimeType)
-      .catch((err) =>
-        Alert.alert(
-          t("Could not open image"),
-          err instanceof Error ? err.message : t("Try again."),
-        ),
-      )
+      .catch((err) => Alert.alert(t("Could not open image"), failureText(err, t("Try again."))))
       .finally(() => setSharing(false));
   };
 

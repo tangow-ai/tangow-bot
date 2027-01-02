@@ -11,9 +11,9 @@ import { useCallback, useState } from "react";
 import type { CardEdits } from "../../components/AskCard";
 import { requestBrowserNotificationPermission } from "../../lib/browser-notifications";
 import { draftEdits } from "../../lib/draft-edits";
+import { failureText } from "../../lib/failure-text";
 import { revokePendingAttachmentPreviews } from "../../lib/pending-attachments";
 import { rpc } from "../../lib/rpc";
-import { sendFailureText } from "../../lib/send-failure";
 import { applyThreadSendReceipt, clearActiveThreadRuns } from "../../lib/thread-events";
 import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
 import {
@@ -111,7 +111,7 @@ export function useThreadSend({
           ? activeGroupId.current === groupId
           : activeBotId.current === botId;
         if (!stillHere) return;
-        setSendError(error instanceof Error ? error.message : t`Could not update reaction`);
+        setSendError(failureText(error, t`Could not update reaction`));
       }
     },
     [t],
@@ -291,7 +291,7 @@ export function useThreadSend({
         const stillHere = groupTarget
           ? activeGroupId.current === groupTarget
           : activeBotId.current === botTarget;
-        if (stillHere) setSendError(sendFailureText(error, t`Argh, your message didn't send`));
+        if (stillHere) setSendError(failureText(error, t`Argh, your message didn't send`));
         return false;
       } finally {
         setSending(false);
@@ -329,7 +329,7 @@ export function useThreadSend({
           await rpc.threads.stop({ groupId: groupTarget });
         } catch (error) {
           if (activeGroupId.current === groupTarget) {
-            setSendError(error instanceof Error ? error.message : t`Failed to stop`);
+            setSendError(failureText(error, t`Failed to stop`));
           }
           return;
         }
@@ -348,7 +348,7 @@ export function useThreadSend({
         await rpc.threads.stop({ botId: botTarget });
       } catch (error) {
         if (activeBotId.current === botTarget) {
-          setSendError(error instanceof Error ? error.message : t`Failed to stop`);
+          setSendError(failureText(error, t`Failed to stop`));
         }
         return;
       }

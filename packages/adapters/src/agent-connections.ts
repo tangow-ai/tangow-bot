@@ -9,7 +9,7 @@ import {
   sanitizeMessagingLabel,
 } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
-import { isPrimaryBot, markThreadsUnread, threadEntryByNonce, threadEventSeq } from "@tangow/db";
+import { isPrimaryBot, threadEntryByNonce, threadEventSeq } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import {
   appendBotMessageInTransaction,
@@ -302,7 +302,6 @@ export async function messageConnectedAgent(
       return { ok: false as const, error: "connection is no longer approved" };
     }
 
-    await markThreadsUnread(tx, [run.threadId, targetThreadId]);
     const receivedId = randomUUID();
     await appendBotMessageInTransaction(tx, {
       sender: {

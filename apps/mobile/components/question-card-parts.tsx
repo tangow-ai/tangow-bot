@@ -2,7 +2,7 @@ import { ASK_ANSWER_MAX_LENGTH } from "@tangow/contracts";
 import { radii, sizes } from "@tangow/ui-tokens";
 import type { Ref } from "react";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
@@ -88,22 +88,28 @@ export function AnswerField({
   ref,
   text,
   canSend,
-  filled,
+  filled = false,
   disabled,
-  stacked,
-  choices,
+  stacked = false,
+  choices = false,
+  label,
+  sending = false,
   onChange,
   onSend,
 }: {
   ref?: Ref<View>;
   text: string;
   canSend: boolean;
-  filled: boolean;
+  filled?: boolean;
   disabled: boolean;
   /** A step of a stack: the button confirms this answer, it sends nothing yet. */
-  stacked: boolean;
+  stacked?: boolean;
   /** Opened from "Other…" among options, rather than a question with no options. */
-  choices: boolean;
+  choices?: boolean;
+  /** Names the field and fills it while empty, instead of a question card's own words. */
+  label?: string;
+  /** The answer is on its way: the arrow gives way to an indicator. */
+  sending?: boolean;
   onChange: (text: string) => void;
   onSend: () => void;
 }) {
@@ -124,7 +130,7 @@ export function AnswerField({
       ]}
     >
       <TextInput
-        accessibilityLabel={choices ? t("Other answer") : t("Answer")}
+        accessibilityLabel={label ?? (choices ? t("Other answer") : t("Answer"))}
         value={text}
         onChangeText={onChange}
         onFocus={() => setFocused(true)}
@@ -132,7 +138,7 @@ export function AnswerField({
         autoFocus={choices}
         editable={!disabled}
         maxLength={ASK_ANSWER_MAX_LENGTH}
-        placeholder={choices ? t("Other…") : t("Type your answer")}
+        placeholder={label ?? (choices ? t("Other…") : t("Type your answer"))}
         placeholderTextColor={tokens.mutedForeground}
         returnKeyType={stacked ? "next" : "send"}
         submitBehavior="submit"
@@ -151,13 +157,17 @@ export function AnswerField({
         hitSlop={6}
         style={[styles.send, { opacity: canSend ? 1 : 0.3 }]}
       >
-        <NativeSymbol
-          ios={stacked ? "checkmark" : "arrow.up"}
-          android={stacked ? "checkmark" : "arrow-up"}
-          size={14}
-          weight="semibold"
-          color={tokens.primaryForeground}
-        />
+        {sending ? (
+          <ActivityIndicator size="small" color={tokens.primaryForeground} />
+        ) : (
+          <NativeSymbol
+            ios={stacked ? "checkmark" : "arrow.up"}
+            android={stacked ? "checkmark" : "arrow-up"}
+            size={14}
+            weight="semibold"
+            color={tokens.primaryForeground}
+          />
+        )}
       </Pressable>
     </View>
   );

@@ -208,6 +208,13 @@ const target = { target: EntryId };
 /** The approval card as the person sees it, absent on entries written before it was kept. */
 const card = AskBlock.optional();
 
+export const ReplyQuestionSchema = z.object({
+  question: z.string().trim().min(1).max(500),
+  context: z.string().trim().min(1).max(240).optional(),
+  options: z.array(z.string().trim().min(1).max(80)).min(2).max(3).optional(),
+});
+export type ReplyQuestion = z.infer<typeof ReplyQuestionSchema>;
+
 const EntryShapes = z.discriminatedUnion("type", [
   entry(
     "user.message",
@@ -225,6 +232,7 @@ const EntryShapes = z.discriminatedUnion("type", [
        * on: kept even in a hidden peer run.
        */
       toPerson: z.boolean().optional(),
+      yourTurn: ReplyQuestionSchema.optional(),
       /** Sent before the run's final reply: narration or `message_user` words. */
       midTurn: z.literal(true).optional(),
     }),
@@ -418,6 +426,14 @@ const EntryShapes = z.discriminatedUnion("type", [
       artifactId: Id.optional(),
     }),
   ),
+  entry(
+    "question.resolved",
+    z.object({
+      ...target,
+      reason: z.enum(["answered", "dismissed", "resolved"]),
+      dismissedBy: Id.optional(),
+    }),
+  ),
   entry("link.preview.removed", z.object(target)),
   /** One revision of a taught skill's draft card; the newest revision of a card wins. */
   entry("skill.draft", SkillDraftBlock.omit({ kind: true }).extend(target)),
@@ -576,6 +592,7 @@ export const ENTRY_AUDIENCE = {
   "effect.edited": { inference: "no", ui: true },
   "effect.resolved": { inference: "no", ui: true },
   "effect.applied": { inference: "no", ui: true },
+  "question.resolved": { inference: "no", ui: false },
   "card.answered": { inference: "no", ui: true },
   "link.preview": { inference: "no", ui: true },
   "link.preview.removed": { inference: "no", ui: true },

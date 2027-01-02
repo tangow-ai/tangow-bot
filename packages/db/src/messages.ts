@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SessionEntryDraft } from "@tangow/adapter-kit";
-import type { MessageBlock, SessionEntry, SessionEntryOf } from "@tangow/contracts";
+import type { MessageBlock, ReplyQuestion, SessionEntry, SessionEntryOf } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
 import type { Prisma, PrismaClient, Run, Thread } from "./client.js";
 import { markThreadUnread } from "./groups.js";
@@ -127,6 +127,7 @@ export interface CreateBotMessageInput {
   runId?: string;
   toPerson?: true;
   midTurn?: true;
+  yourTurn?: ReplyQuestion;
   markUnread?: boolean;
 }
 
@@ -151,6 +152,7 @@ export async function createBotMessageInTransaction(
         botId: input.botId,
         toPerson: input.toPerson,
         midTurn: input.midTurn,
+        yourTurn: input.yourTurn,
       },
       input.blocks,
       append,

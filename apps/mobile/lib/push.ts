@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { rpc } from "./api";
 import { t } from "./i18n";
+import { explainedError } from "./server-error";
 
 /**
  * Registers this device for push with the server. Returns silently when the user
@@ -21,6 +22,6 @@ export async function registerPushToken() {
     if (token) await rpc("notifications/registerPush", { token });
   } catch {
     // Registration errors can include the device address.
-    throw new Error(t("Could not update notifications"));
+    throw explainedError(t("Could not update notifications"));
   }
 }

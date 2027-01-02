@@ -13,6 +13,7 @@ import {
 } from "@tangow/ui-web";
 import { Check, Ellipsis } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { connectMcpOauth, MCP_OAUTH_CHANNEL } from "../../lib/mcp-connect";
 import { rpc } from "../../lib/rpc";
 import { AppEditor } from "./AppEditor";
@@ -51,7 +52,7 @@ export function CustomApps({ declared }: { declared?: DeclaredAppContext }) {
     setReady(true);
   }
   function report(err: unknown) {
-    setError(err instanceof Error ? err.message : t`Could not connect`);
+    setError(failureText(err, t`Could not connect`));
   }
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -107,7 +108,7 @@ export function CustomApps({ declared }: { declared?: DeclaredAppContext }) {
         setSecret("");
       }
     } catch (err) {
-      ask(err instanceof Error ? err.message : t`Could not connect`);
+      ask(failureText(err, t`Could not connect`));
     }
     await refresh();
   }

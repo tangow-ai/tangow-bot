@@ -15,6 +15,7 @@ import { Button, FloatingField, FloatingSelect, Shimmer } from "@tangow/ui-web";
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { failureText } from "../lib/failure-text";
 import type { ModelCatalogEntry } from "../lib/model-auth";
 import { harnessAuth, rpc, selectSpace } from "../lib/rpc";
 import { useModelOAuthSignIn } from "../lib/use-model-oauth-signin";
@@ -220,7 +221,7 @@ export function OnboardingPage() {
       },
       onError: (err) =>
         setError({
-          text: err instanceof Error ? err.message : t`Could not reach this model server`,
+          text: failureText(err, t`Could not reach this model server`),
           field: "url",
         }),
     });
@@ -252,7 +253,7 @@ export function OnboardingPage() {
     } catch (err) {
       setPhase("idle");
       setError({
-        text: err instanceof Error ? err.message : t`Could not save model`,
+        text: failureText(err, t`Could not save model`),
         field: isOpenAiCompatible && !(keyChosen && apiKey.trim()) ? "url" : "key",
       });
     }
@@ -302,7 +303,7 @@ export function OnboardingPage() {
     setError(null);
     try {
       const botId = primaryBotId.current ?? (await enterPersonalSpace());
-      if (!botId) throw new Error(t`Could not open your bot`);
+      if (!botId) throw new Error("No primary bot");
       primaryBotId.current = botId;
       const [bot, thread] = await Promise.all([
         rpc.bots.get({ botId }),
@@ -315,7 +316,7 @@ export function OnboardingPage() {
     } catch (err) {
       leavingRef.current = false;
       setStep("loading");
-      setError({ text: err instanceof Error ? err.message : t`Could not open your bot` });
+      setError({ text: failureText(err, t`Could not open your bot`) });
     }
   }
 
