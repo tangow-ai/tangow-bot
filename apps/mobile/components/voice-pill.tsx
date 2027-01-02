@@ -2,7 +2,7 @@ import MaskedView from "@react-native-masked-view/masked-view";
 import { characterById } from "@tangow/contracts";
 import { materials, motion, radii, sizes, voiceLight } from "@tangow/ui-tokens";
 import type { ComponentProps, ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import Animated, {
@@ -97,28 +97,37 @@ export function VoicePill({
   const shown = useSharedValue(opens ? 1 : 0);
   const open = useSharedValue(opens ? 1 : 0);
   const rest = useSharedValue(paused ? 1 : 0);
-  const [name, setName] = useState(0);
-  const [resume, setResume] = useState(0);
+  const [nameWidth, setName] = useState<number>();
+  const [resumeWidth, setResume] = useState<number>();
+  const name = nameWidth ?? 0;
+  const resume = (resumeWidth ?? 0) + 2 * GAP;
   const stops = useMemo(
-    () => pillStops(name, resume + 2 * GAP, widest, Math.min(fontScale, MAX_FONT_SCALE)),
+    () => pillStops(name, resume, widest, Math.min(fontScale, MAX_FONT_SCALE)),
     [name, resume, widest, fontScale],
   );
 
   const present = voice !== null;
+  const closed = useRef(onClosed);
+  closed.current = onClosed;
   useEffect(() => {
+    if (!view) return;
+    const close = () => {
+      setKept(null);
+      closed.current?.();
+    };
     const go = (to: number, done?: () => void) =>
       withTiming(to, reducedMotion ? { duration: 0 } : SPRING_TIMING, (finished) => {
         "worklet";
         if (finished && done) scheduleOnRN(done);
       });
-    shown.set(go(present ? 1 : 0, present ? undefined : onClosed));
+    shown.set(go(present ? 1 : 0, present ? undefined : close));
     open.set(go(present && opens ? 1 : 0));
-  }, [present, opens, reducedMotion]);
+  }, [present, opens, reducedMotion, !view]);
   useEffect(() => {
     rest.set(withTiming(paused ? 1 : 0, { duration: motion.arrive }));
   }, [paused, rest]);
 
-  // Nothing is laid out again as it moves: both ends slide, and the controls grow with their room.
+  // Both ends slide and the controls grow with their room. Only the skin is laid out as it moves.
   const shape = useDerivedValue(() => pillAt(stops, shown.get(), open.get(), rest.get()));
   const inset = useDerivedValue(() => (widest - shape.get().width) / 2);
   const drop = useAnimatedStyle(() => {
@@ -176,7 +185,10 @@ export function VoicePill({
         role="group"
         aria-label={t("Voice")}
         pointerEvents={present ? "box-none" : "none"}
-        style={[styles.pill, { width: widest, opacity: name && resume ? 1 : 0 }]}
+        style={[
+          styles.pill,
+          { width: widest, opacity: nameWidth === undefined || resumeWidth === undefined ? 0 : 1 },
+        ]}
       >
         <Animated.View
           pointerEvents="none"
@@ -231,12 +243,12 @@ export function VoicePill({
         </Animated.View>
         <Animated.View
           pointerEvents={opens ? "box-none" : "none"}
-          accessibilityElementsHidden={!opens}
+          {...hiddenFromReaders(!opens || !present)}
           style={[styles.room, held]}
         >
           <Animated.View
             pointerEvents={paused ? "auto" : "none"}
-            accessibilityElementsHidden={!paused}
+            {...hiddenFromReaders(!paused)}
             style={resting}
           >
             <PressScale
@@ -247,7 +259,6 @@ export function VoicePill({
               <Text
                 numberOfLines={1}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
-                onLayout={(event) => setResume(event.nativeEvent.layout.width)}
                 style={[nativeTextStyle("capsule"), { color: tokens.primaryForeground }]}
               >
                 {t("Resume")}
@@ -256,7 +267,7 @@ export function VoicePill({
           </Animated.View>
           <Animated.View
             pointerEvents={paused ? "none" : "box-none"}
-            accessibilityElementsHidden={paused}
+            {...hiddenFromReaders(paused)}
             style={[styles.talking, talking]}
           >
             <VoiceBars
@@ -280,7 +291,17 @@ export function VoicePill({
             />
           </Animated.View>
         </Animated.View>
-        <Animated.View style={[styles.cross, cross]}>
+        {/* Measured apart: the button takes its width from this one. */}
+        <View {...hiddenFromReaders(true)} pointerEvents="none" style={styles.measure}>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            onLayout={(event) => setResume(event.nativeEvent.layout.width)}
+            style={nativeTextStyle("capsule")}
+          >
+            {t("Resume")}
+          </Text>
+        </View>
+        <Animated.View {...hiddenFromReaders(!present)} style={[styles.cross, cross]}>
           <RoundButton
             label={t("End voice")}
             icon={{ ios: "xmark", android: "close" }}
@@ -293,6 +314,13 @@ export function VoicePill({
       </View>
     </Animated.View>
   );
+}
+
+function hiddenFromReaders(hidden: boolean) {
+  return {
+    accessibilityElementsHidden: hidden,
+    importantForAccessibility: hidden ? ("no-hide-descendants" as const) : ("auto" as const),
+  };
 }
 
 type Icon = Pick<ComponentProps<typeof NativeSymbol>, "ios" | "android">;
@@ -383,6 +411,7 @@ const styles = StyleSheet.create({
   lead: { position: "absolute", start: 0 },
   bot: { flexDirection: "row", alignItems: "center", gap: NAME_GAP },
   name: { width: MASK, flexDirection: "row" },
+  measure: { position: "absolute", width: MASK, flexDirection: "row", opacity: 0 },
   mask: {
     width: MASK,
     height: "100%",

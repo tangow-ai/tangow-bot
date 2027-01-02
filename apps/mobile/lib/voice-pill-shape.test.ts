@@ -30,6 +30,11 @@ describe("pillStops", () => {
     expect(START + AVATAR + GAP + resume + GAP + sizes.quickReply + END).toBe(WIDEST);
     expect(stopsOf(shapes.Dan)).toMatchObject({ paused: { name: shapes.Dan }, resume: RESUME });
   });
+
+  it("leaves no name rather than less than none on the narrowest phone", () => {
+    const { talk, paused } = pillStops(shapes.long, RESUME, 166, 1);
+    expect([talk.name, paused.name]).toEqual([0, 0]);
+  });
 });
 
 describe("pillAt", () => {
@@ -38,11 +43,15 @@ describe("pillAt", () => {
     const steps = Array.from({ length: 21 }, (_, i) => i / 20);
     for (const shown of steps) {
       for (const open of steps) {
-        const at = pillAt(stops, shown, open, 0);
-        const ends = (START + GAP + sizes.quickReply + END) * at.ends;
-        const controls = at.width - AVATAR - NAME_GAP - at.name - ends;
-        // The controls shrink with the room they have, and the gap before them with it.
-        expect(controls).toBeGreaterThanOrEqual((GAP + 71) * open - 0.001);
+        for (const rest of steps) {
+          const at = pillAt(stops, shown, open, rest);
+          const ends = (START + GAP + sizes.quickReply + END) * at.ends;
+          const controls = at.width - AVATAR - NAME_GAP - at.name - ends;
+          const resume = stops.resume + GAP - (stops.paused.name ? 0 : NAME_GAP);
+          // The controls shrink with the room they have, and the gap before them with it.
+          const needed = rest > 0.5 ? resume : GAP + 71;
+          expect(controls).toBeGreaterThanOrEqual(needed * open - 0.001);
+        }
       }
     }
   });

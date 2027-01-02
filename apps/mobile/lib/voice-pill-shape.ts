@@ -25,7 +25,7 @@ const mix = (from: number, to: number, share: number) => {
 /** The pill's states, from what it holds: the name takes all the room that each of them leaves. */
 export function pillStops(name: number, resume: number, widest: number, fontScale: number) {
   const stopWith = (most: number, rest: number): Stop => {
-    const shown = Math.min(name, most - HEAD - rest);
+    const shown = Math.max(0, Math.min(name, most - HEAD - rest));
     return { name: shown, width: HEAD + shown + rest };
   };
   const title = stopWith(TITLE, 0);
