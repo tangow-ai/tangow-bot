@@ -19,9 +19,6 @@ export function createProvidersStyles() {
       gap: 12,
       paddingBottom: 40,
     },
-    modelForm: {
-      gap: 12,
-    },
     secondary: {
       color: native.secondaryLabel,
       fontSize: 14,

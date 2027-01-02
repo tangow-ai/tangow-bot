@@ -1,7 +1,7 @@
 import type { ThinkingLevel } from "@tangow/contracts";
 import { CLAUDE_CODE_PROVIDER, OPENAI_COMPATIBLE_BASE_URL_HINT } from "@tangow/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -104,17 +104,6 @@ export default function Providers() {
     visibleGroups,
   } = useModelProviders(claudeFirst ? undefined : needed);
 
-  // Opened for one provider, its form sits under the list: follow it until the person scrolls.
-  const scroller = useRef<ScrollView>(null);
-  const followNeeded = useRef(Boolean(needed) && !claudeFirst);
-  const formTop = useRef<number | null>(null);
-  // Again on each growth: the scroll stops short while the page is still filling.
-  function showNeededForm() {
-    if (followNeeded.current && formTop.current !== null) {
-      scroller.current?.scrollTo({ y: formTop.current, animated: false });
-    }
-  }
-
   const voiceProviders = (
     <VoiceProviders
       active={kind === "voice"}
@@ -123,6 +112,28 @@ export default function Providers() {
       onActivate={() => {
         cancelOAuth();
         setKind("voice");
+      }}
+    />
+  );
+
+  // Opened for one provider, its form leads: under the list and the voice keys it was out of sight.
+  const formFirst = Boolean(needed) && provider === needed;
+  const modelList = (
+    <ModelProviderList
+      groups={visibleGroups}
+      userId={me?.userId}
+      claudeSelected={kind === "claude"}
+      onSelectClaude={() => {
+        cancelOAuth();
+        setKind(kind === "claude" ? "model" : "claude");
+      }}
+      selected={kind === "model" ? provider : null}
+      expandable={groups.length > featuredProviders.length}
+      expanded={showAllProviders}
+      onToggleExpanded={() => setShowAllProviders((value) => !value)}
+      onSelect={(next) => {
+        setKind("model");
+        chooseProvider(next);
       }}
     />
   );
@@ -137,49 +148,18 @@ export default function Providers() {
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
-      <ScrollView
-        ref={scroller}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={showNeededForm}
-        onScrollBeginDrag={() => {
-          followNeeded.current = false;
-        }}
-      >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
         {voice ? voiceProviders : null}
 
-        <ModelProviderList
-          groups={visibleGroups}
-          userId={me?.userId}
-          claudeSelected={kind === "claude"}
-          onSelectClaude={() => {
-            cancelOAuth();
-            setKind(kind === "claude" ? "model" : "claude");
-          }}
-          selected={kind === "model" ? provider : null}
-          expandable={groups.length > featuredProviders.length}
-          expanded={showAllProviders}
-          onToggleExpanded={() => setShowAllProviders((value) => !value)}
-          onSelect={(next) => {
-            setKind("model");
-            chooseProvider(next);
-          }}
-        />
+        {formFirst ? null : modelList}
 
-        {voice ? null : voiceProviders}
+        {voice || formFirst ? null : voiceProviders}
 
         {kind === "model" && selected ? (
-          <View
-            style={styles.modelForm}
-            onLayout={({ nativeEvent }) => {
-              if (provider !== needed) return;
-              formTop.current = nativeEvent.layout.y;
-              showNeededForm();
-            }}
-          >
+          <>
             {!isOpenAiCompatible ? (
               <Text style={styles.sectionTitle}>{selected.providerName ?? selected.provider}</Text>
             ) : null}
@@ -507,8 +487,11 @@ export default function Providers() {
                 </Text>
               </Pressable>
             ) : null}
-          </View>
+          </>
         ) : null}
+
+        {formFirst ? modelList : null}
+        {formFirst && !voice ? voiceProviders : null}
       </ScrollView>
     </SafeAreaView>
   );
