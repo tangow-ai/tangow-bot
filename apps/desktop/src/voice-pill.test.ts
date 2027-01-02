@@ -168,6 +168,14 @@ describe("closePillWithPage", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("closes it when an error page replaces the page, not when a frame in it fails", () => {
+    const { webContents, close } = pageOpened();
+    webContents.emit("did-fail-load", {}, -102, "", "", false);
+    expect(close).not.toHaveBeenCalled();
+    webContents.emit("did-fail-load", {}, -102, "", "", true);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("closes it when Tangow is hidden, as it is to change server, not when it is only covered", () => {
     const hidden = pageOpened();
     hidden.owner.emit("hide");

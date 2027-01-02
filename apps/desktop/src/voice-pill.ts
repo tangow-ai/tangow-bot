@@ -159,6 +159,16 @@ export interface VoicePillOwner {
   isVisible(): boolean;
   webContents: {
     on(event: "did-navigate" | "render-process-gone" | "destroyed", listener: () => void): unknown;
+    on(
+      event: "did-fail-load",
+      listener: (
+        event: unknown,
+        code: number,
+        description: string,
+        url: string,
+        isMainFrame: boolean,
+      ) => void,
+    ): unknown;
   };
 }
 
@@ -171,6 +181,10 @@ export function closePillWithPage(owner: VoicePillOwner, close: () => void) {
   owner.on("minimize", close);
   // Another document has replaced the page. A refused navigation or a download never gets there.
   owner.webContents.on("did-navigate", close);
+  // So has an error page, as on a reload without a network: it emits no `did-navigate`.
+  owner.webContents.on("did-fail-load", (_event, _code, _description, _url, isMainFrame) => {
+    if (isMainFrame) close();
+  });
   owner.webContents.on("render-process-gone", close);
   owner.webContents.on("destroyed", close);
 }
