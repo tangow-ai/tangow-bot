@@ -8123,6 +8123,7 @@ export async function runNotificationsEnabled(
         select: {
           groupId: true,
           liveVoiceUntil: true,
+          liveVoiceSince: true,
           group: {
             select: { people: { where: { userId: run.userId }, select: { muted: true } } },
           },
@@ -8130,16 +8131,18 @@ export async function runNotificationsEnabled(
       },
     },
   });
-  // A live voice says what comes of what the person asked aloud, so those runs stay silent while
-  // it is on. What they typed, and a run that started by itself, notify as usual.
-  const liveUntil = source?.thread.liveVoiceUntil;
-  if (liveUntil && liveUntil > new Date() && run.sourceMessageId) {
+  // A live voice says what comes of what the person asked it aloud, so those runs stay silent while
+  // it is on. What they typed or asked an earlier voice, and a run that started by itself, notify.
+  const { liveVoiceUntil: until, liveVoiceSince: since } = source?.thread ?? {};
+  if (until && since && until > new Date() && run.sourceMessageId) {
     const asked = await prisma.sessionEntry.findUnique({
       where: { id: run.sourceMessageId },
-      select: { type: true, payload: true, seq: true },
+      select: { type: true, payload: true, seq: true, createdAt: true },
     });
     if (
-      (asked?.payload as { voice?: true } | undefined)?.voice &&
+      asked &&
+      asked.createdAt >= since &&
+      (asked.payload as { voice?: true }).voice &&
       (run.trigger === "user" || (await followUpSourceRole(prisma, run, asked)) === "user")
     )
       return false;

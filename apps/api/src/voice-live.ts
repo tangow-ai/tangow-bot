@@ -74,9 +74,10 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     if (shuttingDown) throw new ORPCError("SERVICE_UNAVAILABLE");
 
     const threadId = bot.thread.id;
+    const liveVoiceSince = new Date();
     const markLive = tracked((liveVoiceUntil: Date | null) =>
       prisma.thread
-        .updateMany({ where: { id: threadId }, data: { liveVoiceUntil } })
+        .updateMany({ where: { id: threadId }, data: { liveVoiceUntil, liveVoiceSince } })
         .catch((error) => getLogger().warn("live voice state could not be saved", { error })),
     );
     const renewLive = () => markLive(new Date(Date.now() + LIVE_VOICE_SIGNAL_TIMEOUT_MS));
