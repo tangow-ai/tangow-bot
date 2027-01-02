@@ -18,6 +18,7 @@ import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
+import { FloatingVoicePill } from "./shell/floating-voice-pill";
 import { useHomeWidgets } from "./shell/home-widgets";
 import { conversationAway, PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
@@ -223,9 +224,10 @@ export function ShellPage() {
     sidebar.openSpaceChat(spaceId, `/app/${id}`);
   }
   function reconnectVoice() {
-    const connection = voiceLine?.fix?.connection;
+    const opens = voiceLine?.fix?.opens;
     // First: uncovering the bot's conversation ends a voice that still has a failure to show.
     voice.dismissLine();
+    const connection = typeof opens === "object" ? opens : undefined;
     if (dialogs.closeAll()) overlays.openSettings("providers", { connection });
   }
   // The transcript is memoized, so its Needs you card calls the latest openComputer through a ref.
@@ -537,6 +539,7 @@ export function ShellPage() {
             beside={besidePill}
           />
         ) : null}
+        <FloatingVoicePill voice={voice.live} onReturn={returnToVoice} />
         <VoicePillTravel
           place={
             !voice.live

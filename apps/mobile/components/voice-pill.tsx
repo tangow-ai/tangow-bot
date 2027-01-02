@@ -27,6 +27,7 @@ import {
   END,
   GAP,
   HEADER_NAME,
+  HEADER_SIDE,
   mix,
   NAME_FADE,
   NAME_FONT_SCALE,
@@ -52,8 +53,6 @@ export type VoiceView = {
   level: SharedValue<number>;
 };
 
-/** A header button, its margin and the air beside it, on each side of the pill. */
-const HEADER_SIDE = 77;
 /** From the pill's end to the controls that the cross comes after. */
 const CROSS_ROOM = GAP + sizes.quickReply + END;
 /** Longer than any name gets. */
@@ -165,11 +164,12 @@ export function VoicePill({
     transform: [{ translateX: inset.get() + START * shape.get().ends }],
   }));
   const cut = useAnimatedStyle(() => {
-    const seen = shape.get().name;
+    const seen = shape.get().name / shape.get().scale;
     // The fade is there as soon as a few points are cut, so that no letter reaches the bars.
     const whole = 1 - Math.min(1, Math.max(0, name - seen) / 4);
     return { transform: [{ translateX: seen + NAME_FADE * whole - MASK }] };
   });
+  const sized = useAnimatedStyle(() => ({ transform: [{ scale: shape.get().scale }] }));
   // As the pill closes, its controls are gone before half of the way.
   const clear = (seen: number) => {
     "worklet";
@@ -249,19 +249,21 @@ export function VoicePill({
               size={AVATAR}
               live={!reducedMotion}
             />
-            <MaskedView
-              style={styles.name}
-              maskElement={<Animated.View style={[styles.mask, cut]} />}
-            >
-              <Text
-                numberOfLines={1}
-                maxFontSizeMultiplier={NAME_FONT_SCALE}
-                onLayout={(event) => setName(event.nativeEvent.layout.width)}
-                style={[HEADER_NAME, { color: ink }]}
+            <Animated.View style={[styles.sized, sized]}>
+              <MaskedView
+                style={styles.name}
+                maskElement={<Animated.View style={[styles.mask, cut]} />}
               >
-                {bot.name}
-              </Text>
-            </MaskedView>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={NAME_FONT_SCALE}
+                  onLayout={(event) => setName(event.nativeEvent.layout.width)}
+                  style={[HEADER_NAME, { color: ink }]}
+                >
+                  {bot.name}
+                </Text>
+              </MaskedView>
+            </Animated.View>
           </PressScale>
         </Animated.View>
         <Animated.View
@@ -294,6 +296,7 @@ export function VoicePill({
             style={[styles.talking, talking]}
           >
             <VoiceBars
+              bar={stops.bar}
               ready={view.phase === "on"}
               open={!muted}
               thinking={view.thinking}
@@ -433,6 +436,7 @@ const styles = StyleSheet.create({
   skin: { position: "absolute", top: 0, bottom: 0, borderRadius: radii.pill },
   lead: { position: "absolute", left: 0 },
   bot: { flexDirection: "row", alignItems: "center", gap: NAME_GAP },
+  sized: { transformOrigin: "left" },
   name: { width: MASK, flexDirection: "row" },
   measure: { position: "absolute", width: MASK, flexDirection: "row", opacity: 0 },
   mask: {

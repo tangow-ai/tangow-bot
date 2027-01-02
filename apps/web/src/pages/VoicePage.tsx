@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { VoiceCatalogEntry, VoiceCredential, VoiceStatus } from "@tangow/contracts";
+import { liveVoiceChoice, liveVoiceServices, liveVoiceSummary } from "@tangow/core";
 import { Badge, SettingRow } from "@tangow/ui-web";
 import { useEffect, useRef, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
@@ -132,10 +133,6 @@ export function VoicePage({
   );
 }
 
-function liveConnection(status: VoiceStatus, provider = "") {
-  return status.liveConnections?.[provider];
-}
-
 function Reconnect() {
   return (
     <span className="text-destructive">
@@ -156,8 +153,7 @@ function VoiceUses({
       <Trans>Choose</Trans>
     </span>
   );
-  const live = catalog.find((entry) => entry.id === status.liveProvider)?.live;
-  const broken = liveConnection(status, status.liveProvider) === "reconnect";
+  const { name, reconnect } = liveVoiceSummary(catalog, status);
   const speech = catalog.find((entry) => entry.id === status.provider);
   return (
     <SettingsGroup phoneRows>
@@ -165,8 +161,8 @@ function VoiceUses({
         data-opens={"voice-live" satisfies VoiceUse}
         phoneRows
         label={<Trans>Voice mode</Trans>}
-        subline={broken ? live?.name : undefined}
-        value={broken ? <Reconnect /> : (live?.name ?? unset)}
+        subline={reconnect ? name : undefined}
+        value={reconnect ? <Reconnect /> : (name ?? unset)}
         chevron
         onClick={() => onOpenUse("voice-live")}
       />
@@ -205,10 +201,8 @@ function LiveServices({
         ) : undefined
       }
     >
-      {catalog.flatMap(({ id, live }) => {
-        if (!live) return [];
-        const { name, subscription } = live;
-        const connection = liveConnection(status, id);
+      {liveVoiceServices(catalog, status).map((service) => {
+        const { id, name, subscription, connection } = service;
         const opensWith = subscription ? <Trans>Subscription</Trans> : <Trans>API key</Trans>;
         return (
           <VoiceServiceRow
@@ -218,16 +212,16 @@ function LiveServices({
             badge={
               connection === "reconnect" ? (
                 <Reconnect />
-              ) : live.recommended && !status.liveProvider ? (
+              ) : service.recommended ? (
                 <Badge variant="secondary">
                   <Trans>Recommended</Trans>
                 </Badge>
               ) : undefined
             }
             connected={connection === "connected"}
-            chosen={id === status.liveProvider}
+            chosen={service.chosen}
             onChoose={() => onChoose(id)}
-            onOpenConnection={() => onOpenConnection(liveVoiceDetailOf(id, live))}
+            onOpenConnection={() => onOpenConnection(liveVoiceDetailOf(id, service))}
           />
         );
       })}
@@ -242,15 +236,14 @@ function LiveVoiceChoice({
   setup: VoiceSetup;
   onChoose: (choice: { provider: string; voiceId: string }) => void;
 }) {
-  const { liveProvider: provider, liveVoiceId } = status;
-  const voices = catalog.find(({ id }) => id === provider)?.live?.voices ?? [];
-  if (!provider || !liveVoiceId || voices.length < 2) return null;
-  if (liveConnection(status, provider) !== "connected") return null;
+  const choice = liveVoiceChoice(catalog, status);
+  if (!choice) return null;
+  const { provider, voices, selected } = choice;
   return (
     <SettingsGroup phoneRows>
       <VoiceSelectRow
         voices={voices}
-        voiceId={liveVoiceId}
+        voiceId={selected.id}
         onChoose={(voiceId) => onChoose({ provider, voiceId })}
       />
     </SettingsGroup>
