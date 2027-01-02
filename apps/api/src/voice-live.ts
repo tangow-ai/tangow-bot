@@ -27,6 +27,7 @@ import type { voiceLoop } from "./voice-loop.js";
 const IDLE_MS = 2 * 60_000;
 const CLOSE_TIMEOUT_MS = 2_000;
 const MAX_UNREAD_MESSAGES = 100;
+const MAX_UNREAD_WORDS = 10;
 type Reason = Extract<LiveVoiceStreamEvent, { type: "ended" }>["reason"];
 type Open = (
   request: { voice: LiveVoice; name: string; sdpOffer: string },
@@ -89,6 +90,11 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       failed,
       (working) => {
         if (!controller.signal.aborted) output.enqueue({ type: "working", working });
+      },
+      (text, repeats) => {
+        if (output.desiredSize! <= -MAX_UNREAD_WORDS) return false;
+        output.enqueue({ type: "saying", text, repeats: repeats || undefined });
+        return true;
       },
     );
     let session: LiveVoiceSession | undefined;

@@ -8,6 +8,7 @@ import { connect, TOOL_NAME } from "./gemini-live-connection.js";
 const MAX_TEXT_CHARS = 20_000;
 const MAX_ID_CHARS = 1_000;
 const MAX_WAITING_EVENTS = 100;
+const MAX_WAITING_WORDS = 10;
 const MAX_WARNINGS = 20;
 
 const eventSchema = z.discriminatedUnion("event_type", [
@@ -86,6 +87,19 @@ export async function openLiveSession(
     end();
   }
 
+  function say() {
+    // Each text holds the one before it, so those that a slow reader misses must not end the session.
+    if (events.output.desiredSize! <= -MAX_WAITING_WORDS) return;
+    const text = joined(reply, ` ${speaking.model?.text ?? ""}`).trim();
+    if (hasWords(text)) events.output.enqueue({ type: "saying", text });
+  }
+
+  function dropReply() {
+    if (reply || speaking.model?.text) events.output.enqueue({ type: "saying", text: "" });
+    delete speaking.model;
+    reply = "";
+  }
+
   function receive(message: string) {
     if (ending) return;
     if (events.output.desiredSize! <= -MAX_WAITING_EVENTS) return unavailable();
@@ -98,6 +112,7 @@ export async function openLiveSession(
       const transcript = source && speaking[source];
       if (!transcript || event.transcription_type !== "final") return;
       transcript.text = joined(transcript.text, event.text);
+      if (source === "model") say();
     } else if (event.event_type === "output.transcript.stop") {
       const source = speakerOf(event.transcript_id);
       const text = source && speaking[source]?.text.trim();
@@ -114,8 +129,11 @@ export async function openLiveSession(
       else events.output.enqueue({ type: "turn", role: "voice", text });
     } else if (event.event_type === "function_call") {
       if (finished) events.output.enqueue({ type: "request", id: event.call_id, ...finished });
-      // An unanswered call stops the voice from making any other.
-      else answer(event.call_id, "There is nothing else to pass on.");
+      else {
+        // An unanswered call stops the voice from making any other.
+        answer(event.call_id, "There is nothing else to pass on.");
+        dropReply();
+      }
       delete speaking.model;
       finished = undefined;
       reply = "";
@@ -125,8 +143,7 @@ export async function openLiveSession(
       finished = undefined;
       reply = "";
     } else if (event.event_type === "output.interrupted") {
-      delete speaking.model;
-      reply = "";
+      dropReply();
     } else if (event.event_type === "interaction.completed") {
       events.output.enqueue({ type: "ended", reason: "finished" });
       end();
