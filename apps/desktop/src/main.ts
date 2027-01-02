@@ -24,6 +24,7 @@ import { accessStorageAvailable, persistAccess, readAccess } from "./access-stor
 import type { ElectronAutoUpdater } from "./auto-update.js";
 import { DesktopUpdateController, LAUNCH_CHECK_DELAY_MS } from "./auto-update.js";
 import { openBrowserAuth } from "./browser-auth.js";
+import { microphoneSettingsUrl } from "./microphone-settings.js";
 import { oauthCallbackFrom } from "./oauth-callback.js";
 import { createPageFetch, createPageHeadReader } from "./page-head.js";
 import { QUICK_BAR_WINDOW_OPTIONS, QuickBar } from "./quick-bar.js";
@@ -1238,6 +1239,9 @@ app.whenReady().then(async () => {
       throw new Error("Invalid quick bar request.");
     }
     quickBar.resize(height);
+  });
+  ipcMain.handle("desktop.microphoneSettings.open", async (event) => {
+    await shell.openExternal(microphoneSettingsUrl(event, mainWindow?.webContents ?? null));
   });
   // macOS only: elsewhere no page is given the name that opens the pill's window.
   if (process.platform === "darwin") {

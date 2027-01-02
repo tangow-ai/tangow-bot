@@ -357,7 +357,7 @@ msgstr "{name} falló"
 msgid "{name} finished"
 msgstr "{name} terminó"
 
-#: src/pages/shell/voice-pill.tsx:127
+#: src/pages/shell/voice-pill.tsx:115
 msgid "{name} is waiting for you"
 msgstr "{name} te espera"
 
@@ -405,7 +405,7 @@ msgid "{what} · paused"
 msgstr "{what} · en pausa"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:497
+#: src/pages/shell/transcript.tsx:496
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} está trabajando"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "Token de acceso"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:382
+#: src/pages/Shell.tsx:383
 msgid "Account"
 msgstr "Cuenta"
 
@@ -785,7 +785,7 @@ msgstr "Archivado. Se conservan el chat, la memoria y los archivos."
 msgid "Archiving…"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:42
+#: src/pages/shell/use-voice-line.ts:46
 msgid "Argh, {name} is no longer connected"
 msgstr ""
 
@@ -793,7 +793,7 @@ msgstr ""
 msgid "Argh, allow the microphone in your browser"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:34
+#: src/pages/shell/use-voice-line.ts:38
 msgid "Argh, no microphone found"
 msgstr ""
 
@@ -805,11 +805,11 @@ msgstr ""
 msgid "Argh, this model has no usage left"
 msgstr "Uf, alcanzaste el límite de este modelo"
 
-#: src/pages/shell/use-voice-line.ts:51
+#: src/pages/shell/use-voice-line.ts:55
 msgid "Argh, voice couldn't start"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:47
+#: src/pages/shell/use-voice-line.ts:51
 msgid "Argh, you've hit your {name} voice limit"
 msgstr ""
 
@@ -1054,7 +1054,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Los bots actúan sin preguntar de forma predeterminada. Agrega una excepción solo cuando quieras revisar primero un tipo de acción."
 
-#: src/pages/shell/transcript.tsx:498
+#: src/pages/shell/transcript.tsx:497
 msgid "Bots are working"
 msgstr "Los bots están trabajando"
 
@@ -1157,7 +1157,7 @@ msgstr "Cambiar contraseña"
 msgid "Change photo"
 msgstr ""
 
-#: src/pages/shell/use-voice-line.ts:48
+#: src/pages/shell/use-voice-line.ts:52
 msgid "Change service"
 msgstr ""
 
@@ -2416,7 +2416,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Habilidad en borrador"
 
-#: src/pages/shell/shell-main.tsx:240
+#: src/pages/shell/shell-main.tsx:244
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2483,7 +2483,7 @@ msgstr "Correo"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:261
+#: src/pages/shell/voice-pill.tsx:249
 msgid "End voice"
 msgstr "Terminar la voz"
 
@@ -2855,7 +2855,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "Imagen de {sender}"
 
-#: src/pages/shell/shell-main.tsx:243
+#: src/pages/shell/shell-main.tsx:247
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3056,7 +3056,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:543
+#: src/pages/shell/transcript.tsx:542
 msgid "Load earlier messages"
 msgstr "Cargar mensajes anteriores"
 
@@ -3085,7 +3085,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:543
+#: src/pages/shell/transcript.tsx:542
 msgid "Loading…"
 msgstr "Cargando…"
 
@@ -3332,7 +3332,7 @@ msgstr "Muévelas a tu memoria compartida."
 msgid "Move to"
 msgstr "Mover a"
 
-#: src/pages/shell/voice-pill.tsx:236
+#: src/pages/shell/voice-pill.tsx:224
 msgid "Mute microphone"
 msgstr "Silenciar el micrófono"
 
@@ -3545,7 +3545,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "Límite alcanzado"
 
-#: src/pages/shell/shell-main.tsx:265
+#: src/pages/shell/shell-main.tsx:269
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3683,6 +3683,10 @@ msgstr "Abrir en ventana completa"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:265
 msgid "Open in Tangow"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:33
+msgid "Open Mac settings"
 msgstr ""
 
 #: src/pages/shell/your-turn.tsx:333
@@ -3920,8 +3924,8 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:366
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
-#: src/pages/shell/use-voice-line.ts:43
-#: src/pages/shell/voice-pill.tsx:70
+#: src/pages/shell/use-voice-line.ts:47
+#: src/pages/shell/voice-pill.tsx:58
 #: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "Reconectar"
@@ -4199,7 +4203,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:202
+#: src/pages/shell/voice-pill.tsx:190
 msgid "Resume"
 msgstr "Reanudar"
 
@@ -4442,7 +4446,7 @@ msgstr "Buscando…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:76
+#: src/pages/shell/voice-pill.tsx:64
 msgid "See why"
 msgstr ""
 
@@ -4817,7 +4821,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Enseñar una tarea"
 
-#: src/pages/shell/shell-main.tsx:362
+#: src/pages/shell/shell-main.tsx:366
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Enseñanza en curso: detén la enseñanza antes de enviar un nuevo mensaje."
 
@@ -4978,7 +4982,7 @@ msgstr "Disparador"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:72
+#: src/pages/shell/voice-pill.tsx:60
 msgid "Try again"
 msgstr "Intentarlo de nuevo"
 
@@ -5161,7 +5165,7 @@ msgstr "Ver en la conversación"
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
 #: src/pages/shell/thread-header.tsx:108
-#: src/pages/shell/voice-pill.tsx:106
+#: src/pages/shell/voice-pill.tsx:94
 msgid "Voice"
 msgstr "Voz"
 
@@ -5176,11 +5180,11 @@ msgstr "Voz y respuestas"
 msgid "Voice mode"
 msgstr "Modo de voz"
 
-#: src/pages/shell/use-voice-line.ts:61
+#: src/pages/shell/use-voice-line.ts:65
 msgid "Voice on"
 msgstr "Voz activada"
 
-#: src/pages/shell/use-voice-line.ts:62
+#: src/pages/shell/use-voice-line.ts:66
 msgid "Voice paused"
 msgstr "Voz en pausa"
 
@@ -5316,7 +5320,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "No puede ser, la app se colgó"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:325
+#: src/pages/Shell.tsx:326
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"
@@ -5361,6 +5365,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:331
+#: src/pages/shell/shell-main.tsx:335
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Tu voz y las respuestas de {name} pasan por {company}."
