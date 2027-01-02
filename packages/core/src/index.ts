@@ -61,6 +61,7 @@ export * from "./live-voice-client.js";
 export * from "./live-voice-secret.js";
 export * from "./live-voice-services.js";
 export * from "./live-voice-turn.js";
+export * from "./live-voice-words.js";
 export * from "./mcp.js";
 export * from "./message-grouping.js";
 export * from "./message-reactions.js";

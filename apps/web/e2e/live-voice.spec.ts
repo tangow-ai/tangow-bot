@@ -12,6 +12,7 @@ import {
 import {
   answerScriptedVoice,
   botIsHeard,
+  botIsMuted,
   botSpeaks,
   endLiveVoice,
   hear,
@@ -1839,6 +1840,56 @@ test("the first voice says where it goes, until the bot's first reply", async ({
   await expectNoticePlaced(page, notice, "long thread");
   await captureBothThemes(page, testInfo, "voice-notice-long-thread");
   expect(sent.filter((body) => /go through|passent par/.test(body))).toEqual([]);
+});
+
+test("a silent bot writes what its voice says, until the thread holds it", async ({
+  page,
+}, testInfo) => {
+  await answerScriptedVoice(page);
+  await page.addInitScript(() => localStorage.setItem("tangow:voice-silent", "1"));
+  await signup(page, `voice-silent-${Date.now()}@tangow.test`, "password12", "Voice Silent");
+  await completeOnboarding(page);
+  await rpc(page, "voice/connect", { provider: "scripted-relay", apiKey: "fake-relay-voice-key" });
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  await rpc(page, "bots/update", { botId: chief!.id, name: "Dan" });
+  await page.reload();
+  const bubbles = page.getByTestId("message-bot-bubble");
+  const asked = page.getByTestId("message-user-bubble");
+  const tallestBar = () =>
+    page
+      .getByTestId("voice-bars")
+      .evaluate((row) =>
+        Math.max(...[...row.children].map((bar) => bar.getBoundingClientRect().height)),
+      );
+  await page.getByTestId("open-voice").click();
+  await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
+  expect(await botIsMuted(page)).toBe(true);
+  await hear(page, "silence");
+  const before = await bubbles.count();
+
+  const question = "Did Marc answer about the date?";
+  const answer = "Yes, last night. Marc offers to start on Tuesday and waits for your go-ahead.";
+  await providerSends(page, [
+    { type: "speech" },
+    { type: "turn", role: "person", turnId: "asked", text: question },
+    { type: "saying", text: answer.slice(0, 48) },
+  ]);
+  await botSpeaks(page, true);
+  await expect(bubbles).toHaveCount(before + 1);
+  await expect(bubbles.last()).toHaveText(answer.slice(0, 48));
+  await expect.poll(tallestBar, "the bars rest while it writes").toBe(3);
+  await captureBothThemes(page, testInfo, "voice-silent-writes");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "voice-silent-writes-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await providerSends(page, [
+    { type: "saying", text: answer },
+    { type: "turn", role: "voice", text: answer },
+  ]);
+  await expect(asked).toHaveText(question);
+  await expect(bubbles).toHaveCount(before + 1);
+  await expect(bubbles.last()).toHaveText(answer);
+  await captureBothThemes(page, testInfo, "voice-silent-saved");
 });
 
 test("the conversation says why the voice stopped by itself, until the next message", async ({

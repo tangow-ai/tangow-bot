@@ -96,6 +96,13 @@ reply closes its group, so the normal gap between groups follows the glyph. Its
 accessible name is "Voice" and no word is visible. The person's spoken messages
 have no mark. The reply loads no remote image, and automatic read-aloud skips it.
 
+A silent bot's voice is written at the end of its conversation as it speaks, as any answer being
+written, with the same glyph (`voiceWordsRow`). The saved reply takes its place without moving, and
+the person's sentence comes above it at that moment. Words that only announce an answer the thread
+will get in the bot's own words are not written there. Assistive tech hears the saved reply, once.
+The pill's bars stay in ink and follow the person alone. The cursor of any answer being written
+stands right after its last character.
+
 ## Why the voice did not open, or stopped
 
 When the voice does not open, a failed run's row (`FailureRow` in

@@ -148,6 +148,14 @@ export function botIsHeard(page: Page) {
   });
 }
 
+/** Whether the app plays nothing of what the bot sends. */
+export function botIsMuted(page: Page) {
+  return page.evaluate(() => {
+    const playing = (window as unknown as Peers).liveVoiceSpeakers.filter((one) => one.srcObject);
+    return playing.length > 0 && playing.every(({ muted }) => muted);
+  });
+}
+
 /** The state of the bot's side of the connection, and whether the app lets the microphone through. */
 export function liveVoice(page: Page) {
   return page.evaluate(() => {

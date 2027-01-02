@@ -281,17 +281,13 @@
   accent-color: var(--primary);
 }
 
-.rk-chat-markdown-streaming {
-  position: relative;
-  padding-inline-end: 0.8em;
-}
-
+/* Right after the last character. It takes no room, so it never wraps alone nor widens the bubble. */
 .rk-chat-markdown-cursor {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-end: 0.24em;
+  display: inline-block;
   width: 0.16em;
   height: 1em;
+  margin-inline: 0.16em -0.32em;
+  vertical-align: -0.15em;
   border-radius: 999px;
   background: var(--muted-foreground);
   animation: rkMarkdownCursor 1s steps(2, jump-none) infinite;
