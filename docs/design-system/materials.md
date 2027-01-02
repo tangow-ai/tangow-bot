@@ -88,7 +88,8 @@ shows for a voice that opens away from its conversation.
 | `block` | `rgba(186, 240, 206, 0.88)` | `rgba(40, 126, 82, 0.53)` |
 
 The three stand out from `background` about equally where the light is strongest: a
-CIEDE2000 difference of about 15 in light and 20 in dark. Retune one against the others.
+CIEDE2000 difference of about 15 in light and 20 in dark, as the web draws it. Retune one
+against the others.
 
 It is the one colour that lies over the whole app, above the glass: `multiply` in
 light, which tints what is pale and leaves ink as it is, and `screen` in dark,
