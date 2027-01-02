@@ -1172,7 +1172,7 @@ it("forgets a secret said aloud even when its card closes before the voice repli
   );
 });
 
-it("writes an exchange without a request once, without a run or an unread mark", async () => {
+it("writes an exchange without a request once, unread and without a run", async () => {
   const { heard, replied, written, prisma, bot } = await conversation();
   heard("rome", "What is the capital of Italy?");
   replied("Rome.");
@@ -1191,7 +1191,7 @@ it("writes an exchange without a request once, without a run or an unread mark",
     await prisma.sessionEntry.count({ where: { payload: { path: ["voice"], equals: true } } }),
   ).toBe(4);
   expect(await prisma.run.count()).toBe(0);
-  expect((await prisma.thread.findFirstOrThrow({ where: { botId: bot.id } })).unread).toBe(false);
+  expect((await prisma.thread.findFirstOrThrow({ where: { botId: bot.id } })).unread).toBe(true);
 });
 
 it.each(["before", "after"])(

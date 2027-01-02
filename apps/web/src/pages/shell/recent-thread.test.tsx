@@ -867,6 +867,21 @@ it.each(
   expect(count("threads.get")).toBe(2);
 });
 
+it("reads a reply that the voice gave alone in the open conversation", async () => {
+  server.bots = [bot("A")];
+  await go("/app/A");
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  server.calls.length = 0;
+  const reply = {
+    ...part("A", 12, 12).entries[0],
+    type: "bot.text",
+    botId: "A",
+    payload: { blocks: [{ kind: "text", text: "Rome." }], voice: true },
+  };
+  await emit("A", 12, "session.entry.appended", { payload: { entries: [reply] } });
+  expect(count("threads.markRead")).toBe(1);
+});
+
 it("drops the earlier messages it had loaded when the thread was cleared while disconnected", async () => {
   longThread("B");
   await go("/app/B");

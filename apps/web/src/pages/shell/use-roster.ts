@@ -6,7 +6,6 @@ import type {
   Me,
   Routine,
   Space,
-  SpaceBot,
   ThreadSnapshot,
 } from "@tangow/contracts";
 import { reorderBotTo } from "@tangow/core";
@@ -126,29 +125,20 @@ export function useRoster({
         candidate.id === id ? { ...candidate, unread } : candidate,
       );
     });
-    setSpaces((current) => {
-      const shows = (bot: SpaceBot) => bot.id === id && bot.unread !== unread;
-      if (!current.some((space) => space.bots.some(shows))) return current;
-      return current.map((space) =>
-        space.bots.some(shows)
-          ? { ...space, bots: space.bots.map((bot) => (shows(bot) ? { ...bot, unread } : bot)) }
-          : space,
-      );
-    });
   }, []);
   const markBotRead = useCallback(
-    async (id: string, spaceId?: string) => {
-      await rpc.threads.markRead({ botId: id }, { context: { spaceId } });
+    async (id: string) => {
+      await rpc.threads.markRead({ botId: id });
       manuallyUnread.current.delete(id);
       updateBotUnread(id, false);
     },
     [updateBotUnread],
   );
   const markBotUnread = useCallback(
-    async (id: string, spaceId?: string) => {
+    async (id: string) => {
       manuallyUnread.current.add(id);
       try {
-        await rpc.threads.markUnread({ botId: id }, { context: { spaceId } });
+        await rpc.threads.markUnread({ botId: id });
       } catch (err) {
         manuallyUnread.current.delete(id);
         throw err;
@@ -169,20 +159,6 @@ export function useRoster({
       }
     },
     [markBotRead],
-  );
-
-  /** The server saves as read what a voice replies alone: nobody heard a silent one. */
-  const markBotUnreadIfAway = useCallback(
-    async (id: string, spaceId: string) => {
-      const open = routeBotId.current === id;
-      if (open && document.visibilityState === "visible" && document.hasFocus()) return;
-      await markBotUnread(id, spaceId).catch(() => undefined);
-      if (!open) return;
-      // Behind another app, its open conversation is read on coming back, as after any reply.
-      manuallyUnread.current.delete(id);
-      markBotReadIfVisible(id);
-    },
-    [markBotUnread, markBotReadIfVisible],
   );
 
   const refreshBots = useCallback(
@@ -548,7 +524,6 @@ export function useRoster({
     manuallyUnread,
     markBotRead,
     markBotUnread,
-    markBotUnreadIfAway,
     markBotReadIfVisible,
     refreshBots,
     switchSpace,

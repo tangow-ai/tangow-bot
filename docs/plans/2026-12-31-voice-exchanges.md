@@ -36,7 +36,7 @@ Rejected: comparing the texts. The final transcript of a turn can differ from it
 
 ### The write
 
-One transaction writes the person's message and the reply, both with `voice: true`. It creates no run, no steering row and no unread mark. If the reply is missing, it writes the message alone. The open thread is notified after the commit.
+One transaction writes the person's message and the reply, both with `voice: true`. It creates no run and no steering row. The reply marks the conversation unread, as any reply of the bot does, and an open conversation reads it as it arrives. It notifies no one. If the reply is missing, it writes the message alone. The open thread is notified after the commit.
 
 While a run waits for a secret, held words are dropped. The person may have said the secret aloud. The server checks when the person's turn ends, because the card can close before the write, and again in the transaction. The words of a request refused for a secret are never held, so they are not written once the card closes either.
 

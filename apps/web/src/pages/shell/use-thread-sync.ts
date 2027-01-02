@@ -4,6 +4,7 @@ import {
   appendedEntries,
   blocksOfBotWords,
   botWordsOf,
+  bringsBotReply,
   isRunTerminalEvent,
   runThreadSubscription,
 } from "@tangow/core";
@@ -339,17 +340,14 @@ export function useThreadSync({
         ) {
           void refreshBots().catch(() => undefined);
         }
-        const words = botWordsOf(event);
-        if (words.length > 0) {
-          if (
-            words.some((entry) =>
-              blocksOfBotWords(entry).some((block) => block.kind === "child_bot"),
-            )
-          ) {
-            void refreshBots().catch(() => undefined);
-          }
-          markBotReadIfVisible(active.id);
+        if (
+          botWordsOf(event).some((entry) =>
+            blocksOfBotWords(entry).some((block) => block.kind === "child_bot"),
+          )
+        ) {
+          void refreshBots().catch(() => undefined);
         }
+        if (bringsBotReply(event)) markBotReadIfVisible(active.id);
         if (isRunTerminalEvent(event) || event.type === "skill.teaching.stopped") {
           void refreshThread(active.id).catch(() => undefined);
         } else if (isComputerStatusEvent(event)) {
