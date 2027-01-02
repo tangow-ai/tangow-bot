@@ -24,7 +24,7 @@ vi.mock("../../lib/bootstrap", () => ({
     archivedBots: [],
     archivedGroups: [],
     groups: [],
-    spaces: [{ hasContent: true, bots: [] }],
+    spaces: [{ hasContent: true }],
     thread: { botId: "A" },
     routines: [],
   }),
@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   rpc.spaces.list.mockResolvedValue({
     current: { bots: BOTS, botSections: [], groups: [] },
-    spaces: [{ hasContent: true, bots: [] }],
+    spaces: [{ hasContent: true }],
   });
   navigate.mockReset();
   rpc.threads.markRead.mockClear();
@@ -85,7 +85,7 @@ it("leaves the phone's bot list on its own page, reading no chat behind it", asy
 
   // Into the chat the list kept behind it: only the route changes, and the chat is read.
   await show("A");
-  expect(rpc.threads.markRead).toHaveBeenCalledWith({ botId: "A" }, { context: {} });
+  expect(rpc.threads.markRead).toHaveBeenCalledWith({ botId: "A" });
 });
 
 it("reopens the last chat, not the first bot, when the list widens to desktop", async () => {
@@ -234,41 +234,6 @@ it("redraws only what a poll changed", async () => {
   await poll();
   expect(latest.bots.map((item) => item.id)).toEqual(["B"]);
   expect(latest.groups).toEqual(server.groups);
-});
-
-it("reads a bot of another space there, and clears its mark at once", async () => {
-  const away = { ...BOTS[0]!, id: "C", spaceId: "other", unread: true };
-  rpc.spaces.list.mockResolvedValue({
-    current: { id: "space", bots: BOTS, botSections: [], groups: [] },
-    spaces: [
-      { id: "space", bots: BOTS, groups: [] },
-      { id: "other", bots: [away], groups: [] },
-    ],
-  });
-  await show("A");
-  await poll();
-  await act(async () => latest.markBotRead("C", "other"));
-  expect(rpc.threads.markRead).toHaveBeenLastCalledWith(
-    { botId: "C" },
-    { context: { spaceId: "other" } },
-  );
-  expect(latest.spaces[1]?.bots[0]?.unread).toBe(false);
-});
-
-it("leaves the open chat unread behind another app, and reads it on coming back", async () => {
-  await show("A");
-  const mark = () => act(async () => latest.markBotUnreadIfAway("A", "space"));
-  await mark();
-  expect(rpc.threads.markUnread).not.toHaveBeenCalled();
-
-  vi.mocked(document.hasFocus).mockReturnValue(false);
-  rpc.threads.markRead.mockClear();
-  await mark();
-  expect(rpc.threads.markUnread).toHaveBeenCalledOnce();
-  expect(rpc.threads.markRead).not.toHaveBeenCalled();
-  vi.mocked(document.hasFocus).mockReturnValue(true);
-  await act(async () => window.dispatchEvent(new Event("focus")));
-  expect(rpc.threads.markRead).toHaveBeenCalledOnce();
 });
 
 it("redraws the times on screen each minute when no list changed", async () => {

@@ -41,7 +41,7 @@ import {
   appendedEntries,
   attachmentsForThread,
   backgroundTasksByMessage,
-  botWordsOf,
+  bringsBotReply,
   buildComposerMentionOptions,
   canOpenBotSharing,
   composerSegments,
@@ -1414,7 +1414,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 void refreshGroups();
               }
               if (
-                botWordsOf(event).length > 0 ||
+                bringsBotReply(event) ||
                 appended.some(
                   (entry) =>
                     entry.type === "bot.message.received" ||

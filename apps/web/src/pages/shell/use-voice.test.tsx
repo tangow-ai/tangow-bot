@@ -48,14 +48,10 @@ type Props = {
   thread?: ThreadState;
   bots?: string[];
   pending?: ReturnType<typeof pendingCard>[];
-  unread?: boolean;
 };
 let props: Props;
 let voice: ReturnType<typeof useVoice>;
 let root: Root;
-const markBotRead = vi.fn(async () => undefined);
-const markBotUnreadIfAway = vi.fn();
-const manuallyUnread = { current: new Set<string>() };
 
 const at = "2026-10-01T08:00:00.000Z";
 
@@ -115,7 +111,7 @@ function pendingCard(input: "secret" | "text", from: { botId?: string; groupId?:
 }
 
 function roster(status: string, ...pending: ReturnType<typeof pendingCard>[]) {
-  const bot = { id: "A", spaceId: "space", status, unread: false };
+  const bot = { id: "A", spaceId: "space", status };
   return { spaces: [{ bots: [bot], pending }] as unknown as Space[] };
 }
 
@@ -130,17 +126,13 @@ function Probe({
   thread,
   bots = ["A", "B"],
   pending = [],
-  unread = false,
 }: Props) {
   const roster = {
     active,
     activeBotId: { current: active.id },
     inGroup,
     bots: [active],
-    spaces: [{ bots: bots.map((id) => ({ ...OWN, id, unread })), pending }],
-    markBotRead,
-    markBotUnreadIfAway,
-    manuallyUnread,
+    spaces: [{ bots: bots.map((id) => ({ ...OWN, id })), pending }],
   } as unknown as Roster;
   const snapshot = useMemo(
     () =>
@@ -192,9 +184,6 @@ beforeEach(() => {
     removeItem: (key: string) => stored.delete(key),
   });
   speaker.speak.mockClear();
-  markBotRead.mockClear();
-  markBotUnreadIfAway.mockClear();
-  manuallyUnread.current.clear();
   root = createRoot(document.createElement("div"));
 });
 
@@ -361,68 +350,6 @@ describe("voice mode", () => {
     expect(voice.live?.waiting).toBe(waiting);
     await show({ pending: [] });
     expect(voice.live?.waiting).toBe(false);
-  });
-
-  describe("marks its bot read", () => {
-    const elsewhere = { active: { ...OWN, id: "B" } };
-    async function leave(change: Partial<Props> = {}) {
-      await show();
-      const { opened } = await start();
-      await act(async () => opened.onReady());
-      await show({ ...elsewhere, ...change });
-      return opened;
-    }
-
-    it("when a reply arrives while the person is elsewhere", async () => {
-      await leave();
-      expect(markBotRead).not.toHaveBeenCalled();
-      await show({ unread: true });
-      expect(markBotRead).toHaveBeenCalledExactlyOnceWith("A", "space");
-    });
-
-    it("in a hidden tab, where the roster stands still", async () => {
-      const unread = roster("idle");
-      unread.spaces[0]!.bots[0]!.unread = true;
-      listSpaces.mockResolvedValue(unread);
-      await leave();
-      expect(markBotRead).toHaveBeenCalledExactlyOnceWith("A", "space");
-    });
-
-    it("but not once the voice is paused, when nothing is heard", async () => {
-      const opened = await leave();
-      await act(async () => opened.onEnd("lost"));
-      await show({ unread: true });
-      expect(markBotRead).not.toHaveBeenCalled();
-    });
-
-    it("but not a reply that came during the pause, which the resumed voice never says", async () => {
-      const opened = await leave();
-      await act(async () => opened.onEnd("lost"));
-      await show({ unread: true });
-      await act(async () => voice.live?.resume());
-      const resumed: Opened = live.open.mock.lastCall?.[0];
-      await act(async () => resumed.onReady());
-      expect(voice.live?.phase).toBe("on");
-      expect(markBotRead).not.toHaveBeenCalled();
-      await show({ unread: false });
-      await show({ unread: true });
-      expect(markBotRead).toHaveBeenCalledExactlyOnceWith("A", "space");
-    });
-
-    it("but not a reply of a silent bot, even once its voice is back", async () => {
-      await leave();
-      await act(async () => voice.live?.toggleSilent());
-      await show({ unread: true });
-      await act(async () => voice.live?.toggleSilent());
-      await show({ covered: true });
-      expect(markBotRead).not.toHaveBeenCalled();
-    });
-
-    it("but not when the person marked it unread by hand", async () => {
-      manuallyUnread.current.add("A");
-      await leave({ unread: true });
-      expect(markBotRead).not.toHaveBeenCalled();
-    });
   });
 
   it.each([
@@ -986,46 +913,15 @@ describe("voice mode", () => {
       expect(voice.live?.writes).toBeUndefined();
     });
 
-    it("leaves unread what it answers alone away from its conversation, and only that", async () => {
-      vi.useFakeTimers();
-      try {
-        const say = await startSilent();
-        const settle = () => act(async () => vi.advanceTimersByTime(1_000));
-        await say("Yes.");
-        await show({ active: { ...OWN, id: "B" } });
-        expect(voice.live?.reads).toBeUndefined();
-        await settle();
-        await say("The bot will write this.", true);
-        await settle();
-        expect(markBotUnreadIfAway).not.toHaveBeenCalled();
-        await say("");
-        await say("Yes.");
-        await settle();
-        expect(markBotUnreadIfAway).toHaveBeenCalledExactlyOnceWith("A", "space");
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
     it("shows over another app what comes while its open conversation stands behind", async () => {
-      vi.useFakeTimers();
-      try {
-        const say = await startSilent();
-        const settle = () => act(async () => vi.advanceTimersByTime(1_000));
-        await say("Yes.");
-        await show({ afloat: window });
-        expect(voice.live?.reads).toBeUndefined();
-        await settle();
-        expect(markBotUnreadIfAway).not.toHaveBeenCalled();
-        await say("Yes. On Tuesday.");
-        expect(voice.live).toMatchObject({ reads: "Yes. On Tuesday.", writes: "Yes. On Tuesday." });
-        await settle();
-        expect(markBotUnreadIfAway).toHaveBeenCalledExactlyOnceWith("A", "space");
-        await show({ afloat: null });
-        expect(voice.live?.reads).toBeUndefined();
-      } finally {
-        vi.useRealTimers();
-      }
+      const say = await startSilent();
+      await say("Yes.");
+      await show({ afloat: window });
+      expect(voice.live?.reads).toBeUndefined();
+      await say("Yes. On Tuesday.");
+      expect(voice.live).toMatchObject({ reads: "Yes. On Tuesday.", writes: "Yes. On Tuesday." });
+      await show({ afloat: null });
+      expect(voice.live?.reads).toBeUndefined();
     });
 
     it("keeps its words on screen past that time while the keyboard is on their link", async () => {

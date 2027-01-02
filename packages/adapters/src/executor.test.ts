@@ -547,15 +547,17 @@ describe("run notification preference", () => {
   });
 
   it.each([
-    ["stays quiet for the person's own message during a voice", "user", true, {}, false],
-    ["stays quiet for a follow-up of what they typed", "follow_up", true, { typed: true }, false],
+    ["stays quiet for what the person asked aloud", "user", true, { asked: "aloud" }, false],
+    ["stays quiet for a follow-up of it", "follow_up", true, { asked: "aloud" }, false],
+    ["pages for what they typed during a voice", "user", true, { asked: "typed" }, true],
+    ["pages for a follow-up of what they typed", "follow_up", true, { asked: "typed" }, true],
     ["pages for a follow-up a helper woke", "follow_up", true, {}, true],
     ["pages an unsubscribed routine during a voice", "routine", true, {}, true],
     ["pages a subscribed routine during a voice", "routine", true, { sub: true }, true],
-    ["pages the person's own message once the voice's date has passed", "user", false, {}, true],
+    ["pages once the voice's date has passed", "user", false, { asked: "aloud" }, true],
   ])(
     "%s",
-    async (_, trigger, voice, { typed, sub }: { typed?: boolean; sub?: boolean }, notifies) => {
+    async (_, trigger, voice, { asked, sub }: { asked?: string; sub?: boolean }, notifies) => {
       const findFirst = vi.fn(async () => ({
         bot: { notifyOnFinish: !sub },
         thread: {
@@ -564,7 +566,8 @@ describe("run notification preference", () => {
           liveVoiceUntil: new Date(Date.now() + (voice ? 30_000 : -1)),
         },
       }));
-      const message = { type: "user.message", payload: { source: "app" }, seq: 1 };
+      const payload = { source: "app", voice: asked === "aloud" || undefined };
+      const message = { type: "user.message", payload, seq: 1 };
       const prisma = {
         run: { findFirst },
         sessionEntry: { findUnique: vi.fn(async () => message) },
@@ -574,7 +577,7 @@ describe("run notification preference", () => {
       await expect(
         runNotificationsEnabled(
           prisma,
-          { ...run, trigger, sourceMessageId: typed ? "message-1" : null },
+          { ...run, trigger, sourceMessageId: asked ? "message-1" : null },
           { forceEnabled: sub },
         ),
       ).resolves.toBe(notifies);

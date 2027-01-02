@@ -39,11 +39,11 @@ function picture(width: number, height: number) {
 
 test.use({ permissions: ["microphone"], launchOptions: { args: TEST_MICROPHONE } });
 
-async function signUpWithVoice(page: Page) {
+async function signUpWithVoice(page: Page, provider = "scripted") {
   await answerScriptedVoice(page);
   await signup(page, `live-voice-${Date.now()}@tangow.test`, "password12", "Live Voice");
   await completeOnboarding(page);
-  await rpc(page, "voice/connect", { provider: "scripted", apiKey: "fake-scripted-voice-key" });
+  await rpc(page, "voice/connect", { provider, apiKey: "fake-scripted-voice-key" });
   await page.reload();
 }
 
@@ -838,11 +838,11 @@ test("the voice pauses while the bot's computer boots, and on its screen", async
   await expect(resume).toBeVisible();
 });
 
-test("away from its bot, the pill says the bot waits, and counts what it said as read", async ({
+test("away from its bot, the pill says the bot waits, and what it said is read once opened", async ({
   page,
 }, testInfo) => {
   test.setTimeout(300_000);
-  await signUpWithVoice(page);
+  await signUpWithVoice(page, "scripted-relay");
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
   const name = "Maximilien the Second of Montparnasse";
   await rpc(page, "bots/update", { botId: chief!.id, name });
@@ -894,11 +894,17 @@ test("away from its bot, the pill says the bot waits, and counts what it said as
   };
 
   await list.getByRole("button", { name: "Ana" }).first().click();
-  await rpc(page, "threads/markUnread", { botId: chief!.id });
-  await expect.poll(unread).toBe(false);
+  await providerSends(page, [
+    { type: "speech" },
+    { type: "turn", role: "person", turnId: "capital", text: "What is the capital of Italy?" },
+    { type: "turn", role: "voice", text: "Rome." },
+  ]);
+  await expect.poll(unread).toBe(true);
   await capturePill("named", "");
   await rpc(page, "bots/update", { botId: chief!.id, name });
+  expect(await unread()).toBe(true);
   await pill.getByRole("button", { name, exact: true }).click();
+  await expect.poll(unread).toBe(false);
 
   await page.getByPlaceholder(`Message ${name}`).fill("which city should I use?");
   await page.keyboard.press("Enter");
@@ -1978,6 +1984,9 @@ test("a silent bot writes what its voice says, in its conversation and away from
   await expect(bubbles).toHaveCount(before + 1);
   await expect(bubbles.last()).toHaveText(answer);
   await captureBothThemes(page, testInfo, "voice-silent-saved");
+  const unread = async () =>
+    (await rpc<Bot[]>(page, "bots/list", undefined)).find((bot) => bot.id === chief!.id)!.unread;
+  await expect.poll(unread, "its open conversation reads it").toBe(false);
 
   const pill = page.getByTestId("voice-pill");
   const list = page.locator("aside").first();
@@ -2004,8 +2013,6 @@ test("a silent bot writes what its voice says, in its conversation and away from
   await captureBothThemes(page, testInfo, "voice-silent-away");
   await expect(pill.locator("p"), "it was read in its conversation").toHaveCount(0);
   await reads("Done. It is in your notes.", "line");
-  const unread = async () =>
-    (await rpc<Bot[]>(page, "bots/list", undefined)).find((bot) => bot.id === chief!.id)!.unread;
   await expect.poll(unread).toBe(true);
   const sentence = "Marc can start on Tuesday and needs your go-ahead before Friday evening. ";
   await reads(sentence.repeat(4).trim(), "lines");

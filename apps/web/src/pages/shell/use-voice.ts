@@ -1,4 +1,4 @@
-import type { PendingItem, SpaceBot, VoiceStatus } from "@tangow/contracts";
+import type { PendingItem, VoiceStatus } from "@tangow/contracts";
 import type { LiveVoiceEnd, ThreadView, VoiceWords } from "@tangow/core";
 import {
   botOf,
@@ -12,7 +12,6 @@ import {
   speakable,
   speechFromBlocks,
   unwrittenWords,
-  WORDS_SETTLE_MS,
   waitsOnSecret,
 } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -94,16 +93,7 @@ export function useVoice({
   /** The window that shows the pill over another app, which the person looks at. */
   afloat: Window | null;
 }) {
-  const {
-    active,
-    activeBotId,
-    bots,
-    inGroup,
-    spaces,
-    manuallyUnread,
-    markBotRead,
-    markBotUnreadIfAway,
-  } = roster;
+  const { active, activeBotId, bots, inGroup, spaces } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
   const [turn, setTurn] = useState(QUIET_TURN);
   const [line, setLine] = useState<VoiceLine | null>(null);
@@ -129,16 +119,6 @@ export function useVoice({
   }
   const [card] = liveBot && unseen ? ownThreadCards(spaces, liveBot.id) : [];
   const waiting = detached && card !== undefined;
-  /** Something came while the voice was opening, paused or silent: it never says it later. */
-  const unheard = useRef(false);
-  function markReadWhileOn(bot: SpaceBot | undefined) {
-    if (!bot?.unread) unheard.current = false;
-    else if (mode.kind !== "live" || mode.phase !== "on" || silent) unheard.current = true;
-    else if (detached && !unheard.current && !manuallyUnread.current.has(bot.id))
-      void markBotRead(bot.id, bot.spaceId).catch(() => undefined);
-  }
-  const markReadWhileOnRef = useRef(markReadWhileOn);
-  markReadWhileOnRef.current = markReadWhileOn;
   const voiceThreadShown =
     snapshot !== null && !snapshot.groupId && snapshot.botId === (liveBot ?? active)?.id;
   const threadHeld = voiceThreadShown ? waitsOnSecret(snapshot, view) : null;
@@ -251,17 +231,6 @@ export function useVoice({
     };
   }, [said]);
 
-  const noticed = useRef<string>(undefined);
-  useEffect(() => {
-    // Withdrawn words are forgotten: the next reply may be the same.
-    if (!said || !unseen || !silent) noticed.current = said;
-    if (!liveBot || !said || said === noticed.current || words?.repeats) return;
-    const { id, spaceId } = liveBot;
-    const view = afloat ?? window;
-    const timer = view.setTimeout(() => markBotUnreadIfAway(id, spaceId), WORDS_SETTLE_MS);
-    return () => view.clearTimeout(timer);
-  }, [said, unseen, silent]);
-
   const liveBotId = liveBot?.id;
   const messageSent = useCallback(
     (botId: string) => {
@@ -286,8 +255,6 @@ export function useVoice({
     if (threadHeld !== null) setHeldAway(threadHeld);
   }, [threadHeld]);
 
-  useEffect(() => markReadWhileOnRef.current(voiceBot), [voiceBot?.unread, detached, mode]);
-
   // The roster's own poll stops in a hidden tab, where the voice goes on.
   const readAwayId = voiceThreadShown ? undefined : liveBot?.id;
   useEffect(() => {
@@ -297,10 +264,7 @@ export function useVoice({
     const read = async () => {
       const navigation = await rpc.spaces.list().catch(() => null);
       if (stopped) return;
-      if (navigation) {
-        setHeldAway(rosterWaitsOnSecret(navigation.spaces, readAwayId));
-        markReadWhileOnRef.current(botOf(navigation.spaces, readAwayId));
-      }
+      if (navigation) setHeldAway(rosterWaitsOnSecret(navigation.spaces, readAwayId));
       timer = window.setTimeout(read, AWAY_READ_MS);
     };
     void read();

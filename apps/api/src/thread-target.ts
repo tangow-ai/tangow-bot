@@ -889,6 +889,11 @@ export async function groupSendBots(
   });
 }
 
+/** The runs a sentence to the bot can steer or answer: no helper's, no external agent's. */
+export function runsSentenceReaches(threadId: string, botId: string) {
+  return { threadId, botId, parentRunId: null, externalAgentRunId: null };
+}
+
 export class VoiceInputRequired extends Error {
   constructor(
     readonly runId: string,
@@ -978,10 +983,7 @@ export async function sendThreadMessage(
         await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
         const activeRuns = await tx.run.findMany({
           where: {
-            threadId: target.threadId,
-            botId: target.botId,
-            parentRunId: null,
-            externalAgentRunId: null,
+            ...runsSentenceReaches(target.threadId, target.botId),
             status: { in: [...ACTIVE_RUN_STATUSES] },
           },
           select: { id: true, taskId: true, status: true },

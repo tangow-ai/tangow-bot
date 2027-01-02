@@ -44,7 +44,6 @@ export async function writeVoiceExchange(
         botId,
         blocks: [{ kind: "text", text: reply }],
         voice: true,
-        markUnread: false,
       });
     return threadEventSeq(tx, threadId);
   });
