@@ -6,6 +6,7 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  StyleSheet,
   Text,
   useWindowDimensions,
   View,
@@ -36,6 +37,7 @@ import { useHomeList } from "../../../components/home/use-home-list";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { UserAvatar } from "../../../components/user-avatar";
+import { VoiceRoom, YieldsToVoice } from "../../../components/voice-layer";
 import { spaceFoldKey } from "../../../lib/all-spaces";
 import type { MobileBot } from "../../../lib/api";
 import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../../../lib/api";
@@ -486,6 +488,7 @@ export default function Home() {
   return (
     <View style={styles.screen}>
       <AmbientBackground />
+      <VoiceRoom />
       <Animated.FlatList
         ref={pager}
         data={ring}
@@ -534,19 +537,21 @@ export default function Home() {
             </View>
           </Pressable>
           {shown ? (
-            <SpaceSwitcher
-              space={shown.space}
-              pages={pages}
-              position={position}
-              all={onAll}
-              disabled={spaceBusy || !!spaceRecoveryId}
-              onChoose={(id) => {
-                showAllSpaces(id === ALL_SPACES);
-                setShownId(id);
-                scrollToPage(id, !reducedMotion);
-              }}
-              onDelete={confirmDeleteSpace}
-            />
+            <YieldsToVoice style={StyleSheet.absoluteFill}>
+              <SpaceSwitcher
+                space={shown.space}
+                pages={pages}
+                position={position}
+                all={onAll}
+                disabled={spaceBusy || !!spaceRecoveryId}
+                onChoose={(id) => {
+                  showAllSpaces(id === ALL_SPACES);
+                  setShownId(id);
+                  scrollToPage(id, !reducedMotion);
+                }}
+                onDelete={confirmDeleteSpace}
+              />
+            </YieldsToVoice>
           ) : null}
           {stranded ? null : (
             <View style={styles.headerActions}>

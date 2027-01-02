@@ -150,6 +150,7 @@ import { ComputerCard } from "../../../components/computer-card";
 import { DictationPreview } from "../../../components/dictation-preview";
 import { useReduceTransparency } from "../../../components/glass";
 import { GroupAvatar } from "../../../components/group-avatar";
+import { HeaderName } from "../../../components/header-name";
 import { useInboxNow } from "../../../components/home/inbox-provider";
 import { useTabBarTop } from "../../../components/home/tab-bar";
 import { DrawingPreview } from "../../../components/home-widget-viewer";
@@ -185,6 +186,7 @@ import { ThreadProviders } from "../../../components/thread-providers";
 import { TypingBubble } from "../../../components/typing-bubble";
 import { UserAvatar } from "../../../components/user-avatar";
 import { AgentLabel, UserBubble } from "../../../components/user-bubble";
+import { VoiceBackButton, YieldsToVoice } from "../../../components/voice-layer";
 import { WidgetCard } from "../../../components/widget-card";
 import type {
   MobileBot,
@@ -265,6 +267,7 @@ import {
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
 import { openingRowCount } from "../../../lib/opening-rows";
+import { useVoiceBotId } from "../../../lib/phone-voice";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import {
   pickDocuments,
@@ -292,7 +295,9 @@ import type {
   ThreadComposerOptions,
 } from "../../../lib/use-thread-composer";
 import { useThreadComposer } from "../../../lib/use-thread-composer";
+import { useVoicePlace } from "../../../lib/use-voice-place";
 import { speakText } from "../../../lib/voice";
+import { AVATAR, DETACHED_DROP, NAME_GAP, TITLE } from "../../../lib/voice-pill-shape";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
 type ReplyTarget = { message: MobileMessage; messageId: EntryId; artifactId?: string };
@@ -532,6 +537,12 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     editWidget?: string;
   }>();
   const inGroup = Boolean(groupId);
+  const voiceId = useVoiceBotId();
+  const holdsVoice = !inGroup && voiceId !== undefined && voiceId === botId;
+  // Another bot's voice floats on the row below the bar: the oldest messages stop under it.
+  const underVoice = voiceId !== undefined && !holdsVoice;
+  const topRoom = underBar + 8 + (underVoice ? DETACHED_DROP : 0);
+  const pillEnd = underBar + DETACHED_DROP;
   const scroll = useRef<FlatList<ThreadRow>>(null);
   const pinnedScroll = useRef<ScrollView>(null);
   // Opening on a message: its row, the page's viewport and its content, measured as they lay out.
@@ -1006,9 +1017,22 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             count: taskCount,
           });
 
+  useVoicePlace(holdsVoice);
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: displayName || t("Thread"),
+      // The system's own back button slides under the pill as the page leaves, and cannot fade.
+      unstable_headerLeftItems:
+        holdsVoice && (navigation.getState()?.index ?? 0) > 0
+          ? () => [
+              {
+                type: "custom",
+                hidesSharedBackground: true,
+                element: <VoiceBackButton onPress={() => navigation.goBack()} />,
+              },
+            ]
+          : undefined,
       // The thread runs under the bar, whose buttons take glass on iOS 26; ThreadScrollEdge keeps the title legible.
       // Under Reduce Transparency the bar stays opaque: iOS hides a thread laid under a transparent one.
       headerTransparent: barTransparent,
@@ -1017,11 +1041,13 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       // opened by a long press; a short press opens the bot's page.
       headerTitle: () => {
         const title = (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 }}>
+          <View
+            style={{ flexDirection: "row", alignItems: "center", gap: NAME_GAP, flexShrink: 1 }}
+          >
             {!inGroup && currentBot ? (
               <BotAvatar
                 character={currentBot.avatarCharacter}
-                size={34}
+                size={AVATAR}
                 status={currentBotStatus}
                 muted={rosterMuted(currentBot)}
                 live
@@ -1035,17 +1061,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 label={groupMemberNames || undefined}
               />
             ) : null}
-            <Text
-              numberOfLines={1}
-              style={{
-                ...nativeTextStyle("title", { size: 17, weight: 600 }),
-                color: tokens.foreground,
-                // A long name truncates rather than running under the task ring.
-                flexShrink: 1,
-              }}
-            >
-              {displayName || t("Thread")}
-            </Text>
+            <HeaderName>{displayName || t("Thread")}</HeaderName>
           </View>
         );
         // The ring joins once the thread has loaded: tasks already running then stand open from
@@ -1058,28 +1074,32 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         ) : (
           title
         );
-        const titleStyle = { alignItems: "center", maxWidth: 240 } as const;
+        const titleStyle = { alignItems: "center", maxWidth: TITLE } as const;
         // A group has no bot actions: a plain title, so iOS never draws it as a disabled control.
         if (inGroup || !botId) {
           return (
-            <View accessible accessibilityLabel={displayName || t("Thread")} style={titleStyle}>
-              {title}
-            </View>
+            <YieldsToVoice>
+              <View accessible accessibilityLabel={displayName || t("Thread")} style={titleStyle}>
+                {title}
+              </View>
+            </YieldsToVoice>
           );
         }
         return (
-          <NativeMenu
-            compact
-            accessibilityLabel={titleLabel}
-            actions={botMenuActions}
-            onPrimaryAction={
-              shared ? undefined : () => router.push({ pathname: "/bot", params: { botId } })
-            }
-            onAndroidOpen={() => setBotActionsOpen(true)}
-            style={titleStyle}
-          >
-            {titleWithTasks}
-          </NativeMenu>
+          <YieldsToVoice botId={botId}>
+            <NativeMenu
+              compact
+              accessibilityLabel={titleLabel}
+              actions={botMenuActions}
+              onPrimaryAction={
+                shared ? undefined : () => router.push({ pathname: "/bot", params: { botId } })
+              }
+              onAndroidOpen={() => setBotActionsOpen(true)}
+              style={titleStyle}
+            >
+              {titleWithTasks}
+            </NativeMenu>
+          </YieldsToVoice>
         );
       },
       headerRight: () =>
@@ -1130,6 +1150,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     groupAvatarItems,
     groupId,
     groupMemberNames,
+    holdsVoice,
     inGroup,
     shared,
     botMenuActions,
@@ -2239,7 +2260,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   // Scrolls to the held row once `pinnedJumpOffset` has all it needs.
   function scrollToPinnedTarget() {
     if (!pinnedJump.current.rowId) return;
-    const y = pinnedJumpOffset(pinnedJump.current, composerHeightRef.current, underBar + 8);
+    const y = pinnedJumpOffset(pinnedJump.current, composerHeightRef.current, topRoom);
     if (y === null) return;
     // Only the first move animates; later ones keep the row still while what is above it grows.
     const animated = Boolean(jumpScrollTarget.current) && !reducedMotion;
@@ -2927,7 +2948,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               trailing={
                 dictation.dictating ? undefined : (
                   <>
-                    {dictation.available ? (
+                    {dictation.available && voiceId === undefined ? (
                       <ComposerButton
                         label={t("Dictate")}
                         haptic="none"
@@ -3114,7 +3135,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               style={[{ flex: 1 }, BLEED_STYLE]}
               contentContainerStyle={{
                 paddingHorizontal: THREAD_GUTTER,
-                paddingTop: underBar + 8,
+                paddingTop: topRoom,
                 paddingBottom: composerHeight,
               }}
               scrollIndicatorInsets={{ top: underBar, bottom: composerHeight }}
@@ -3159,7 +3180,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 contentContainerStyle={{
                   paddingHorizontal: THREAD_GUTTER,
                   paddingTop: composerHeight,
-                  paddingBottom: underBar + 8,
+                  paddingBottom: topRoom,
                 }}
                 maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
                 scrollEventThrottle={16}
@@ -3476,7 +3497,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
           />
         ) : null}
       </AnimatedKeyboardAvoidingView>
-      {barTransparent ? <ThreadScrollEdge height={headerHeight + 40} /> : null}
+      {underVoice ? (
+        <ThreadScrollEdge height={pillEnd + 32} solid={pillEnd} />
+      ) : barTransparent ? (
+        <ThreadScrollEdge height={headerHeight + 40} />
+      ) : null}
     </ThreadProviders>
   );
 }

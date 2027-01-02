@@ -7,9 +7,10 @@ import {
   ServerUnreachable,
   ServerUnreachableLine,
 } from "../../../components/home/server-unreachable";
-import { createHomeStyles } from "../../../components/home/styles";
+import { createHomeStyles, TITLE_MAX_SCALE } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { NativeSymbol } from "../../../components/native-symbol";
+import { VoiceRoom } from "../../../components/voice-layer";
 import { YourTurnFeed } from "../../../components/your-turn-feed";
 import { mobileTokens } from "../../../lib/appearance";
 import { useI18n } from "../../../lib/i18n";
@@ -57,9 +58,14 @@ export default function YourTurn() {
         viewerUserId={me?.userId}
         header={
           <>
-            <Text accessibilityRole="header" style={[styles.largeTitle, { paddingBottom: 16 }]}>
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={TITLE_MAX_SCALE}
+              style={[styles.largeTitle, { paddingBottom: 16 }]}
+            >
               {t("Your turn")}
             </Text>
+            <VoiceRoom />
             <ServerUnreachableLine gapBelow={20} />
           </>
         }
