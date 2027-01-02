@@ -83,9 +83,12 @@ shows for a voice that opens away from its conversation.
 
 | Clay | Light | Dark |
 | --- | --- | --- |
-| `ball` | `rgba(245, 202, 183, 0.88)` | `rgba(164, 115, 93, 0.53)` |
+| `ball` | `rgba(245, 187, 166, 0.88)` | `rgba(187, 93, 91, 0.53)` |
 | `capsule` | `rgba(186, 195, 255, 0.88)` | `rgba(121, 127, 214, 0.53)` |
-| `block` | `rgba(146, 221, 174, 0.88)` | `rgba(53, 160, 103, 0.53)` |
+| `block` | `rgba(184, 233, 202, 0.88)` | `rgba(39, 118, 76, 0.53)` |
+
+The three stand out equally from the page: a CIEDE2000 difference of about 13 in
+light and 16 in dark, the blue being the reference.
 
 It is the one colour that lies over the whole app, above the glass: `multiply` in
 light, which tints what is pale and leaves ink as it is, and `screen` in dark,

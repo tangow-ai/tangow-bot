@@ -100,9 +100,9 @@
   --ambient:
     radial-gradient(110% 85% at 34% 0%, #303035 0%, rgba(48, 48, 53, 0) 62%),
     linear-gradient(165deg, #1e1e21 0%, #0d0d0e 100%);
-  --voice-light-ball: rgba(164, 115, 93, 0.53);
+  --voice-light-ball: rgba(187, 93, 91, 0.53);
   --voice-light-capsule: rgba(121, 127, 214, 0.53);
-  --voice-light-block: rgba(53, 160, 103, 0.53);
+  --voice-light-block: rgba(39, 118, 76, 0.53);
   --voice-light-blend: screen;
   --voice-clay-ball: #c9757a;
   --voice-clay-capsule: #9297be;
@@ -208,9 +208,9 @@
   --ambient:
     radial-gradient(120% 90% at 0% 0%, #ffffff 0%, rgba(255, 255, 255, 0) 62%),
     linear-gradient(160deg, #f6f6f8 0%, #e8e8ec 100%);
-  --voice-light-ball: rgba(245, 202, 183, 0.88);
+  --voice-light-ball: rgba(245, 187, 166, 0.88);
   --voice-light-capsule: rgba(186, 195, 255, 0.88);
-  --voice-light-block: rgba(146, 221, 174, 0.88);
+  --voice-light-block: rgba(184, 233, 202, 0.88);
   --voice-light-blend: multiply;
   --voice-clay-ball: #a34b50;
   --voice-clay-capsule: #8287ad;
