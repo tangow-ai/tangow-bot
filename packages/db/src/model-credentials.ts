@@ -9,6 +9,13 @@ export const newestCredentialOrder = [
 
 export const newestModelCredentialOrder = newestCredentialOrder;
 
+/** The connection a space uses first. Settings list connections in this order too. */
+export const modelPreferenceOrder = [
+  { isDefault: "desc" as const },
+  { updatedAt: "desc" as const },
+  { id: "desc" as const },
+];
+
 type ModelCredentialScope = { userId: string; spaceId: string };
 
 export async function selectSpaceModelPreference(
@@ -108,7 +115,7 @@ export async function findModelCredential(
         credential: { provider },
       },
       include: { credential: true },
-      orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
+      orderBy: modelPreferenceOrder,
     });
     if (matching) return withModelPreference(matching);
   }
@@ -119,7 +126,7 @@ export async function findModelCredential(
       credential: { provider },
     },
     include: { credential: true },
-    orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
+    orderBy: modelPreferenceOrder,
   });
   if (preference) return withModelPreference(preference);
   const credential = await findNewestUserModelCredential(prisma, scope.userId, provider);

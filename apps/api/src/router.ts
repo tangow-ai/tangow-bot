@@ -183,6 +183,7 @@ import {
   listSpaceMembers,
   lockGroupForPerson,
   markHomeWidgetShown,
+  modelPreferenceOrder,
   NotBotOwnerError,
   NotSpaceMemberError,
   NotSpaceOwnerError,
@@ -1214,11 +1215,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       credentials: authed.models.credentials.handler(async ({ context }) => {
         const rows = await deps.prisma.userModelCredential.findMany({
           where: { userId: context.actor.userId },
-          include: {
-            preferences: {
-              where: { userId: context.actor.userId, spaceId: context.actor.spaceId },
-            },
-          },
           orderBy: newestModelCredentialOrder,
         });
         const anthropic = rows.find((row) => row.provider === "anthropic");
@@ -1237,8 +1233,18 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             })
           : [];
         const ciphertextById = new Map(secrets.map((secret) => [secret.id, secret.ciphertext]));
-        return rows.flatMap((row) => {
-          const preference = row.preferences[0];
+        // Settings show a provider's first connection, so it must be the one that a new sign-in or
+        // key goes to: the order of findModelCredential.
+        const preferences = await deps.prisma.spaceModelPreference.findMany({
+          where: { userId: context.actor.userId, spaceId: context.actor.spaceId },
+          orderBy: modelPreferenceOrder,
+        });
+        const ordered = new Set([
+          ...preferences.flatMap((entry) => rows.filter((row) => row.id === entry.credentialId)),
+          ...rows,
+        ]);
+        return [...ordered].flatMap((row) => {
+          const preference = preferences.find((entry) => entry.credentialId === row.id);
           const selected = {
             ...row,
             isDefault: preference?.isDefault ?? false,
@@ -1423,10 +1429,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         await withSerializableRetry(() =>
           deps.prisma.$transaction(
             async (tx) => {
-              const credential = await tx.userModelCredential.findFirst({
-                where: { userId: context.actor.userId, provider: input.provider },
-                orderBy: newestModelCredentialOrder,
-              });
+              // A custom model goes to the server it is saved for, else to the one Settings show.
+              const credential =
+                input.provider === OPENAI_COMPATIBLE_PROVIDER_ID
+                  ? await findModelCredential(tx, context.actor, input.provider, input.modelId)
+                  : await tx.userModelCredential.findFirst({
+                      where: { userId: context.actor.userId, provider: input.provider },
+                      orderBy: newestModelCredentialOrder,
+                    });
               if (!credential) {
                 throw new ORPCError("NOT_FOUND", {
                   message: `No model credential is connected for ${input.provider}.`,
@@ -6128,10 +6138,7 @@ async function persistModelCredential(
     deps.prisma.$transaction(
       async (tx) => {
         throwIfAborted(input.signal);
-        const existing = await tx.userModelCredential.findFirst({
-          where: { userId: actor.userId, provider: input.provider },
-          orderBy: newestModelCredentialOrder,
-        });
+        const existing = await findModelCredential(tx, actor, input.provider);
         throwIfAborted(input.signal);
         const secret = await tx.secret.create({
           data: {
