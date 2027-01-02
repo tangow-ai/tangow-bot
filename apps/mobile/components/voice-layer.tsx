@@ -20,7 +20,13 @@ import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
 import { openMobileSpace } from "../lib/open-space";
 import type { PhoneVoice } from "../lib/phone-voice";
-import { usePhoneVoice, useRootStack, useVoiceLine, voicePlace } from "../lib/phone-voice";
+import {
+  coveredTitle,
+  usePhoneVoice,
+  useRootStack,
+  useVoiceLine,
+  voicePlace,
+} from "../lib/phone-voice";
 import { botInTabs, coversTabs, openChat, selectedTab } from "../lib/tab-navigation";
 import { voiceLineCopy } from "../lib/voice-line";
 import { dropVoiceLine, forgetPhoneVoice, voiceFailureOf } from "../lib/voice-live";
@@ -38,6 +44,8 @@ const MOVE = {
   reduceMotion: ReduceMotion.Never,
 };
 
+const announce = AccessibilityInfo.announceForAccessibility;
+
 /** The voice above the navigation: its light and its pill, on every screen. */
 export function VoiceLayer() {
   const voice = usePhoneVoice();
@@ -51,7 +59,7 @@ export function VoiceLayer() {
   useI18n();
   const ended = voiceLineCopy(useVoiceLine())?.sentence;
   useEffect(() => {
-    if (ended) AccessibilityInfo.announceForAccessibility(ended);
+    if (ended) announce(ended);
   }, [ended]);
   const shown = voice ?? kept;
   return shown ? <Voice key={shown.bot.id} voice={shown} /> : null;
@@ -78,10 +86,13 @@ function Voice({ voice: { bot, view, resume, toggleMicrophone, end } }: { voice:
   const phase = view?.phase;
   const phaseBefore = useRef(phase);
   useEffect(() => {
-    if (phaseBefore.current === "opening" && phase === "on") {
-      AccessibilityInfo.announceForAccessibility(t("Voice on"));
-    }
+    const before = phaseBefore.current;
     phaseBefore.current = phase;
+    if (before === phase) return;
+    // A line that says why is announced in its own words.
+    if (phase === "on") announce(t("Voice on"));
+    else if (phase === "paused" && !line) announce(t("Voice paused"));
+    else if (!phase && !voiceFailureOf(line, bot.id)) announce(t("Voice ended"));
   }, [phase]);
 
   function openBot() {
@@ -121,6 +132,7 @@ function Voice({ voice: { bot, view, resume, toggleMicrophone, end } }: { voice:
         if (home) return router.push({ pathname: "/bot", params: { botId: bot.id } });
         openBot();
       }}
+      onLongPressBot={home ? () => coveredTitle.openMenu?.() : undefined}
       resumeLabel={paused.label}
       onResume={paused.onPress}
       onToggleMicrophone={toggleMicrophone}

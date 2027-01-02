@@ -246,6 +246,7 @@ import {
   useThreadHeldByImageViewer,
 } from "../../../lib/image-viewer";
 import { userInitials } from "../../../lib/inbox";
+import { presentIosActionSheet } from "../../../lib/ios-action-sheet";
 import { useKeyboardSlide } from "../../../lib/keyboard-slide";
 import { saveLastBotId } from "../../../lib/last-bot";
 import {
@@ -270,7 +271,7 @@ import {
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
 import { openingRowCount } from "../../../lib/opening-rows";
-import { useVoiceBotId, useVoiceLine } from "../../../lib/phone-voice";
+import { coveredTitle, useVoiceBotId, useVoiceLine } from "../../../lib/phone-voice";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import {
   pickDocuments,
@@ -300,9 +301,10 @@ import type {
 import { useThreadComposer } from "../../../lib/use-thread-composer";
 import { useVoiceNotice } from "../../../lib/use-voice-notice";
 import { useVoicePlace } from "../../../lib/use-voice-place";
+import { useVoicePress } from "../../../lib/use-voice-press";
 import { speakText } from "../../../lib/voice";
 import { voiceLineCopy } from "../../../lib/voice-line";
-import { dropVoiceLine, getPhoneVoice, VOICE_MODE_ON_PHONE } from "../../../lib/voice-live";
+import { dropVoiceLine, getPhoneVoice } from "../../../lib/voice-live";
 import { AVATAR, DETACHED_DROP, NAME_GAP, TITLE } from "../../../lib/voice-pill-shape";
 import { startPhoneVoice } from "../../../lib/voice-session";
 
@@ -713,8 +715,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   // the system hid as the zoom's source, leaving a hole. So the thread keeps the view it had until
   // the viewer is gone; what arrived meanwhile then comes in as new.
   const viewerHoldsThread = useThreadHeldByImageViewer();
-  const voiceBot =
-    VOICE_MODE_ON_PHONE && Platform.OS === "ios" && !inGroup && snap?.botId === botId;
+  const voiceBot = Platform.OS === "ios" && !inGroup && snap?.botId === botId;
   const secret = voiceBot && waitsOnSecret(snap, liveView);
   useFocusEffect(
     useCallback(() => {
@@ -1021,6 +1022,16 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         }),
       ),
     [t, shared, canShare],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!holdsVoice) return;
+      coveredTitle.openMenu = () => presentIosActionSheet(botMenuActions, t("Cancel"));
+      return () => {
+        coveredTitle.openMenu = undefined;
+      };
+    }, [holdsVoice, botMenuActions, t]),
   );
 
   const taskRingThread = !inGroup && snap && snap.botId === botId ? snap.threadId : null;
@@ -2713,6 +2724,24 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     // it flips would cancel the very fade it just started.
   }, [workingActive]);
   const footerAnimatedStyle = useAnimatedStyle(() => ({ opacity: footerOpacity.value }));
+  function showLatest() {
+    // The primary tab has no Back button to leave a message's bounded history page.
+    if (showPinnedPage) router.setParams({ messageId: undefined, jumpId: undefined });
+    performScroll(scrollBehavior.current.jumpToLatest());
+    setThreadScrollState(scrollBehavior.current.state());
+  }
+  const ownBot = voiceBot && currentBot?.isOwner && !currentBot.isShared ? currentBot : undefined;
+  const pressVoice = useVoicePress({
+    bot: threadSettled ? ownBot : undefined,
+    voiceOn: voiceId !== undefined,
+    blocked: stoppable || sending,
+    start: () => {
+      if (!ownBot) return;
+      showLatest();
+      startPhoneVoice(ownBot, secret);
+    },
+  });
+
   const workingFooter = footerVisible ? (
     <Animated.View
       style={[{ marginTop: GROUP_GAP }, footerAnimatedStyle]}
@@ -3008,15 +3037,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                         />
                       </ComposerButton>
                     ) : null}
-                    {voiceBot &&
-                    currentBot?.isOwner &&
-                    !currentBot.isShared &&
-                    !canSend &&
-                    !stoppable &&
-                    !sending &&
-                    !voiceId ? (
-                      <VoiceDisc onPress={() => startPhoneVoice(currentBot, secret)} />
-                    ) : null}
+                    {pressVoice && !canSend ? <VoiceDisc onPress={pressVoice} /> : null}
                     {canSend ? (
                       <ComposerButton
                         label={t("Send")}
@@ -3277,12 +3298,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               accessibilityLabel={
                 threadScrollState.unread ? t("Jump to latest, new messages") : t("Jump to latest")
               }
-              onPress={() => {
-                // The primary tab has no Back button to leave a message's bounded history page.
-                if (showPinnedPage) router.setParams({ messageId: undefined, jumpId: undefined });
-                performScroll(scrollBehavior.current.jumpToLatest());
-                setThreadScrollState(scrollBehavior.current.state());
-              }}
+              onPress={showLatest}
               style={{
                 position: "absolute",
                 left: "50%",

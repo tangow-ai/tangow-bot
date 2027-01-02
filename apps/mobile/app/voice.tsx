@@ -1,7 +1,15 @@
 import { liveVoiceSummary, speakingVoices } from "@tangow/core";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Group, Row } from "../components/bot-page/kit";
 import { rpc } from "../lib/api";
@@ -11,7 +19,6 @@ import { native, useThemedStyles } from "../lib/native";
 import { useVoiceBotId } from "../lib/phone-voice";
 import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
 import { speakText } from "../lib/voice";
-import { VOICE_MODE_ON_PHONE } from "../lib/voice-live";
 
 type VoiceCatalogEntry = {
   id: string;
@@ -122,7 +129,7 @@ export default function VoiceSettings() {
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        {VOICE_MODE_ON_PHONE ? <VoiceModeRow /> : null}
+        {Platform.OS === "ios" ? <VoiceModeRow /> : null}
         {loading ? <ActivityIndicator color={native.secondaryLabel} /> : null}
         {!loading && !credentials.length ? (
           <Group>

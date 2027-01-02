@@ -2,9 +2,6 @@ import type { LiveVoiceEnd } from "@tangow/core";
 import { liveVoiceFailureOf } from "@tangow/core";
 import type { PhoneVoice } from "./phone-voice";
 
-/** Turn on when voice mode starts on the phone: until then no setting leads to it. */
-export const VOICE_MODE_ON_PHONE = false;
-
 /** `speaker`: the phone plays on a speaker that has no microphone. */
 export type PhoneVoiceEnd = LiveVoiceEnd | "speaker";
 

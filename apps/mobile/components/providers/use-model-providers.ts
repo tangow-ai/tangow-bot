@@ -32,6 +32,7 @@ import {
   finishModelOAuthAttempt,
   waitForModelOAuth,
 } from "../../lib/model-auth";
+import { returnToVoice } from "../../lib/voice-request";
 
 /** Model provider keys: catalog, credentials, the picked provider's form and subscription sign-in. */
 /** `initialProvider` opens on that provider instead of the space default's. */
@@ -352,6 +353,7 @@ export function useModelProviders(initialProvider?: string) {
         ? t("Saved.")
         : t("Connected and using {label}.", { label: selected?.label ?? t("this model") }),
     );
+    void returnToVoice();
   }
 
   async function startSubscriptionSignIn() {

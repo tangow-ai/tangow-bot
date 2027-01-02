@@ -680,6 +680,9 @@ export const RU_MESSAGES: Record<string, string> = {
   Voice: "Голос",
   "End voice": "Завершить голосовой режим",
   "Voice on": "Голосовой режим включён",
+  "Voice paused": "Голосовой режим на паузе",
+  "Voice ended": "Голосовой режим завершён",
+  "Choose a service to talk to {botName}": "Выберите сервис, чтобы поговорить с {botName}",
   "Voice stopped after 2 minutes without speech.":
     "Голосовой режим остановлен после 2 минут тишины.",
   "Voice stopped after 30 minutes.": "Голосовой режим остановлен через 30 минут.",

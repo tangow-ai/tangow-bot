@@ -15,7 +15,6 @@ import {
   getVoiceLine,
   setPhoneVoice,
   setVoiceLine,
-  VOICE_MODE_ON_PHONE,
   voiceFailureOf,
 } from "./voice-live";
 
@@ -28,7 +27,7 @@ async function readService(id: string): Promise<VoiceService | null> {
 }
 
 export function startPhoneVoice(bot: PhoneVoice["bot"], held: boolean) {
-  if (!VOICE_MODE_ON_PHONE || Platform.OS !== "ios" || getPhoneVoice()) return;
+  if (Platform.OS !== "ios" || getPhoneVoice()) return;
   if (!bot.spaceId) return;
   const spaceId = bot.spaceId;
   stopReading();

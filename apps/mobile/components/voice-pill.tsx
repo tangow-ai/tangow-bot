@@ -73,6 +73,7 @@ export function VoicePill({
   gathered,
   resumeLabel,
   onPressBot,
+  onLongPressBot,
   onResume,
   onToggleMicrophone,
   onEnd,
@@ -88,6 +89,7 @@ export function VoicePill({
   /** What a paused voice offers: to go on, or what repairs it. */
   resumeLabel: string;
   onPressBot: () => void;
+  onLongPressBot?: () => void;
   onResume: () => void;
   onToggleMicrophone: () => void;
   onEnd: () => void;
@@ -246,6 +248,7 @@ export function VoicePill({
           <PressScale
             label={bot.name}
             onPress={onPressBot}
+            onLongPress={onLongPressBot}
             style={[styles.bot, { width: AVATAR + NAME_GAP + stop.name }]}
           >
             <BotAvatar
@@ -404,6 +407,7 @@ function PressScale({
   selected,
   disabled = false,
   onPress,
+  onLongPress,
   style,
   children,
 }: {
@@ -411,6 +415,7 @@ function PressScale({
   selected?: boolean;
   disabled?: boolean;
   onPress: () => void;
+  onLongPress?: () => void;
   style: ComponentProps<typeof Animated.View>["style"];
   children: ReactNode;
 }) {
@@ -427,6 +432,7 @@ function PressScale({
       disabled={disabled}
       hitSlop={(sizes.composerTarget - sizes.quickReply) / 2}
       onPress={onPress}
+      onLongPress={onLongPress}
       onPressIn={() => press(0.94)}
       onPressOut={() => press(1)}
     >

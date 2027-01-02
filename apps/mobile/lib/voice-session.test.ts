@@ -25,10 +25,6 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("react-native-reanimated", () => ({ makeMutable: () => ({ set: () => undefined }) }));
 vi.mock("./voice", () => ({ stopReading: () => undefined }));
-vi.mock("./voice-live", async (original) => ({
-  ...(await original<typeof import("./voice-live")>()),
-  VOICE_MODE_ON_PHONE: true,
-}));
 vi.mock("./voice-connection", () => ({
   connectVoice: (
     _botId: string,
