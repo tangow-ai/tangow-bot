@@ -512,9 +512,11 @@ export const Transcript = memo(function Transcript({
   const newFailure = rows.findLast(
     ({ item, settled }) => item.kind === "failure" && !settled && arrived.has(item.id),
   )?.item;
-  const newReply = announcesReplies
-    ? rows.findLast((row) => isBotReply(row) && arrived.has(row.item.id))?.item
-    : undefined;
+  const lastReply = rows.findLast((row) => isBotReply(row) && arrived.has(row.item.id))?.item;
+  // What came while replies were not announced stays so once they are again.
+  const passedReply = useRef<string>(undefined);
+  if (!announcesReplies) passedReply.current = lastReply?.id;
+  const newReply = lastReply?.id === passedReply.current ? undefined : lastReply;
   const failedMember =
     inGroup && newFailure?.kind === "failure" ? memberName?.(newFailure.botId) : undefined;
   const workingBotName = workingBots.length === 1 ? workingBots[0]?.name : undefined;

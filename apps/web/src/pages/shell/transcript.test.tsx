@@ -283,6 +283,9 @@ describe("the transcript", () => {
       ),
     ).toEqual(["said-1"]);
     expect(announced()).toEqual(["Yes, all of it."]);
+    await renderThread(entries);
+    await renderThread(entries, { announcesReplies: true });
+    expect(announced(), "back from a dialog").toEqual([]);
   });
 
   it("holds a jump to a reply's parent against the next row, then follows a scroll back down", async () => {
