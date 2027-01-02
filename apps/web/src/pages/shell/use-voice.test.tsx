@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import type { ProductEvent, Space, ThreadSnapshot } from "@tangow/contracts";
 import { ThreadEntrySchema } from "@tangow/contracts";
+import type { LiveVoiceEnd } from "@tangow/core";
 import { threadEntriesOf } from "@tangow/core";
 import { act, createElement, useMemo } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TangowDesktop } from "../../lib/desktop";
-import type { LiveVoiceEnd, openLiveVoice } from "../../lib/live-voice";
+import type { openLiveVoice } from "../../lib/live-voice";
 import type { ThreadState } from "../../lib/thread-events";
 import { reduceThreadState } from "../../lib/thread-events";
 import type { Roster } from "./use-roster";

@@ -1,6 +1,7 @@
 import type { GroupPerson, Run } from "@tangow/contracts";
 import type { ThreadRow, ThreadView } from "@tangow/core";
 import {
+  activeThreadRuns,
   answersPendingQuestion,
   drawsNothing,
   groupLeadBotId,
@@ -16,7 +17,6 @@ import { useDebugMode } from "../../lib/debug-mode";
 import { hasRenderableBlock } from "../../lib/message-blocks";
 import { copyableMessageText } from "../../lib/message-text";
 import type { ThreadState } from "../../lib/thread-events";
-import { activeThreadRuns } from "../../lib/thread-events";
 import type { MessageItem } from "../../lib/thread-items";
 import { useUnchanged } from "../../lib/use-unchanged";
 import type { Roster } from "./use-roster";
