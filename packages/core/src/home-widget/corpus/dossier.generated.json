@@ -1,0 +1,203 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Dossier de l'école à rendre vendredi 13 mars avant 12 h. Il manque l'attestation d'assurance.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 6,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "clock",
+                "size": 13,
+                "color": "warning",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "VEN. 13 MARS · AVANT 12 H",
+                "size": 13,
+                "weight": "semibold",
+                "color": "warning",
+                "accent": true
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "value": "Dossier de l'école à rendre",
+            "size": 20,
+            "weight": "bold",
+            "color": "foreground",
+            "lines": 2
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "hstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "icon",
+                "name": "file-plus",
+                "size": 17,
+                "color": "foreground"
+              },
+              {
+                "type": "vstack",
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Il manque",
+                    "size": 12,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "L'attestation d'assurance",
+                    "size": 15,
+                    "weight": "semibold",
+                    "color": "foreground"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Dossier de l'école à rendre vendredi 13 mars avant 12 h. Il manque l'attestation d'assurance.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 6,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 13,
+                  "height": 13,
+                  "viewBox": [24, 24],
+                  "d": "M2 12C2 17.523 6.477 22 12 22 17.523 22 22 17.523 22 12 22 6.477 17.523 2 12 2 6.477 2 2 6.477 2 12Z M12 6V12L16 14",
+                  "stroke": "warning",
+                  "strokeWidth": 1.0833333333333333,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "semibold",
+                  "color": "warning",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "VEN. 13 MARS · AVANT 12 H",
+                  "accent": true,
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "size": 20,
+              "weight": "bold",
+              "color": "foreground",
+              "design": "default",
+              "tracking": 0,
+              "lines": 2,
+              "align": "leading",
+              "type": "text",
+              "value": "Dossier de l'école à rendre",
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 8,
+              "children": [
+                {
+                  "type": "path",
+                  "width": 17,
+                  "height": 17,
+                  "viewBox": [24, 24],
+                  "d": "M6 22C4.895 22 4 21.105 4 20V4C4 2.895 4.895 2 6 2H14C14.639 1.999 15.253 2.253 15.704 2.706L19.292 6.294C19.746 6.745 20.001 7.36 20 8V20C20 21.105 19.105 22 18 22Z M14 2V7C14 7.552 14.448 8 15 8H20 M9 15H15 M12 18V12",
+                  "stroke": "foreground",
+                  "strokeWidth": 1.4166666666666667,
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Il manque",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 15,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "L'attestation d'assurance",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "spacing": 0,
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

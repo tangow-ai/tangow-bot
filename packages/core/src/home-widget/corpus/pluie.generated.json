@@ -1,0 +1,140 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Pluie vers 17 h, 9 degrés : rentrer le linge avant.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 6,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "leading",
+        "children": [
+          {
+            "type": "hstack",
+            "align": "center",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "icon",
+                "name": "cloud-rain",
+                "size": 22,
+                "color": "foreground",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "Pluie vers 17 h",
+                "size": 24,
+                "weight": "bold",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "value": "9 °C",
+            "size": 34,
+            "weight": "semibold",
+            "design": "rounded",
+            "color": "foreground"
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "text",
+            "value": "Rentrer le linge avant",
+            "size": 17,
+            "weight": "medium",
+            "color": "foreground"
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Pluie vers 17 h, 9 degrés : rentrer le linge avant.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 6,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "leading",
+          "children": [
+            {
+              "type": "hstack",
+              "align": "center",
+              "spacing": 8,
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 22,
+                  "height": 22,
+                  "viewBox": [24, 24],
+                  "d": "M4 14.899C1.965 12.82 1.428 9.699 2.652 7.059 3.875 4.419 6.604 2.812 9.506 3.021 12.408 3.23 14.878 5.212 15.71 8H17.5C19.482 8 21.231 9.297 21.807 11.194 22.382 13.091 21.648 15.141 20 16.242 M16 14V20 M8 14V20 M12 16V22",
+                  "stroke": "foreground",
+                  "strokeWidth": 1.8333333333333333,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 24,
+                  "weight": "bold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Pluie vers 17 h",
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "center"
+            },
+            {
+              "size": 34,
+              "weight": "semibold",
+              "color": "foreground",
+              "design": "rounded",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "9 °C",
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "size": 17,
+              "weight": "medium",
+              "color": "foreground",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "Rentrer le linge avant",
+              "frameAlign": "leading"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

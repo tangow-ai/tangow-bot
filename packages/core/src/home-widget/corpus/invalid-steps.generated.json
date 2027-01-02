@@ -1,0 +1,22 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ",
+    "layout": {
+      "tree": {
+        "type": "steps",
+        "items": [
+          {
+            "time": "12:30",
+            "title": "Repas"
+          }
+        ],
+        "current": 1
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "errors": ["layout.tree.current: Use a zero-based index into items."]
+  }
+}

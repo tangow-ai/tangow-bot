@@ -1,0 +1,18 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ",
+    "layout": {
+      "tree": {
+        "type": "text",
+        "value": "Départ"
+      }
+    },
+    "expires_at": "2026-03-12T10:00:00"
+  },
+  "expected": {
+    "errors": [
+      "expires_at: Use an ISO date and time with seconds and Z or an explicit offset such as +02:00."
+    ]
+  }
+}

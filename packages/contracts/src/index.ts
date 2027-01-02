@@ -7,6 +7,7 @@ export * from "./browser-proxy.js";
 export * from "./desktop.js";
 export * from "./domain.js";
 export * from "./events.js";
+export * from "./home-widget.js";
 export * from "./ids.js";
 export * from "./integration-settings.js";
 export * from "./link-preview.js";
