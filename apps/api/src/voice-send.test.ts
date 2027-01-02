@@ -2243,6 +2243,39 @@ it("gives the app the voice's words in order, joined, until the person speaks ag
   await vi.waitFor(() => expect(shown.at(-1)).toEqual([""]));
 });
 
+it("gives the app a short reply before the thread holds it", async () => {
+  const { events, heard, push, replied, shown } = await conversation();
+  const shownAtSave: number[] = [];
+  const notify = events.notify.bind(events);
+  events.notify = async (...args) => {
+    shownAtSave.push(shown.length);
+    return notify(...args);
+  };
+  heard("rome", "What is the capital of Italy?");
+  push({ type: "saying", text: "Rome." });
+  replied("Rome.");
+  await vi.waitFor(() => expect(shown).toEqual([["Rome."]]));
+  await vi.waitFor(() => expect(shownAtSave).toEqual([1]));
+});
+
+it("keeps a reply that the app leaves before its words are shown", async () => {
+  const { prisma, heard, push, replied, written, taken, controller } = await conversation();
+  heard("rome", "What is the capital of Italy?");
+  await vi.waitFor(() => expect(taken).toHaveLength(2));
+  vi.spyOn(prisma.run, "findMany").mockImplementationOnce((() => {
+    controller.abort();
+    return Promise.resolve([]);
+  }) as never);
+  push({ type: "saying", text: "Rome." });
+  replied("Rome.");
+  await vi.waitFor(async () =>
+    expect(await written()).toEqual([
+      ["user.message", "What is the capital of Italy?"],
+      ["bot.text", "Rome."],
+    ]),
+  );
+});
+
 it("marks the words that the thread holds in the bot's own words, and no other", async () => {
   const { heard, push, request, speaks, replied, sent, finish, answers, shown } =
     await conversation();

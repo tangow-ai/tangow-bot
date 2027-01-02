@@ -120,8 +120,9 @@ export function useVoice({
     snapshot !== null && !snapshot.groupId && snapshot.botId === (liveBot ?? active)?.id;
   const threadHeld = voiceThreadShown ? waitsOnSecret(snapshot, view) : null;
   const voiceReply = voiceThreadShown ? lastVoiceReply(snapshot.entries) : undefined;
-  const voiceReplyRef = useRef(voiceReply);
-  voiceReplyRef.current = voiceReply;
+  const threadEnd = voiceThreadShown ? (snapshot.entries.at(-1)?.seq ?? -1) : undefined;
+  const threadEndRef = useRef(threadEnd);
+  threadEndRef.current = threadEnd;
   // While the thread is out of reach, what it last said stands until a read says otherwise.
   const [heldAway, setHeldAway] = useState(false);
   const held = threadHeld ?? heldAway;
@@ -182,7 +183,7 @@ export function useVoice({
       onReady: () => setMode({ kind: "live", phase: "on", bot }),
       onTurn: setTurn,
       onSaying: (text, repeats) =>
-        setWords((said) => followVoiceWords(said, { text, repeats }, voiceReplyRef.current)),
+        setWords((said) => followVoiceWords(said, { text, repeats }, threadEndRef.current)),
       onEnd: (end) => {
         ended = true;
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
