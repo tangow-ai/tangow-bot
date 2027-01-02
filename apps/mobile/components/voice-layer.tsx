@@ -20,9 +20,10 @@ import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
 import { openMobileSpace } from "../lib/open-space";
 import type { PhoneVoice } from "../lib/phone-voice";
-import { usePhoneVoice, useRootStack, voicePlace } from "../lib/phone-voice";
+import { usePhoneVoice, useRootStack, useVoiceLine, voicePlace } from "../lib/phone-voice";
 import { botInTabs, coversTabs, openChat, selectedTab } from "../lib/tab-navigation";
-import { forgetPhoneVoice } from "../lib/voice-live";
+import { voiceLineCopy } from "../lib/voice-line";
+import { dropVoiceLine, forgetPhoneVoice, voiceFailureOf } from "../lib/voice-live";
 import { DETACHED_DROP } from "../lib/voice-pill-shape";
 import { GlassBackdrop } from "./glass";
 import { NativeSymbol } from "./native-symbol";
@@ -47,6 +48,11 @@ export function VoiceLayer() {
     const gone = setTimeout(() => setKept(null), HANDBACK_MS);
     return () => clearTimeout(gone);
   }, [voice]);
+  useI18n();
+  const ended = voiceLineCopy(useVoiceLine())?.sentence;
+  useEffect(() => {
+    if (ended) AccessibilityInfo.announceForAccessibility(ended);
+  }, [ended]);
   const shown = voice ?? kept;
   return shown ? <Voice key={shown.bot.id} voice={shown} /> : null;
 }
@@ -54,6 +60,7 @@ export function VoiceLayer() {
 function Voice({ voice: { bot, view, resume, toggleMicrophone, end } }: { voice: PhoneVoice }) {
   const { t } = useI18n();
   const router = useRouter();
+  const line = useVoiceLine();
   const gathered = useSharedValue(0);
   const tab = useRootStack((root) => selectedTab(root)?.key);
   const home = useRootStack((root) => !coversTabs(root) && botInTabs(root) === bot.id);
@@ -77,6 +84,33 @@ function Voice({ voice: { bot, view, resume, toggleMicrophone, end } }: { voice:
     phaseBefore.current = phase;
   }, [phase]);
 
+  function openBot() {
+    void openMobileSpace(bot.spaceId, () =>
+      openChat({ pathname: "/thread", params: { botId: bot.id, name: bot.name } }, "navigate"),
+    );
+  }
+
+  function reconnect() {
+    const opens = voiceLineCopy(line)?.fix?.opens;
+    // First: back in its conversation, a voice that still has a failure to show ends.
+    dropVoiceLine();
+    router.push(opens && opens !== "phoneSettings" ? opens : "/providers");
+  }
+
+  function offer() {
+    switch (voiceFailureOf(line, bot.id)) {
+      case undefined:
+        return { label: t("Resume"), onPress: resume };
+      case "refused":
+        return { label: t("Reconnect"), onPress: reconnect };
+      case "unavailable":
+        return { label: t("Try again"), onPress: resume };
+      default:
+        return { label: t("See why"), onPress: openBot };
+    }
+  }
+
+  const paused = offer();
   const pill = (
     <VoicePill
       bot={bot}
@@ -85,11 +119,10 @@ function Voice({ voice: { bot, view, resume, toggleMicrophone, end } }: { voice:
       gathered={gathered}
       onPressBot={() => {
         if (home) return router.push({ pathname: "/bot", params: { botId: bot.id } });
-        void openMobileSpace(bot.spaceId, () =>
-          openChat({ pathname: "/thread", params: { botId: bot.id, name: bot.name } }, "navigate"),
-        );
+        openBot();
       }}
-      onResume={resume}
+      resumeLabel={paused.label}
+      onResume={paused.onPress}
       onToggleMicrophone={toggleMicrophone}
       onEnd={end}
       onClosed={forgetPhoneVoice}

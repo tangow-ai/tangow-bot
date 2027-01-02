@@ -3,7 +3,8 @@ import { useCallback, useSyncExternalStore } from "react";
 import { makeMutable } from "react-native-reanimated";
 import type { VoiceView } from "../components/voice-pill";
 import type { NavState } from "./tab-navigation";
-import { getPhoneVoice, listen } from "./voice-live";
+import type { VoiceService } from "./voice-live";
+import { getPhoneVoice, getVoiceLine, listen } from "./voice-live";
 
 /** The one voice this phone holds, whichever screen is on top. */
 export type PhoneVoice = {
@@ -16,6 +17,8 @@ export type PhoneVoice = {
   };
   /** Null once it has ended, while its pill closes. */
   view: VoiceView | null;
+  /** Null until the catalog names it. */
+  service: VoiceService | null;
   showThread: (held: boolean | undefined) => void;
   resume: () => void;
   toggleMicrophone: () => void;
@@ -32,6 +35,19 @@ export function usePhoneVoice() {
 /** Only whose voice it is, so that a screen does not render again each time the voice changes. */
 export function useVoiceBotId() {
   return useSyncExternalStore(listen, () => getPhoneVoice()?.bot.id);
+}
+
+/** The service of this bot's voice while it is open, once the catalog has named it. */
+export function useVoiceService(botId: string | undefined) {
+  return useSyncExternalStore(listen, () => {
+    const voice = getPhoneVoice();
+    const open = voice?.bot.id === botId && voice?.view && voice.view.phase !== "paused";
+    return open ? voice.service : null;
+  });
+}
+
+export function useVoiceLine() {
+  return useSyncExternalStore(listen, getVoiceLine);
 }
 
 /** Something read from the root stack's state, from any component, each time it changes. */

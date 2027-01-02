@@ -189,6 +189,7 @@ import { UserAvatar } from "../../../components/user-avatar";
 import { AgentLabel, UserBubble } from "../../../components/user-bubble";
 import { VoiceDisc } from "../../../components/voice-disc";
 import { VoiceBackButton, YieldsToVoice } from "../../../components/voice-layer";
+import { VoiceLine, VoiceNotice } from "../../../components/voice-line";
 import { WidgetCard } from "../../../components/widget-card";
 import type {
   MobileBot,
@@ -269,7 +270,7 @@ import {
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
 import { openingRowCount } from "../../../lib/opening-rows";
-import { useVoiceBotId } from "../../../lib/phone-voice";
+import { useVoiceBotId, useVoiceLine } from "../../../lib/phone-voice";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import {
   pickDocuments,
@@ -297,9 +298,11 @@ import type {
   ThreadComposerOptions,
 } from "../../../lib/use-thread-composer";
 import { useThreadComposer } from "../../../lib/use-thread-composer";
+import { useVoiceNotice } from "../../../lib/use-voice-notice";
 import { useVoicePlace } from "../../../lib/use-voice-place";
 import { speakText } from "../../../lib/voice";
-import { getPhoneVoice, VOICE_MODE_ON_PHONE } from "../../../lib/voice-live";
+import { voiceLineCopy } from "../../../lib/voice-line";
+import { dropVoiceLine, getPhoneVoice, VOICE_MODE_ON_PHONE } from "../../../lib/voice-live";
 import { AVATAR, DETACHED_DROP, NAME_GAP, TITLE } from "../../../lib/voice-pill-shape";
 import { startPhoneVoice } from "../../../lib/voice-session";
 
@@ -1702,6 +1705,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             },
       );
       delivered = true;
+      if (botTarget) dropVoiceLine(botTarget);
       if (replaced) dropDraftEdit(replaced.itemId);
       void loadSessionToken()
         .then((token) => resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? ""))
@@ -1942,6 +1946,14 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             (pinnedTarget.groupId && pinnedTarget.groupId === groupId)))),
   );
   pinnedPageShowing.current = showPinnedPage;
+  const voiceEnd = useVoiceLine();
+  const voiceLine = voiceEnd && voiceEnd.botId === botId ? voiceLineCopy(voiceEnd) : undefined;
+  const voiceCompany = useVoiceNotice({
+    botId,
+    userId: viewerUserId,
+    entries: snap?.entries,
+    atEnd: !showPinnedPage,
+  });
 
   // MA-1: only a genuinely new message animates. "Load earlier" and the
   // pinned/jump page (its own ScrollView never reads `newMessageIds`) are
@@ -2722,6 +2734,23 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     </Animated.View>
   ) : null;
 
+  const threadEnd = (
+    <>
+      {workingFooter}
+      {voiceCompany || voiceLine ? (
+        <View
+          style={{ marginTop: GROUP_GAP }}
+          onLayout={() => performScroll(scrollBehavior.current.onTailChanged())}
+        >
+          {voiceCompany ? (
+            <VoiceNotice name={displayName ?? t("Bot")} company={voiceCompany} />
+          ) : null}
+          {voiceLine ? <VoiceLine line={voiceLine} /> : null}
+        </View>
+      ) : null}
+    </>
+  );
+
   const loadEarlierControl =
     snap?.olderCursor != null ? (
       <Pressable
@@ -3181,7 +3210,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             >
               {loadEarlierControl}
               {pinnedRows}
-              {workingFooter}
+              {threadEnd}
             </ScrollView>
           ) : (
             <InvertedThreadViewport key={threadKey}>
@@ -3237,7 +3266,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                   contentChanged.current();
                 }}
                 ListFooterComponent={pageOpened ? loadEarlierControl : null}
-                ListHeaderComponent={workingFooter}
+                ListHeaderComponent={threadEnd}
                 renderItem={renderItem}
               />
             </InvertedThreadViewport>

@@ -1,4 +1,4 @@
-import type { ThreadEntry } from "@tangow/contracts";
+import { repliedAloud } from "@tangow/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { rpc } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
@@ -20,21 +20,6 @@ function acknowledge(userId: string, service: string) {
   } catch {
     // Ignore quota / private-mode failures; the line then shows again with the next voice.
   }
-}
-
-/** Narration between steps stays on screen: the voice skips it. */
-function isSpokenReply(entry: ThreadEntry) {
-  if (entry.type === "assistant.text") return !entry.payload.midTurn || entry.payload.toPerson;
-  return entry.type === "bot.text" || entry.type === "assistant.ask";
-}
-
-function repliedAloud(entries: readonly ThreadEntry[], after: number) {
-  const said = entries.find(
-    (entry) => entry.seq > after && entry.type === "user.message" && entry.payload.voice,
-  );
-  return (
-    said !== undefined && entries.some((entry) => entry.seq > said.seq && isSpokenReply(entry))
-  );
 }
 
 /**

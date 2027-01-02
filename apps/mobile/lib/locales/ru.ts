@@ -680,6 +680,20 @@ export const RU_MESSAGES: Record<string, string> = {
   Voice: "Голос",
   "End voice": "Завершить голосовой режим",
   "Voice on": "Голосовой режим включён",
+  "Voice stopped after 2 minutes without speech.":
+    "Голосовой режим остановлен после 2 минут тишины.",
+  "Voice stopped after 30 minutes.": "Голосовой режим остановлен через 30 минут.",
+  "Argh, the microphone is blocked for Tangow": "Ну вот, у Tangow нет доступа к микрофону",
+  "Argh, no microphone found": "Ну вот, микрофон не найден",
+  "Argh, disconnect your speaker to use voice":
+    "Ну вот, отключите колонку, чтобы включить голосовой режим",
+  "Argh, {name} is no longer connected": "Ну вот, {name} больше не подключён",
+  "Argh, you've hit your {name} voice limit": "Ну вот, лимит голоса в {name} закончился",
+  "Argh, voice couldn't start": "Ну вот, не удалось включить голосовой режим",
+  "Change service": "Сменить сервис",
+  "See why": "Почему?",
+  "Your voice and {name}’s replies go through {company}.":
+    "Ваш голос и ответы {name} проходят через {company}.",
   "Mute microphone": "Выключить микрофон",
   Resume: "Продолжить",
   Webhook: "Вебхук",
