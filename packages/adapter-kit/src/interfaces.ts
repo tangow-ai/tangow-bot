@@ -392,6 +392,7 @@ export interface LiveVoiceRequest {
   credential: { kind: "api-key" | "subscription"; token: string };
   sdpOffer: string;
   instructions: string;
+  voiceId: string;
 }
 
 export type LiveVoiceEvent =

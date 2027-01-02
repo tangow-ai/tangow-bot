@@ -72,6 +72,10 @@ export type LiveVoiceConnection = {
   needsReconnect?: boolean;
 };
 
+export type LiveVoice = LiveVoiceConnection & { voiceId: string };
+
+const liveVoicesOf = (provider: string) => catalogEntry(provider)?.live?.voices ?? [];
+
 /** The live voices a person can open with their own sign-ins, then their own keys, newest first. */
 async function connectedLiveVoices(
   prisma: PrismaClient,
@@ -104,40 +108,48 @@ async function connectedLiveVoices(
 async function loadLiveVoices({ prisma }: Pick<VoiceDeps, "prisma">, scope: VoiceScope) {
   const [connected, person] = await Promise.all([
     connectedLiveVoices(prisma, scope),
-    prisma.user.findUnique({ where: { id: scope.userId }, select: { liveVoiceProvider: true } }),
+    prisma.user.findUnique({
+      where: { id: scope.userId },
+      select: { liveVoiceProvider: true, liveVoiceId: true },
+    }),
   ]);
-  const chosen = connected.find(({ provider }) => provider === person?.liveVoiceProvider);
-  return { connected, inEffect: chosen ?? connected[0] ?? null };
+  const live =
+    connected.find(({ provider }) => provider === person?.liveVoiceProvider) ?? connected[0];
+  const voices = live ? liveVoicesOf(live.provider) : [];
+  const voice = voices.find(({ id }) => id === person?.liveVoiceId) ?? voices[0];
+  return { connected, inEffect: live && voice ? { ...live, voiceId: voice.id } : null };
 }
 
-/** The person's chosen live voice, else the first. It may need reconnecting. Reads no secret. */
+/** The person's chosen service and voice, else the first of each. It may need reconnecting. */
 export async function findLiveVoice(
   deps: Pick<VoiceDeps, "prisma">,
   scope: VoiceScope,
-): Promise<LiveVoiceConnection | null> {
+): Promise<LiveVoice | null> {
   return (await loadLiveVoices(deps, scope)).inEffect;
 }
 
 export async function chooseLiveVoice(
   { prisma }: Pick<VoiceDeps, "prisma">,
   scope: VoiceScope,
-  provider: string,
+  { provider, voiceId }: { provider: string; voiceId?: string },
 ) {
+  if (voiceId !== undefined && !liveVoicesOf(provider).some(({ id }) => id === voiceId))
+    throw new ORPCError("BAD_REQUEST");
   const connected = await connectedLiveVoices(prisma, scope);
   if (!connected.some((voice) => voice.provider === provider && !voice.needsReconnect))
     throw new ORPCError("BAD_REQUEST", { message: "Connect a voice provider first." });
   await prisma.user.update({
     where: { id: scope.userId },
-    data: { liveVoiceProvider: provider },
+    data: { liveVoiceProvider: provider, liveVoiceId: voiceId },
   });
 }
 
 export async function openLiveVoice(
   deps: VoiceDeps,
-  { voice, name, sdpOffer }: { voice: LiveVoiceConnection; name: string; sdpOffer: string },
+  { voice, name, sdpOffer }: { voice: LiveVoice; name: string; sdpOffer: string },
   context: AdapterContext,
 ) {
-  const { provider, subscription } = voice;
+  const { provider, subscription, voiceId } = voice;
   const kind = subscription ? "subscription" : "api-key";
   const [token, user] = await Promise.all([
     subscription
@@ -150,7 +162,10 @@ export async function openLiveVoice(
   if (!adapter.openLiveSession) throw new LiveVoiceError();
   const language = user?.locale ? languageName(user.locale) : undefined;
   const instructions = liveVoiceInstructions({ name, language });
-  return adapter.openLiveSession({ credential: { kind, token }, sdpOffer, instructions }, context);
+  return adapter.openLiveSession(
+    { credential: { kind, token }, sdpOffer, instructions, voiceId },
+    context,
+  );
 }
 
 export async function loadVoiceStatus(deps: Pick<VoiceDeps, "prisma">, scope: VoiceScope) {
@@ -161,6 +176,7 @@ export async function loadVoiceStatus(deps: Pick<VoiceDeps, "prisma">, scope: Vo
   return {
     ...toVoiceStatus(cred, live !== null),
     liveProvider: live?.provider,
+    liveVoiceId: live?.voiceId,
     liveConnections: Object.fromEntries(
       connected.map(({ provider, needsReconnect }) => [
         provider,

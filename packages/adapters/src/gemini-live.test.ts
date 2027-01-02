@@ -17,6 +17,7 @@ const request = {
   credential: { kind: "api-key" as const, token: "fixture-key" },
   sdpOffer: "fixture-offer",
   instructions: "Answer briefly",
+  voiceId: "fixture-voice",
 };
 const started = (source: "user" | "model", id: string) => ({
   event_type: "output.transcript.start",
