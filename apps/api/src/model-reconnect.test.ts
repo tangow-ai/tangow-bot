@@ -118,3 +118,53 @@ it("signs in again to the connection that the space uses, and touches no other",
   ).toMatchObject({ authFailedAt: null });
   expect(await others()).toEqual(before);
 }, 60_000);
+
+it("replaces the key of the model server that the form shows, and keeps the other server", async () => {
+  const database = await openPgliteDatabase();
+  onTestFinished(() => database.close());
+  const { prisma } = database;
+  const member = workerFixture(prisma);
+  await member.seedOwner();
+  const { userId } = member;
+  const [spaceId, otherSpaceId] = [await member.seedSpace(), await member.seedSpace()];
+  for (const id of [spaceId, otherSpaceId]) await member.seedMembership(id);
+  const email = "member@example.test";
+  const provider = "openai-compatible";
+  const { models } = client(prisma, { userId, spaceId, email });
+  const elsewhere = client(prisma, { userId, spaceId: otherSpaceId, email }).models;
+  const used = await models.connect({
+    provider,
+    baseUrl: "http://localhost:1111/v1",
+    modelId: "used",
+    apiKey: "test-used",
+  });
+  // An account can hold a second server from before connections belonged to the person.
+  const { secretId } = await prisma.userModelCredential.findUniqueOrThrow({
+    where: { id: used.id },
+  });
+  await prisma.userModelCredential.create({
+    data: { id: "other", userId, provider, label: "other", secretId },
+  });
+  await prisma.spaceModelPreference.create({
+    data: { spaceId: otherSpaceId, userId, credentialId: "other", isDefault: true },
+  });
+  await elsewhere.connect({
+    provider,
+    baseUrl: "http://localhost:2222/v1",
+    modelId: "other",
+    apiKey: "test-other",
+  });
+
+  const [shown] = await models.credentials();
+  expect(shown).toMatchObject({ id: used.id, baseUrl: "http://localhost:1111/v1" });
+  await models.connect({
+    provider,
+    baseUrl: shown!.baseUrl,
+    modelId: shown!.modelId,
+    apiKey: "test-replaced",
+  });
+  expect(await models.credentials()).toEqual([
+    expect.objectContaining({ id: used.id, baseUrl: "http://localhost:1111/v1" }),
+    expect.objectContaining({ id: "other", baseUrl: "http://localhost:2222/v1" }),
+  ]);
+}, 60_000);

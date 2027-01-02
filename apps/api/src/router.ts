@@ -1237,6 +1237,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             })
           : [];
         const ciphertextById = new Map(secrets.map((secret) => [secret.id, secret.ciphertext]));
+        // Settings show a provider's first connection, so it must be the one that a new sign-in or
+        // key goes to: the order of findModelCredential.
+        const rank = ({ preferences: [own] }: (typeof rows)[number]) =>
+          own ? (own.isDefault ? Number.MAX_SAFE_INTEGER : own.updatedAt.getTime()) : 0;
+        rows.sort((a, b) => rank(b) - rank(a));
         return rows.flatMap((row) => {
           const preference = row.preferences[0];
           const selected = {
