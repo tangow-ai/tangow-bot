@@ -84,6 +84,8 @@ A refusal by the voice provider cannot mark the bot's connection as broken, beca
 | Provider event | Ours |
 | --- | --- |
 | `input_transcript.added` with a letter or digit | `speech` |
+| `output_transcript.added` with a letter or digit | `saying`, with all the words of the reply so far |
+| `turn.created`, assistant | `saying` starts again if an interrupted reply is still open |
 | `delegation.created` | `request` with the new words, or nothing |
 | `turn.done`, user or assistant | `turn`, person or voice. Blank turns are ignored. |
 | `session.closed` that we did not ask for | `ended`, `finished` |

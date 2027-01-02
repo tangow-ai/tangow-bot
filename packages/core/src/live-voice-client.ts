@@ -72,6 +72,7 @@ export async function followLiveVoice({
   heartbeat,
   heard,
   working,
+  saying,
   answer,
   end,
 }: {
@@ -82,6 +83,8 @@ export async function followLiveVoice({
   heartbeat: () => void;
   heard: () => void;
   working: (working: boolean) => void;
+  /** What the voice has said so far in its turn. See `saying` in the stream's schema. */
+  saying?: (text: string, repeats: boolean) => void;
   answer: (sdpAnswer: string) => Promise<void>;
   end: (why: LiveVoiceEnd) => void;
 }) {
@@ -96,6 +99,7 @@ export async function followLiveVoice({
     if (event.type === "relay") relay?.send(event.message);
     if (event.type === "heard") heard();
     if (event.type === "working") working(event.working);
+    if (event.type === "saying") saying?.(event.text, event.repeats ?? false);
     if (event.type !== "ready") continue;
     if (Boolean(event.relayId) !== Boolean(relay)) break;
     if (event.relayId) relay?.start(event.relayId);

@@ -204,6 +204,8 @@ export default function Layout() {
               <Stack.Screen name="usage" options={{ title: t("Usage") }} />
               <Stack.Screen name="computer-settings" options={{ title: t("Computer") }} />
               <Stack.Screen name="voice" options={{ title: t("Voice") }} />
+              <Stack.Screen name="voice-live" options={{ title: t("Voice mode") }} />
+              <Stack.Screen name="voice-live-voice" options={{ title: t("Voice") }} />
               <Stack.Screen name="integrations" options={{ title: t("Integrations") }} />
               <Stack.Screen name="custom-apps" options={{ title: t("Custom apps") }} />
               <Stack.Screen name="memory" options={{ title: t("Memory") }} />

@@ -37,9 +37,12 @@ export default function Providers() {
   const styles = useThemedStyles(createProvidersStyles);
   const { t } = useI18n();
   // A bot whose model needs an account opens here on it, `claude-code` being the Claude sign-in.
-  const { provider: needed } = useLocalSearchParams<{ provider?: string }>();
+  // `voice` opens on that voice key instead, above the model list.
+  const { provider: needed, voice } = useLocalSearchParams<{ provider?: string; voice?: string }>();
   const claudeFirst = needed === CLAUDE_CODE_PROVIDER;
-  const [kind, setKind] = useState<"model" | "voice" | "claude">(claudeFirst ? "claude" : "model");
+  const [kind, setKind] = useState<"model" | "voice" | "claude">(
+    voice ? "voice" : claudeFirst ? "claude" : "model",
+  );
   const {
     acceptsKey,
     apiKey,
@@ -101,6 +104,42 @@ export default function Providers() {
     visibleGroups,
   } = useModelProviders(claudeFirst ? undefined : needed);
 
+  const voiceProviders = (
+    <VoiceProviders
+      key="voice"
+      active={kind === "voice"}
+      initialProvider={voice}
+      disabled={busy}
+      onActivate={() => {
+        cancelOAuth();
+        setKind("voice");
+      }}
+    />
+  );
+
+  // Opened for one provider, its form leads: under the list and the voice keys it was out of sight.
+  const formFirst = Boolean(needed) && provider === needed;
+  const modelList = (
+    <ModelProviderList
+      key="models"
+      groups={visibleGroups}
+      userId={me?.userId}
+      claudeSelected={kind === "claude"}
+      onSelectClaude={() => {
+        cancelOAuth();
+        setKind(kind === "claude" ? "model" : "claude");
+      }}
+      selected={kind === "model" ? provider : null}
+      expandable={groups.length > featuredProviders.length}
+      expanded={showAllProviders}
+      onToggleExpanded={() => setShowAllProviders((value) => !value)}
+      onSelect={(next) => {
+        setKind("model");
+        chooseProvider(next);
+      }}
+    />
+  );
+
   if (loading && catalog.length === 0) {
     return (
       <SafeAreaView edges={["bottom"]} style={[styles.screen, styles.centered]}>
@@ -115,32 +154,11 @@ export default function Providers() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
-        <ModelProviderList
-          groups={visibleGroups}
-          userId={me?.userId}
-          claudeSelected={kind === "claude"}
-          onSelectClaude={() => {
-            cancelOAuth();
-            setKind(kind === "claude" ? "model" : "claude");
-          }}
-          selected={kind === "model" ? provider : null}
-          expandable={groups.length > featuredProviders.length}
-          expanded={showAllProviders}
-          onToggleExpanded={() => setShowAllProviders((value) => !value)}
-          onSelect={(next) => {
-            setKind("model");
-            chooseProvider(next);
-          }}
-        />
+        {voice ? voiceProviders : null}
 
-        <VoiceProviders
-          active={kind === "voice"}
-          disabled={busy}
-          onActivate={() => {
-            cancelOAuth();
-            setKind("voice");
-          }}
-        />
+        {formFirst ? null : modelList}
+
+        {voice || formFirst ? null : voiceProviders}
 
         {kind === "model" && selected ? (
           <>
@@ -473,6 +491,9 @@ export default function Providers() {
             ) : null}
           </>
         ) : null}
+
+        {formFirst ? modelList : null}
+        {formFirst && !voice ? voiceProviders : null}
       </ScrollView>
     </SafeAreaView>
   );

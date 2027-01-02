@@ -400,6 +400,8 @@ export type LiveVoiceEvent =
   | { type: "request"; id: string; turnId: string; text: string }
   | { type: "turn"; role: "person"; turnId: string; text: string }
   | { type: "turn"; role: "voice"; text: string }
+  /** All that the voice has said so far in its turn. Empty when no turn will hold these words. */
+  | { type: "saying"; text: string }
   | { type: "ended"; reason: "finished" | "unavailable" };
 
 /** A session that could not open. It never quotes the provider, whose words may be private. */
@@ -426,7 +428,7 @@ function kindOf(status?: number): LiveVoiceCause {
  * the person's newly transcribed words, and names the turn they come from.
  * Between two requests there is at least one speech, or the second is refused.
  * An adapter holds back a voice's turn while a request can still follow for the person's
- * turns before it.
+ * turns before it. It gives the words of that turn as they are spoken, without this wait.
  */
 export interface LiveVoiceSession {
   sdpAnswer: string;
