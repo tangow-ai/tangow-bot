@@ -1,4 +1,4 @@
-import { speakingVoices } from "@tangow/core";
+import { liveVoiceSummary, speakingVoices } from "@tangow/core";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -10,7 +10,7 @@ import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
 import { speakText } from "../lib/voice";
-import { liveServiceSummary, VOICE_MODE_ON_PHONE } from "../lib/voice-live";
+import { VOICE_MODE_ON_PHONE } from "../lib/voice-live";
 
 type VoiceCatalogEntry = {
   id: string;
@@ -201,7 +201,7 @@ function VoiceModeRow() {
   const router = useRouter();
   const { setup } = useLiveVoiceSetup();
   if (!setup) return null;
-  const { name, reconnect } = liveServiceSummary(setup.catalog, setup.status);
+  const { name, reconnect } = liveVoiceSummary(setup.catalog, setup.status);
   return (
     <>
       <Group>

@@ -1055,5 +1055,5 @@ export const FR_MESSAGES: Record<string, string> = {
   Choose: "Choisir",
   Subscription: "Abonnement",
   "Manage {name}": "Gérer {name}",
-  "Dictation and read aloud": "Dictée et lecture à voix haute",
+  "Dictation and read aloud": "Dictée et lecture",
 };

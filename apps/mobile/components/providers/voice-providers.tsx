@@ -85,7 +85,7 @@ export function VoiceProviders({
     }
   }
 
-  if (!catalog.length) return null;
+  if (!catalog.length) return error ? <Text style={styles.error}>{error}</Text> : null;
 
   return (
     <>

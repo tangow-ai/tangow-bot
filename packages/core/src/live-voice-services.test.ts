@@ -1,6 +1,6 @@
 import type { VoiceCatalogEntry, VoiceStatus } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { liveServiceRows, liveServiceSummary, liveVoiceChoice } from "./voice-live";
+import { liveVoiceChoice, liveVoiceServices, liveVoiceSummary } from "./live-voice-services.js";
 
 const entry = (id: string, live?: VoiceCatalogEntry["live"]): VoiceCatalogEntry => ({
   id,
@@ -36,26 +36,26 @@ const status = (patch: Partial<VoiceStatus> = {}): VoiceStatus => ({
   ...patch,
 });
 
-describe("liveServiceRows", () => {
-  it("lists only voice mode services and leads each to what connects it", () => {
+describe("liveVoiceServices", () => {
+  it("lists only voice mode services, each with the sign-in that opens it", () => {
     expect(
-      liveServiceRows(catalog, status()).map((row) => [row.name, row.opensWith, row.connect]),
+      liveVoiceServices(catalog, status()).map((row) => [row.id, row.name, row.subscription]),
     ).toEqual([
-      ["Signed", "subscription", { provider: "model-account" }],
-      ["Keyed", "apiKey", { voice: "keyed" }],
+      ["signed", "Signed", "model-account"],
+      ["keyed", "Keyed", undefined],
     ]);
   });
 
   it("recommends a service only while none is chosen", () => {
     const recommended = (value: VoiceStatus) =>
-      liveServiceRows(catalog, value).map((row) => row.recommended);
+      liveVoiceServices(catalog, value).map((row) => row.recommended);
     expect(recommended(status())).toEqual([true, false]);
     expect(recommended(status({ liveProvider: "keyed" }))).toEqual([false, false]);
   });
 
   it("checks the chosen service only while it is connected", () => {
     const signed = (connection: "connected" | "reconnect") =>
-      liveServiceRows(
+      liveVoiceServices(
         catalog,
         status({ liveProvider: "signed", liveConnections: { signed: connection } }),
       )[0];
@@ -64,11 +64,11 @@ describe("liveServiceRows", () => {
   });
 });
 
-describe("liveServiceSummary", () => {
+describe("liveVoiceSummary", () => {
   it("names the chosen service and says when it needs reconnecting", () => {
-    expect(liveServiceSummary(catalog, status())).toEqual({ name: undefined, reconnect: false });
+    expect(liveVoiceSummary(catalog, status())).toEqual({ name: undefined, reconnect: false });
     expect(
-      liveServiceSummary(
+      liveVoiceSummary(
         catalog,
         status({ liveProvider: "signed", liveConnections: { signed: "reconnect" } }),
       ),

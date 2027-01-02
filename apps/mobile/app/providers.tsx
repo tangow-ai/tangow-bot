@@ -106,6 +106,7 @@ export default function Providers() {
 
   const voiceProviders = (
     <VoiceProviders
+      key="voice"
       active={kind === "voice"}
       initialProvider={voice}
       disabled={busy}
@@ -120,6 +121,7 @@ export default function Providers() {
   const formFirst = Boolean(needed) && provider === needed;
   const modelList = (
     <ModelProviderList
+      key="models"
       groups={visibleGroups}
       userId={me?.userId}
       claudeSelected={kind === "claude"}

@@ -1,9 +1,9 @@
+import { liveVoiceChoice } from "@tangow/core";
 import { useNavigation, useRouter } from "expo-router";
 import { ScrollView } from "react-native";
 import { ChoiceSections, LoadFailed, LoadingRows, QuietLine } from "../components/bot-page/kit";
 import { useMobileTokens } from "../lib/native";
 import { useLiveVoiceSetup } from "../lib/use-live-voice-setup";
-import { liveVoiceChoice } from "../lib/voice-live";
 
 /** The voice of the chosen service; a tap saves it and goes back, a failure stays here. */
 export default function VoiceModeVoiceScreen() {
