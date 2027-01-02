@@ -62,6 +62,18 @@ contextBridge.exposeInMainWorld("tangowDesktop", {
           openInApp: () => ipcRenderer.invoke("desktop.quickBar.openInApp"),
           resize: (height) => ipcRenderer.invoke("desktop.quickBar.resize", height),
         },
+        voicePill: {
+          name: () => ipcRenderer.invoke("desktop.voicePill.name"),
+          resize: (width) => ipcRenderer.invoke("desktop.voicePill.resize", width),
+          openApp: () => ipcRenderer.invoke("desktop.voicePill.openApp"),
+          onShown: (listener) => {
+            const handler = (_event, shown) => listener(shown);
+            ipcRenderer.on("desktop.voicePill.shown", handler);
+            return () => {
+              ipcRenderer.off("desktop.voicePill.shown", handler);
+            };
+          },
+        },
       }
     : {}),
 });

@@ -1279,6 +1279,111 @@ test("the detached pill floats over a scrolled conversation", async ({ page }, t
   await captureBothThemes(page, testInfo, "detached-phone-scrolled");
 });
 
+/** What the page asks a window to draw, in a second. Returns the count. */
+async function countFrames(floating: Page) {
+  await floating.evaluate(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    Object.assign(window, { asked: 0 });
+    window.requestAnimationFrame = (draw) => {
+      (window as unknown as { asked: number }).asked += 1;
+      return request(draw);
+    };
+  });
+  return () =>
+    floating.evaluate(async () => {
+      const counted = window as unknown as { asked: number };
+      const before = counted.asked;
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      return counted.asked - before;
+    });
+}
+
+test("on the Mac, the pill also floats in a window of its own", async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    const widths: number[] = [];
+    const voicePill = {
+      name: async () => "floating-pill",
+      resize: async (width: number) => void widths.push(width),
+      openApp: async () => {},
+      onShown: (tell: (shown: boolean) => void) => {
+        Object.assign(window, { tell });
+        return () => {};
+      },
+    };
+    const other = () => new Promise(() => {});
+    const tangowDesktop = {
+      platform: "darwin",
+      window: { state: other },
+      oauth: { onCallback: () => () => {} },
+      update: { state: other },
+      voicePill,
+    };
+    Object.assign(window, { widths, tangowDesktop });
+  });
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const widths = () => page.evaluate(() => (window as unknown as { widths: number[] }).widths);
+  const comeToFront = (shown: boolean) =>
+    page.evaluate(
+      (now) => (window as unknown as { tell: (shown: boolean) => void }).tell(now),
+      shown,
+    );
+  const shown: number[] = [];
+  for (const [length, name] of [
+    ["short", "Ana"],
+    ["long", "Maximilien the Second of Montparnasse and of the Lower Seine"],
+  ] as const) {
+    await rpc(page, "bots/update", { botId: chief!.id, name });
+    await page.reload();
+    const opening = page.waitForEvent("popup");
+    await page.getByTestId("open-voice").click();
+    const floating = await opening;
+    await floating.setViewportSize({ width: 432, height: 56 });
+    const framesInASecond = await countFrames(floating);
+    const pill = floating.getByTestId("voice-pill");
+    await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+    expect(await framesInASecond()).toBe(0);
+    await comeToFront(true);
+    await expect(pill.getByTestId("voice-bars")).toBeVisible();
+    expect(await framesInASecond()).toBeGreaterThan(20);
+    await comeToFront(false);
+    expect(await framesInASecond()).toBe(0);
+    // As when another app covers Tangow: its own page gets no more frames.
+    await page.evaluate(() => Object.assign(window, { requestAnimationFrame: () => 0 }));
+    await comeToFront(true);
+    const face = pill.locator(".tangow-clay-face");
+    const still = await face.innerHTML();
+    await expect.poll(() => face.innerHTML(), { timeout: 15_000 }).not.toBe(still);
+    await hear(page, "voice");
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(floating.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      await restingPill(floating);
+      await captureScreenshot(floating, testInfo, `floating-${length}-${colorScheme}`, "allow");
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    const box = (await pill.boundingBox())!;
+    expect(box.height).toBe(36);
+    expect(box.x + box.width / 2).toBeCloseTo(216, 0);
+    await expect.poll(async () => (await widths()).at(-1)).toBeCloseTo(box.width + 32, 0);
+    shown.push(box.width);
+    const drags = (target: Locator) =>
+      target.evaluate((element) => getComputedStyle(element).getPropertyValue("app-region"));
+    expect(await drags(pill.getByText(name).locator(".."))).toBe("drag");
+    expect(await drags(pill.getByRole("button", { name }))).toBe("no-drag");
+    expect(await drags(pill.getByRole("button", { name: "End voice" }))).toBe("no-drag");
+
+    await pill.getByRole("button", { name: "Mute microphone" }).click();
+    expect((await liveVoice(page)).microphone).toBe(false);
+    const closed = floating.waitForEvent("close");
+    await pill.getByRole("button", { name: "End voice" }).click();
+    await closed;
+    await expect(page.getByTestId("voice-pill")).toHaveCount(0);
+  }
+  expect(shown[0]).toBeLessThan(shown[1]!);
+  expect(shown[1]).toBe(400);
+});
+
 test("voice mode holds the microphone while a password is asked", async ({ page }, testInfo) => {
   await signUpWithVoice(page);
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);

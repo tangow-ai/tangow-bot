@@ -17,8 +17,28 @@ body,
 /* The macOS quick bar's window is transparent: only its panel draws. */
 html[data-surface="quick-bar"],
 html[data-surface="quick-bar"] body,
-html[data-surface="quick-bar"] #root {
+html[data-surface="quick-bar"] #root,
+html[data-surface="voice-pill"],
+html[data-surface="voice-pill"] body {
   background: transparent;
+}
+
+/* The voice's pill over the other apps. Its glass has nothing there to blur, so it takes the fill
+   it has above a dialog. It keeps the widest pill's room, centred, whatever the window's width. */
+html[data-surface="voice-pill"] body {
+  --material-control-fill: var(--material-list-fill);
+  position: fixed;
+  inset-inline-start: 50%;
+  width: calc(var(--space-voice-pill-wide) + 2rem);
+  margin-inline-start: calc(var(--space-voice-pill-wide) / -2 - 1rem);
+  overflow: hidden;
+}
+/* The pill is dragged by its name and its bars: the head and the controls take the presses. */
+html[data-surface="voice-pill"] :is(.rk-voice-pill, .rk-voice-pill > button > span) {
+  -webkit-app-region: drag;
+}
+html[data-surface="voice-pill"] .rk-voice-pill button {
+  -webkit-app-region: no-drag;
 }
 
 .rk-scroll::-webkit-scrollbar {

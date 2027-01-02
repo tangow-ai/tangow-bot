@@ -18,6 +18,7 @@ import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
+import { FloatingVoicePill } from "./shell/floating-voice-pill";
 import { useHomeWidgets } from "./shell/home-widgets";
 import { conversationAway, PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
@@ -537,6 +538,7 @@ export function ShellPage() {
             beside={besidePill}
           />
         ) : null}
+        <FloatingVoicePill voice={voice.live} onReturn={returnToVoice} />
         <VoicePillTravel
           place={
             !voice.live
