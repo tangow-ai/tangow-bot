@@ -110,13 +110,12 @@ export const narrowMaxWidth = 767;
  * The light on the window's edges while a voice opens: one pale tint per clay, from its own hue
  * (red leans to peach, so it never reads as an alarm). It is blended over the whole app, so that it
  * tints what is pale and leaves ink as it is in light, and only adds light in dark.
- * The three stand out equally from the page (CIEDE2000: about 13 in light, 16 in dark).
  */
 export const voiceLight = {
   tint: {
-    ball: { light: "rgba(245, 187, 166, 0.88)", dark: "rgba(187, 93, 91, 0.53)" },
+    ball: { light: "rgba(245, 202, 183, 0.88)", dark: "rgba(164, 115, 93, 0.53)" },
     capsule: { light: "rgba(186, 195, 255, 0.88)", dark: "rgba(121, 127, 214, 0.53)" },
-    block: { light: "rgba(184, 233, 202, 0.88)", dark: "rgba(39, 118, 76, 0.53)" },
+    block: { light: "rgba(146, 221, 174, 0.88)", dark: "rgba(53, 160, 103, 0.53)" },
   },
   blend: { light: "multiply", dark: "screen" },
   /** How far it reaches inwards, in px, and at phone width. */

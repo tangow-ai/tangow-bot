@@ -202,17 +202,18 @@ export function VoicePill({
               lifted,
             ]}
           />
-          <Animated.View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                borderRadius: radii.pill,
-                backgroundColor: light,
-                boxShadow: `0 0 22px 6px ${light}`,
-              },
-              filled,
-            ]}
-          />
+          <Animated.View style={[StyleSheet.absoluteFill, filled]}>
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  borderRadius: radii.pill,
+                  backgroundColor: light,
+                  boxShadow: `0 0 22px 6px ${light}`,
+                },
+              ]}
+            />
+          </Animated.View>
         </Animated.View>
         <Animated.View style={[styles.lead, lead]}>
           <PressScale

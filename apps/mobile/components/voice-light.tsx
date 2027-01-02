@@ -1,7 +1,8 @@
 import { characterById } from "@tangow/contracts";
 import { motion, voiceLight } from "@tangow/ui-tokens";
 import { useEffect, useState } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import Animated, {
   cancelAnimation,
@@ -38,11 +39,9 @@ const FALLOFF = [
 ] as const;
 /** Longer than any voice takes to open. */
 const LONG_MS = 10 * 60_000;
-const linear = (to: number, duration: number) => ({
-  duration,
-  easing: Easing.linear,
-  reduceMotion: to ? ReduceMotion.System : ReduceMotion.Never,
-});
+const linear = (duration: number) => ({ duration, easing: Easing.linear });
+/** A fade, which reduced motion keeps. */
+const fade = (duration: number) => ({ ...linear(duration), reduceMotion: ReduceMotion.Never });
 
 /**
  * The light on the screen's edges while a voice opens, in the bot's clay. Once the voice is on it
@@ -63,19 +62,23 @@ export function VoiceLight({
   const { height } = useWindowDimensions();
   const { top: corner } = useSafeAreaInsets();
   const [lit, setLit] = useState(false);
+  // Kept while it goes out: the voice, and the bot with it, may already be gone.
+  const shape = characterById(character).shape;
+  const [clay, setClay] = useState(shape);
   const opening = phase === "opening";
   if (opening && !lit) setLit(true);
+  if (opening && clay !== shape) setClay(shape);
 
   const clock = useSharedValue(0);
-  const shown = useSharedValue(1);
+  const shown = useSharedValue(reducedMotion ? 0 : 1);
   useEffect(() => {
     if (!lit) return;
     if (opening) {
       gathered.set(0);
       clock.set(0);
-      clock.set(withTiming(LONG_MS, linear(LONG_MS, LONG_MS)));
+      clock.set(withTiming(LONG_MS, linear(LONG_MS)));
       shown.set(reducedMotion ? 0 : 1);
-      if (reducedMotion) shown.set(withTiming(1, linear(0, motion.arrive)));
+      if (reducedMotion) shown.set(withTiming(1, fade(motion.arrive)));
       return;
     }
     const out = (finished?: boolean) => {
@@ -84,9 +87,17 @@ export function VoiceLight({
     };
     cancelAnimation(clock);
     if (phase === "on" && !reducedMotion) {
-      gathered.set(withTiming(GATHER_MS, linear(GATHER_MS, GATHER_MS), out));
+      gathered.set(withTiming(GATHER_MS, linear(GATHER_MS), out));
     } else {
-      shown.set(withTiming(0, linear(0, motion.stepOut), out));
+      // Stopped on its way into the pill, the light no longer fills it.
+      cancelAnimation(gathered);
+      shown.set(
+        withTiming(0, fade(motion.stepOut), (finished) => {
+          "worklet";
+          if (finished) gathered.set(0);
+          out(finished);
+        }),
+      );
     }
   }, [lit, opening, phase, reducedMotion]);
 
@@ -106,7 +117,7 @@ export function VoiceLight({
   }));
 
   if (!lit) return null;
-  const tint = voiceLight.tint[characterById(character).shape][appearance];
+  const tint = voiceLight.tint[clay][appearance];
   const stops = FALLOFF.map(([at, share]) => `${withShare(tint, share)} ${at}%`).join(", ");
   const sides = ["0%", "100%"].map((x) => `radial-gradient(${DEPTH}px 50% at ${x} 50%, ${stops})`);
   return (
@@ -120,29 +131,25 @@ export function VoiceLight({
         all,
       ]}
     >
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            // The status bar's height is close to the radius of the screen's own corners; the outer
-            // shadow lights what a tighter screen shows beyond it.
-            borderRadius: corner > 40 ? corner : 0,
-            boxShadow: `inset 0 0 ${REACH * 1.52}px ${REACH * 0.62}px ${tint}, 0 0 0 ${corner}px ${tint}`,
-          },
-          frame,
-        ]}
+      <Glow
+        place={StyleSheet.absoluteFill}
+        paint={{
+          // The status bar's height is close to the radius of the screen's own corners; the outer
+          // shadow lights what a tighter screen shows beyond it.
+          borderRadius: corner > 40 ? corner : 0,
+          boxShadow: `inset 0 0 ${REACH * 1.52}px ${REACH * 0.62}px ${tint}, 0 0 0 ${corner}px ${tint}`,
+        }}
+        lit={frame}
       />
-      {corner >= ISLAND.from ? (
-        <Animated.View
-          style={[
-            styles.island,
-            {
-              top: corner - ISLAND.above,
-              backgroundColor: tint,
-              boxShadow: `0 0 20px 8px ${tint}`,
-            },
-            halo,
-          ]}
+      {Platform.OS === "ios" && corner >= ISLAND.from ? (
+        <Glow
+          place={[styles.island, { top: corner - ISLAND.above }]}
+          paint={{
+            borderRadius: ISLAND.height / 2,
+            backgroundColor: tint,
+            boxShadow: `0 0 20px 8px ${tint}`,
+          }}
+          lit={halo}
         />
       ) : null}
       {reducedMotion ? null : (
@@ -150,30 +157,22 @@ export function VoiceLight({
           {[0, 1].map((turn) => (
             <Sweep key={turn} turn={turn} light={light} height={height} image={sides.join(", ")} />
           ))}
-          <Animated.View
-            style={[
-              styles.edge,
-              { top: 0, experimental_backgroundImage: `linear-gradient(to bottom, ${stops})` },
-              top,
-            ]}
+          <Glow
+            place={[styles.edge, { top: 0 }]}
+            paint={{ experimental_backgroundImage: `linear-gradient(to bottom, ${stops})` }}
+            lit={top}
           />
-          <Animated.View
-            style={[
-              styles.edge,
-              { bottom: 0, experimental_backgroundImage: `linear-gradient(to top, ${stops})` },
-              bottom,
-            ]}
+          <Glow
+            place={[styles.edge, { bottom: 0 }]}
+            paint={{ experimental_backgroundImage: `linear-gradient(to top, ${stops})` }}
+            lit={bottom}
           />
-          <Animated.View
-            style={[
-              styles.edge,
-              {
-                top: 0,
-                height: corner + DEPTH - 10,
-                experimental_backgroundImage: `radial-gradient(50% 100% at 50% 0%, ${stops})`,
-              },
-              crown,
-            ]}
+          <Glow
+            place={[styles.edge, { top: 0, height: corner + DEPTH - 10 }]}
+            paint={{
+              experimental_backgroundImage: `radial-gradient(50% 100% at 50% 0%, ${stops})`,
+            }}
+            lit={crown}
           />
         </>
       )}
@@ -181,7 +180,7 @@ export function VoiceLight({
   );
 }
 
-/** One light on both sides at once. It only slides and fades, so the phone draws it a single time. */
+/** One light on both sides at once. */
 function Sweep({
   turn,
   light,
@@ -201,9 +200,31 @@ function Sweep({
     };
   });
   return (
-    <Animated.View
-      style={[styles.sweep, { height: SWEEP * height, experimental_backgroundImage: image }, style]}
+    <Glow
+      place={[styles.sweep, { height: SWEEP * height }]}
+      paint={{ experimental_backgroundImage: image }}
+      lit={style}
     />
+  );
+}
+
+/**
+ * What is painted is a view of its own, inside the one that moves: React Native rebuilds a view's
+ * gradients and shadows each time its opacity changes.
+ */
+function Glow({
+  place,
+  paint,
+  lit,
+}: {
+  place: StyleProp<ViewStyle>;
+  paint: ViewStyle;
+  lit: ReturnType<typeof useAnimatedStyle>;
+}) {
+  return (
+    <Animated.View style={[place, lit]}>
+      <View style={[StyleSheet.absoluteFill, paint]} />
+    </Animated.View>
   );
 }
 
@@ -220,6 +241,5 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     width: ISLAND.width,
     height: ISLAND.height,
-    borderRadius: ISLAND.height / 2,
   },
 });

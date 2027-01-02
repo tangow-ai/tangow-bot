@@ -1,4 +1,5 @@
 import { motion, voiceLight } from "@tangow/ui-tokens";
+import { mix } from "./voice-pill-shape";
 
 /** How far a sweep's light is felt up and down from its centre, in heights of the screen. */
 const SWEEP_REACH = 0.304;
@@ -15,10 +16,6 @@ const soft = (share: number) => {
   "worklet";
   const k = Math.min(1, Math.max(0, share));
   return k * k * (3 - 2 * k);
-};
-const mix = (from: number, to: number, share: number) => {
-  "worklet";
-  return from + (to - from) * share;
 };
 /** How lit an edge of the screen is, that far from a sweep's centre. */
 const near = (distance: number) => {
